@@ -1,0 +1,22 @@
+{
+  "pageId": "1:1",
+  "scopeName": "place",
+  "inputName": "Input",
+  "errorGroupName": "feedback",
+  "cases": [
+    {
+      "consumer": "회의",
+      "defaultScreen": "2:1",
+      "errorScreen": "3:1",
+      "label": "회의 장소",
+      "errorText": "회의 장소를 입력하세요."
+    },
+    {
+      "consumer": "행사",
+      "defaultScreen": "4:1",
+      "errorScreen": "5:1",
+      "label": "행사 장소",
+      "errorText": null
+    }
+  ]
+}

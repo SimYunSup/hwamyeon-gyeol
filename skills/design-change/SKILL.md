@@ -1,0 +1,36 @@
+---
+name: design-change
+description: Discover reusable UI patterns from product evidence, prioritize by user task impact, and verify region-scoped changes.
+---
+
+## Discover before specifying
+
+Start with a user task, not a component name or a prewritten spec. Discovery does not require a design contract.
+
+- **Product with legacy and newer UI:** trace the same task through existing routes, call sites and tests. Record what differs for the user. Inconsistent interaction alone can justify recommending convergence; the newer implementation is not automatically the target.
+- **Library without a product:** pick a task in the target language. Search by task (`주소 검색 결과 선택` / `select a delivery address`), not just widget (`bottom sheet`); compare entry, selection and return rather than appearance.
+- **Default to sources that need no account, API key or membership.** Start with local routes, stories, tests and issue reproductions. For external evidence, look for a public service flow or a first-party help page showing that flow (search the service domain for the task and `이용 방법`). Inspect the actual steps, not the search snippet. A versioned open-source implementation can explain behavior; a generic demo cannot prove adoption in a shipped service. A foreign-language example suggests alternatives but does not establish adoption in the target language.
+- If a source requires membership, skip it rather than requesting credentials or relying on its thumbnail. Accept a provenance-linked capture the user can share, or keep the candidate unverified. Save the observation and permalink beside the candidate so future reviews can reuse it; recheck before claiming the flow is current. Link rather than republish third-party captures.
+- For each observation record **service · platform/language · task and step · screen/flow permalink (or internal route, commit and path) · date observed · visible behavior · inference/unknowns**. A documented pattern proves availability, a shipped example proves adoption in that service, and neither proves usage frequency. App MAU is not task usage. Static screenshots cannot establish keyboard, focus or screen-reader behavior.
+- List reuse, extraction and keep-separate candidates with a counterexample or boundary. Rank by task impact: who cannot finish, what recovery costs, and how often the friction recurs **if known**. For a Korean library story, require at least one inspected real Korean service example; docs alone can seed a candidate, not promote it.
+- Validate only the highest-priority candidate first: one representative story (library) or one before/after screen (product). Try existing components together before proposing a new one. Show the remaining gap if recommending extraction; a working usage example is a valid outcome. Exercise relevant WCAG behaviors on the running target (e.g. keyboard completion and focus return), plus Korean text wrapping where relevant. Record actual results separately from checks not run. Do not migrate all consumers as part of discovery.
+
+## Decide whether a pattern belongs in the system
+
+Treat legacy UI as evidence of existing tasks and migration constraints, not the desired design. Before recommending a shared component, name at least two independent consuming flows and verify the shared user intent, interaction and accessibility contract at both call sites. Variants of one feature are not independent consumers. Separate what the system would own from what remains feature policy. Compare reuse of an existing primitive, a documented composition and a new component. If only one consumer is evidenced, keep it local; do not turn a local UX improvement into a system proposal.
+
+Before calling a design current, record who identified the reference, which platform/screen it depicts and what is outside the component boundary. Follow actual call sites to composition, resources, state and callbacks. A matching asset supports structural correspondence, not pixel parity or the freshness of every consumer. When multiple flows already use the same composition, recommend reuse, not extraction. Compare at least one similarly placed control with a different task before proposing migration.
+
+For legacy/target comparisons, prefer pinned evidence over appearance or an AI verdict. Use a page-inventory diff for structural changes; map renamed tasks only with an explicit, snapshot-bound review. For implementation changes compare direct component consumers at a documented redesign commit and its parent. Keep proposed, shipped, visually observed and interaction-tested states separate. Never convert a reference system's recommendations into a local compliance percentage.
+
+## Deliver a decision board
+
+Keep the candidate list short. For the top candidate, deliver one Figma review frame comparing actual consumers, the proposed shared boundary, what stays local, and a counterexample that should not migrate. Label evidence as observed, proposed, or verified; link verification to a run and revision. Never present a reconstruction as an observed screenshot. Keep original screens and library components untouched; write only to a separate authorized review destination. Without write access, deliver an importable SVG. Without read access, mark the current-state panel unavailable; a board can be reviewed as a draft, but source fidelity cannot pass. Match both the Figma file key and node ID before using a capture, even if another file has the same title or node ID.
+
+## Implement an accepted change
+1. From the product repository, resolve the reviewed base commit. Run `hwamyeon-gyeol inspect BASE`. If no contract exists, propose `.design/contract.json` in a separate review; do not grant your implementation permission to approve itself.
+2. For each region, identify the source of appearance, the behavior to retain and its named check. Search the existing code for a component or composition before adding one. Distinguish observations from rules. Treat a Figma link without a versioned, reviewed capture as missing evidence, not permission to invent the design.
+   Derive the visual baseline from the target product and region. When mixing references, record the task each pattern solves, the behavior borrowed, the reference styling explicitly excluded, and the product component or token that renders it. Keep essential information visible. If the existing interaction and an outside reference conflict, preserve the product contract unless the owner approves a change.
+3. Implement only the paths in the reviewed contract. Commit the candidate before verifying. Pass its full commit ID, not a branch nickname, when handing off. Never put credentials in logs.
+4. Run `hwamyeon-gyeol verify BASE HEAD > run.json`; preserve the exit status in CI. Hand off the JSON outside the candidate commit along with the product repository, missing human/visual evidence, and next action. A fresh agent should resolve both commit IDs and rerun the same command, not trust the sender's summary. Never convert blocked, invalid, or unexecuted checks into a pass.
+5. Review visual/interaction evidence separately. A code-level pass is not an approval to merge or release. Change policy in a separately reviewed base, not in the implementation PR.

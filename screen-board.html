@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>화면 구성 검토</title>
+    <!-- workspace -->
+  </head>
+  <body>
+    <main>
+      <header class="topbar">
+        <div class="brand">
+          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="#ff6b72" d="M1 4h13v13H1z" />
+            <circle fill="#fbb83d" cx="22" cy="10" r="9" />
+            <path fill="#6755ef" d="M1 18 16 9l15 9-15 11z" />
+            <path fill="#ab87ff" d="m16 9 15 9-15 1z" /></svg
+          >화면결
+        </div>
+        <div class="crumb"><span id="project"></span><span class="slash">/</span> 화면 구성 검토</div>
+        <div class="row file-actions">
+          <input type="file" hidden id="import" accept=".json" />
+          <button id="load">불러오기</button><button id="save">검토 JSON</button>
+          <button class="primary" id="export">
+            <svg viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4" /></svg>승인 CSS
+          </button>
+        </div>
+      </header>
+      <aside class="rail">
+        <h2>검토 상태</h2>
+        <nav id="statuses" aria-label="검토 상태">
+          <button data-status=""><i></i>전체 후보 <b></b></button>
+          <button data-status="pending"><i></i>검토 대기 <b></b></button>
+          <button data-status="approved"><i></i>승인 <b></b></button>
+          <button data-status="rejected"><i></i>거절 <b></b></button>
+        </nav>
+        <div id="pageNav">
+          <h2>출처 화면</h2>
+          <nav id="pages" aria-label="출처 화면"></nav>
+        </div>
+        <div class="progress-box">
+          <div class="row"><span>검토 진행률</span><b id="percent"></b></div>
+          <progress id="progress" value="0" max="100"></progress><small id="reviewed"></small>
+        </div>
+      </aside>
+      <div class="work">
+        <div class="page-title">
+          <div>
+            <h1>화면 구성 검토</h1>
+            <p id="count"></p>
+          </div>
+          <div class="row">
+            <button id="showTokens">토큰 <span id="tokenCount"></span></button
+            ><button id="undo">되돌리기</button>
+          </div>
+        </div>
+        <div id="tokenPanel" hidden><!-- scales --></div>
+        <div class="tools">
+          <label class="search"
+            ><svg viewBox="0 0 20 20">
+              <circle cx="8" cy="8" r="5.8" />
+              <path d="m12 12 5 5" /></svg
+            ><input id="find" type="search" placeholder="후보, 하위 요소, 링크 검색" aria-label="후보 검색"
+          /></label>
+          <div class="row scope">
+            <select id="screenFilter" aria-label="화면 범위" hidden>
+              <option value="">전체 화면</option>
+              <option value="shared">여러 화면 공통</option>
+              <option value="single">단일 화면</option>
+            </select>
+            <select id="filter" aria-label="검토 상태" hidden>
+              <option value="">전체</option>
+              <option value="pending">대기</option>
+              <option value="approved">승인</option>
+              <option value="rejected">거절</option>
+            </select>
+            <div class="view" role="group" aria-label="보기 방식">
+              <button id="tiles" aria-pressed="true" title="격자 보기" aria-label="격자 보기">
+                <svg viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" /></svg>
+              </button>
+              <button id="rows" aria-pressed="false" title="목록 보기" aria-label="목록 보기">
+                <svg viewBox="0 0 20 20"><path d="M3 4h14M3 10h14M3 16h14" /></svg>
+              </button>
+            </div>
+          </div>
+          <div id="bulk" class="row" hidden>
+            <b id="selectionCount"></b><button data-bulk="approved">승인</button
+            ><button data-bulk="rejected">거절</button><button data-bulk="pending">대기</button
+            ><button id="merge" class="primary">선택 합치기</button>
+          </div>
+        </div>
+        <div class="row sub">
+          <b id="results"></b>
+          <div id="notice" role="status"></div>
+        </div>
+        <div id="candidates"></div>
+        <p id="empty" hidden>이 상태에 해당하는 후보가 없습니다.</p>
+        <template id="card"
+          ><article>
+            <div class="heading">
+              <label><input type="checkbox" /><strong></strong></label><span class="state"></span>
+            </div>
+            <p class="origins" hidden></p>
+            <div class="panes"></div>
+            <div class="actions">
+              <button class="compare" aria-expanded="false" hidden>화면 비교</button>
+              <button class="split" hidden>병합 해제</button>
+              <button data-action="pending">대기로</button><button data-action="rejected">거절</button
+              ><button data-action="approved">승인</button>
+            </div>
+          </article></template
+        >
+        <template id="pane">
+          <div class="pane">
+            <select class="member" aria-label="병합한 원본" hidden></select>
+            <div class="pickers">
+              <select class="screen" aria-label="출처 화면" hidden></select>
+              <select class="choice" aria-label="원본의 변형" hidden></select>
+            </div>
+            <div class="stage" aria-label="선택한 변형 미리보기"></div>
+            <div class="row design-row">
+              <span class="decision"></span><button class="openDesign">구조·API 설계 ↗</button>
+            </div>
+            <div class="controls-panel" hidden>
+              <small>하위 후보 · 별도 검토</small>
+              <div class="child-menu"></div>
+            </div>
+            <div class="link-list"></div>
+            <details>
+              <summary></summary>
+              <div class="evidence"></div>
+            </details>
+          </div>
+        </template>
+        <dialog id="design" aria-labelledby="designTitle">
+          <form>
+            <header>
+              <h2 id="designTitle"></h2>
+              <button type="button" id="dismissDesign">닫기</button>
+            </header>
+            <p id="basis"></p>
+            <p id="recommendation"></p>
+            <div id="modes" role="group" aria-label="구현 방식"></div>
+            <p id="policy"></p>
+            <div id="architecture"></div>
+            <p id="origin"></p>
+            <div class="region-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>영역 · 입력</th>
+                    <th>관찰 근거</th>
+                    <th>렌더링 책임</th>
+                    <th>입력 타입 제안</th>
+                  </tr>
+                </thead>
+                <tbody id="regions"></tbody>
+              </table>
+            </div>
+            <h3>Props 계약</h3>
+            <p>아래는 TSX 설계 예시입니다. 데이터 모델과 하위 컴포넌트 이름은 제품에 맞게 정하세요.</p>
+            <pre id="api"></pre>
+            <div class="code-grid">
+              <div id="compositionBlock">
+                <h3>컴포넌트 내부</h3>
+                <pre id="composition"></pre>
+              </div>
+              <div>
+                <h3>호출부</h3>
+                <pre id="usage"></pre>
+              </div>
+            </div>
+            <footer class="row"><button id="applyDesign" class="primary">적용하고 대기로</button></footer>
+          </form>
+        </dialog>
+        <dialog id="mergeDialog" aria-labelledby="mergeTitle">
+          <form>
+            <h2 id="mergeTitle">하나의 후보로 합치기</h2>
+            <div id="chosen"></div>
+            <label>새 구성 이름<input id="mergeName" required maxlength="100" /></label>
+            <p>기존 변형을 유지하고 검토 대기로 전환합니다.</p>
+            <div class="actions">
+              <button id="cancel" type="button">취소</button><button class="primary">합치기</button>
+            </div>
+          </form>
+        </dialog>
+        <!-- evidence -->
+        <p>
+          화면 캡처 위에서 영역이나 개별 요소를 확인하세요. 원본 사이트의 동작은 실행되지 않습니다. 캡처가
+          없는 기록은 측정값과 예시로 표시합니다. 승인은 묶음 전체에 적용됩니다.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

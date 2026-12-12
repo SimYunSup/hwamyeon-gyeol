@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모달 키보드 관찰 실습</title>
+<main>
+  <h1>모달 키보드 관찰 실습</h1>
+  <p>네트워크를 사용하지 않는 연습 화면입니다. 제품 검사 결과가 아닙니다.</p>
+  <ol>
+    <li>Tab으로 ‘도움말 열기’에 초점을 놓고 Enter를 누르세요.</li>
+    <li>‘처음으로’에서 Shift+Tab으로 ‘닫기’에 간 뒤, Tab으로 ‘처음으로’에 돌아오세요.</li>
+    <li>Escape로 닫고 초점 위치를 확인한 뒤 Shift 키만 한 번 눌렀다 놓으세요.</li>
+    <li>‘기록 저장’으로 JSON을 받아 CLI에 전달하세요. 다시 측정할 때는 페이지를 새로 고치세요.</li>
+  </ol>
+  <button id="opener">도움말 열기</button>
+  <button id="download">기록 저장</button>
+  <label><input type="checkbox" id="wrong-return"> 닫을 때 열기 버튼 대신 ‘기록 저장’에 초점을 보내는 반례 재현</label>
+  <dialog id="help" aria-labelledby="title">
+    <h2 id="title">도움말</h2>
+    <p>이 창에는 키보드로 이동할 수 있는 버튼이 두 개 있습니다.</p>
+    <button id="first" autofocus>처음으로</button>
+    <button id="last">닫기</button>
+  </dialog>
+</main>
+<script src="./dialog-audit.collector.js"></script>
+<script>
+  const byId = id => document.getElementById(id);
+  const help = byId('help');
+  byId('opener').onclick = () => help.showModal();
+  byId('first').onclick = () => help.scrollTo(0, 0);
+  byId('last').onclick = () => help.close();
+  help.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const edge = event.shiftKey ? 'first' : 'last';
+    if (document.activeElement === byId(edge)) {
+      event.preventDefault();
+      byId(event.shiftKey ? 'last' : 'first').focus();
+    }
+  });
+  help.addEventListener('close', () => { if (byId('wrong-return').checked) byId('download').focus(); });
+  const session = startDialogAudit({ scenario: '로컬 도움말', opener: '#opener', dialog: '#help', first: '#first', last: '#last' });
+  byId('download').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(session.trace(), null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'dialog-trace.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+</script>
+</html>

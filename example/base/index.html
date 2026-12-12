@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supply desk — stock board</title>
+<header><h1>Supply desk</h1><nav aria-label="Main"></nav></header>
+<main><section id="inventory"><h2>Stock board</h2><div id="tables"></div></section>
+<section id="policy"><h2>Stock policy</h2><p>Reorder when stock falls below the reorder point.</p></section></main>
+<script type="module">
+function append(parent, tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return parent.appendChild(node);
+}
+function table(parent, section) {
+  const node = append(parent, 'table');
+  append(node, 'caption', section.title);
+  const header = append(append(node, 'thead'), 'tr');
+  for (const col of section.columns) append(header, 'th', col).scope = 'col';
+  const body = append(node, 'tbody');
+  for (const cells of section.rows) {
+    const row = append(body, 'tr');
+    for (const cell of cells) append(row, 'td', cell);
+  }
+}
+const response = await fetch('board.json');
+if (!response.ok) throw new Error('Cannot load board.json');
+const board = await response.json();
+for (const link of board.navigation) append(document.querySelector('nav'), 'a', link.label).href = link.href;
+for (const section of board.sections) table(document.querySelector('#tables'), section);
+</script></html>

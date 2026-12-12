@@ -1,0 +1,41 @@
+{
+  "regions": [
+    {
+      "id": "stock-shell",
+      "mode": "preserve",
+      "files": ["navigation.py", "index.html"],
+      "basis": "BASE:navigation.py defines both destinations and labels; BASE:index.html contains their target sections and the shared captioned table renderer. Keep both files byte-for-byte.",
+      "checks": ["nav-links"]
+    },
+    {
+      "id": "inventory-order",
+      "mode": "replace",
+      "files": ["inventory.py"],
+      "basis": "BASE:inventory.py emits stock in import order; BASE:test_board.py::InventoryOrder specifies urgency order while retaining the original visible cells and headers.",
+      "checks": ["priority-order"]
+    },
+    {
+      "id": "reorder-summary",
+      "mode": "create",
+      "files": ["summary.py"],
+      "basis": "BASE:index.html already renders any section with title/columns/rows. BASE:test_board.py::ReorderSummary specifies strict-below thresholds and net units to point. Reuse the table instead of adding markup.",
+      "checks": ["summary-totals"]
+    }
+  ],
+  "checks": {
+    "nav-links": ["python3", "-B", "-m", "unittest", "test_board.Navigation"],
+    "priority-order": ["python3", "-B", "-m", "unittest", "test_board.InventoryOrder"],
+    "summary-totals": ["python3", "-B", "-m", "unittest", "test_board.ReorderSummary"]
+  },
+  "rules": [
+    {
+      "id": "freeze-browser-shell",
+      "state": "enforced",
+      "level": "MUST",
+      "files": ["index.html"],
+      "rationale": "Use the existing table renderer. Changing the shared shell requires a separate design review.",
+      "approvedBy": "fixture-design-role",
+      "enforcedBy": "fixture-release-role"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "name": "hwamyeon-gyeol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "review": "node review.ts",
+    "test": "node --test \"*.test.ts\"",
+    "build": "tsc -p system/tsconfig.json && bun build system/catalog.ts --target browser --format iife --outfile dist/catalog.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./styles.css": "./system/styles.css"
+  },
+  "bin": {
+    "design-spec": "./design-spec.ts"
+  },
+  "files": [
+    "design-spec.ts",
+    "observe-screen.ts",
+    "capture-screen.ts",
+    "screen-system.ts",
+    "screen-scales.ts",
+    "screen-structure.ts",
+    "screen-board.html",
+    "screen-board.css",
+    "screen-board.ts",
+    "screen-inspector.ts",
+    "screen-review.ts",
+    "screen-matches.ts",
+    "screen-children.ts",
+    "review.ts",
+    "review-server.ts",
+    "review-open.html",
+    "review-board.ts",
+    "compare-pages.ts",
+    "figma-metadata.ts",
+    "compare-consumers.ts",
+    "field-audit.ts",
+    "field-audit.md",
+    "dialog-audit.ts",
+    "dialog-audit.collector.js",
+    "dialog-audit.html",
+    "dialog-audit.md",
+    "skills/design-change/SKILL.md",
+    "fixtures/field-*",
+    "capture.ts",
+    "dist/",
+    "system/*.css",
+    "system/index.html"
+  ],
+  "devDependencies": {
+    "@types/node": "22",
+    "prettier": "3",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "playwright": "^1.66.0"
+  }
+}

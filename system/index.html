@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>디자인 시스템 · 컴포넌트</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="catalog.css" />
+    <script defer src="../dist/catalog.js"></script>
+  </head>
+  <body class="ds-root">
+    <header>
+      <div class="bar">
+        <strong
+          ><svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" aria-hidden="true">
+            <rect width="14" height="14" rx="3" />
+            <circle cx="25" cy="7" r="7" />
+            <path d="M0 32 14 18v14zM18 18h14v14H18z" /></svg
+          >디자인 시스템</strong
+        >
+        <nav><a href="#theme">테마</a><a href="#components">컴포넌트</a><a href="#tokens">토큰</a></nav>
+      </div>
+    </header>
+    <main>
+      <section id="theme">
+        <div>
+          <small>01 / THEME</small>
+          <h1>테마 설정</h1>
+          <p>기본색을 바꾸면 아래의 모든 컴포넌트에 적용됩니다.</p>
+        </div>
+        <div class="controls">
+          <label for="color">기본색</label><input type="color" id="color" /><input
+            class="ds-input"
+            id="hex"
+            maxlength="7"
+            aria-label="기본색 HEX"
+            aria-describedby="contrast"
+            spellcheck="false"
+          /><button class="ds-button" id="export">CSS 저장</button>
+        </div>
+      </section>
+      <div class="palette" id="palette"></div>
+      <div class="meta">
+        <output id="contrast" for="hex color"></output
+        ><button class="ds-button" data-variant="ghost" data-size="sm" id="reset">초기화</button>
+      </div>
+      <section id="components">
+        <small>02 / COMPONENTS</small>
+        <h2>컴포넌트</h2>
+        <div class="grid">
+          <article>
+            <h3>버튼 <code>button</code></h3>
+            <div class="stage" id="buttons"></div>
+            <p>주요 작업은 한 개만 강조합니다. 크기를 선택해 비교하세요.</p>
+            <div id="size"></div>
+          </article>
+          <article>
+            <h3>입력 필드 <code>field</code></h3>
+            <div class="stage" id="fields"></div>
+            <p>오류는 해당 입력과 연결하고, 다시 입력하면 해제합니다.</p>
+          </article>
+          <article>
+            <h3>선택과 상태 <code>chips · badge</code></h3>
+            <div class="stage" id="options"></div>
+            <p>선택은 칩, 읽기 전용 상태는 배지로 표시합니다.</p>
+          </article>
+          <article>
+            <h3>카드와 확인 창 <code>card · confirmDialog</code></h3>
+            <div class="stage" id="composition"></div>
+            <p>취소에 먼저 초점을 두고, 닫은 뒤에는 실행 버튼으로 돌아갑니다.</p>
+          </article>
+        </div>
+      </section>
+      <section id="tokens">
+        <small>03 / FOUNDATIONS</small>
+        <h2>토큰</h2>
+        <div class="grid">
+          <article>
+            <h3>글자</h3>
+            <div id="type"></div>
+          </article>
+          <article>
+            <h3>간격</h3>
+            <div id="space"></div>
+          </article>
+          <article>
+            <h3>의미 색상</h3>
+            <div id="colors"></div>
+          </article>
+          <article>
+            <h3>모서리와 그림자</h3>
+            <div id="depth"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

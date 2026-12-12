@@ -1,0 +1,8 @@
+[
+  {
+    "id": "stock-table",
+    "source": "index.html",
+    "useWhen": "Display read-only tabular data: pass a section with title, columns and rows to the existing table(parent, section) renderer. Use it for both inventory and reorder totals.",
+    "avoidWhen": "Do not use for navigation links or an editable order form; the table renderer provides no input controls."
+  }
+]

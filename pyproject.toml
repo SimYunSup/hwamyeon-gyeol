@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hwamyeon-gyeol"
+version = "0.1.0"
+description = "Agent-neutral, Git-pinned design change verification"
+requires-python = ">=3.10"
+
+[project.scripts]
+hwamyeon-gyeol = "hwamyeon_gyeol:main"
+
+[tool.setuptools]
+py-modules = ["hwamyeon_gyeol", "hwamyeon_rules"]

@@ -1,0 +1,364 @@
+import type { Snapshot } from './observe-screen.ts';
+import type { ObservedToken, Scale } from './screen-scales.ts';
+import type { Strategy, Plan } from './screen-structure.ts';
+import { matchScreens, styleKeys } from './screen-matches.ts';
+import { linkListTitle } from './screen-children.ts';
+import type { ChildSource } from './screen-children.ts';
+
+export interface Candidate {
+  title: string;
+  screenIds?: number[];
+  controlRole?: string;
+  child?: ChildSource;
+  count: number;
+  // Indexes into the source capture, never renumbered by a reviewer.
+  groups: number[];
+  variants: number[];
+}
+export type Status = 'pending' | 'approved' | 'rejected';
+interface Decision {
+  title: string;
+  sources: number[];
+  strategies: Strategy[];
+  status: Status;
+}
+export interface ReviewInput {
+  fingerprint: string;
+  project?: string;
+  screens?: string[];
+  variantScreens?: number[];
+  styleIds?: number[];
+  candidates: Candidate[];
+  plans: Plan[];
+  branches?: { candidates: Candidate[]; plans: Plan[] };
+  groups: Snapshot['groups'];
+  rules: string[];
+  classes: string[];
+  tokens: ObservedToken[];
+  scales: Scale[];
+}
+const names: Record<string, string> = {
+  card: '카드 목록',
+  media: '이미지 바로가기',
+  menu: '링크 목록',
+  search: '검색 영역',
+  form: '입력 양식',
+  navigation: '탐색 영역',
+  toolbar: '작업 도구',
+  dialog: '대화상자',
+  section: '콘텐츠 영역',
+  tabs: '탭 목록',
+};
+
+export function groupKind(g: Snapshot['groups'][number], variants: Snapshot['variants']) {
+  if (g.kind !== 'card' || g.regions || g.parts.some((i) => variants[i].sample)) return g.kind;
+  const roles = g.parts.map((i) => variants[i].role);
+  if (
+    roles.includes('image') &&
+    roles.includes('link') &&
+    roles.every((r) => ['text', 'image', 'link'].includes(r)) &&
+    roles.filter((r) => r === 'text').length <= 1
+  )
+    return g.parts.length > 6 ? 'menu' : 'media';
+  return g.kind;
+}
+export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, string>, styleIds?: number[]) {
+  const { variants, groups } = snapshot;
+  const families = new Map<string, Candidate>();
+  const covered = new Set<number>();
+  for (const [i, g] of groups.entries()) {
+    // Older captures have no DOM boundary. Do not infer one from the site's vocabulary.
+    const roles = [...new Set(g.parts.map((part) => variants[part].role))];
+    const kind = groupKind(g, variants);
+    const local = g.family === undefined ? 'roles:' + roles.join(',') : `family:${g.family}:${kind}`;
+    const key = `${g.screen ?? 0}:${local}`;
+    const title =
+      kind && Object.hasOwn(names, kind) ? names[kind] : roles.map((role) => labels.get(role)).join(' · ');
+    let c = families.get(key);
+    if (!c) {
+      c = { title, groups: [], variants: [], count: 0 };
+      families.set(key, c);
+    }
+    c.groups.push(i);
+    c.count += g.count;
+    for (const id of g.parts) {
+      covered.add(id);
+      if (!c.variants.includes(id)) c.variants.push(id);
+    }
+  }
+  // A style outside a group is not by itself a component boundary.
+  // Only controls can stand alone; structural wrappers and content stay in the inventory.
+  const standalone = [
+    'button',
+    'link',
+    'input',
+    'checkbox',
+    'radio',
+    'toggle',
+    'select',
+    'textarea',
+    'summary',
+    'progress',
+    'tab',
+    'menuitem',
+  ];
+  for (const [id, v] of variants.entries()) {
+    if (covered.has(id) || !standalone.includes(v.role)) continue;
+    const key = `${v.screen ?? 0}:role:${v.role}`;
+    let c = families.get(key);
+    if (!c) {
+      c = { title: labels.get(v.role)!, groups: [], variants: [], count: 0 };
+      families.set(key, c);
+    }
+    c.variants.push(id);
+    c.count += v.count;
+  }
+  const local = [...families.values()];
+  const result = snapshot.screens ? matchScreens(snapshot, local, styleIds ?? styleKeys(variants)) : local;
+  const totals = new Map<string, number>();
+  for (const c of result) {
+    if (snapshot.screens && c.groups.length) {
+      const group = groups[c.groups[0]];
+      const kind = groupKind(group, variants);
+      const roles = group.parts.map((i) => variants[i].role);
+      const box = group.box;
+      if (kind === 'menu' && box) {
+        if (roles.includes('heading') && roles.includes('text') && box[2] >= snapshot.viewport[0] * 0.9)
+          c.title = '정보와 링크 목록';
+        else if (box[3] > box[2]) c.title = '세로 링크 목록';
+        else if (box[2] >= box[3] * 5) c.title = '가로 링크 목록';
+      } else if (kind === 'media' && box && box[2] > box[3] * 5) c.title = '띠 배너';
+      else if (kind === 'toolbar' && roles.every((role) => role === 'button')) c.title = '버튼 그룹';
+      else if (kind === 'toolbar' && roles.every((r) => r === 'link')) c.title = '동작 링크 모음';
+      else if (kind === 'card' && c.count > 1)
+        c.title = roles.includes('checkbox')
+          ? '선택형 카드 목록'
+          : box && box[2] > box[3] * 1.5
+            ? '가로 카드 목록'
+            : '카드 그리드';
+      else if (kind === 'card') c.title = '미디어와 상세 정보';
+      else if (kind === 'form' && roles.includes('input') && roles.includes('button') && roles.length <= 3)
+        c.title = '입력·실행 도구';
+    }
+    c.groups.sort((a, b) => groups[b].count - groups[a].count);
+    const primary = groups[c.groups[0]];
+    if (primary && ['menu', 'navigation', 'tabs'].includes(primary.kind ?? '')) {
+      const label = linkListTitle(primary);
+      if (label) c.title = label;
+      const anchors = primary.links
+        ?.map((l) => l.label)
+        .filter((text): text is string => !!text && text.length <= 12 && !/^\d+$/.test(text));
+      if (anchors && anchors.length >= 2 && label?.includes('메뉴') && label !== '계정·회원 메뉴')
+        c.title += ` · ${anchors.slice(0, 2).join(' / ')}`;
+    }
+    c.variants.sort((a, b) => variants[b].count - variants[a].count);
+    const number = (totals.get(c.title) ?? 0) + 1;
+    totals.set(c.title, number);
+    if (number > 1) c.title += ` ${number}`;
+  }
+  function priority(c: Candidate) {
+    if (!snapshot.screens) return 0;
+    const shared = (c.screenIds?.length ?? 0) > 1;
+    const group = groups[c.groups[0]];
+    if (!group) return shared ? 3 : 0;
+    const score =
+      group.kind === 'card' && c.count > 1 && !!group.regions
+        ? 5
+        : ['form', 'search', 'toolbar'].includes(group.kind ?? '')
+          ? 4
+          : group.kind === 'media'
+            ? 1
+            : 2;
+    return score + (shared ? 6 : 0);
+  }
+  return result.sort(
+    (a, b) =>
+      priority(b) - priority(a) ||
+      (b.screenIds?.length ?? 1) - (a.screenIds?.length ?? 1) ||
+      Number(!!b.groups.length) - Number(!!a.groups.length) ||
+      b.count - a.count,
+  );
+}
+
+// Also embedded in the offline board. All state changes replace, rather than mutate, decisions.
+export function createReview(input: ReviewInput) {
+  const { fingerprint, classes, rules, tokens } = input;
+  const candidates = input.branches ? input.candidates.concat(input.branches.candidates) : input.candidates;
+  const plans = input.branches ? input.plans.concat(input.branches.plans) : input.plans;
+  function original(id: number, strategy: Strategy): Decision {
+    return { title: candidates[id].title, sources: [id], strategies: [strategy], status: 'pending' };
+  }
+  function validateStrategy(id: number, strategy: Strategy) {
+    if (typeof strategy !== 'string' || !Object.hasOwn(plans[id].options, strategy))
+      throw Error('이 후보에 사용할 수 없는 구성 방식입니다.');
+  }
+  let rows = input.candidates.map((_, i) => original(i, plans[i].recommended));
+  const history: Decision[][] = [];
+  function commit(next: Decision[]) {
+    history.push(rows);
+    rows = next;
+  }
+  function restore(raw: string, initial = false) {
+    const data = JSON.parse(raw);
+    if (
+      data?.schema !== 'screen-review/1' ||
+      data.fingerprint !== fingerprint ||
+      !Array.isArray(data.decisions)
+    )
+      throw Error('다른 화면의 검토 기록입니다.');
+    const seen = new Set<number>();
+    const next: Decision[] = data.decisions.map((row: Decision) => {
+      if (
+        typeof row?.title !== 'string' ||
+        !row.title.trim() ||
+        !['approved', 'pending', 'rejected'].includes(row.status) ||
+        !Array.isArray(row.sources) ||
+        !row.sources.length
+      )
+        throw Error('잘못된 결정입니다.');
+      const { sources, strategies } = row;
+      if (strategies !== undefined && (!Array.isArray(strategies) || strategies.length !== sources.length))
+        throw Error('후보별 구성 방식이 일치하지 않습니다.');
+      for (const [position, id] of sources.entries()) {
+        if (!Number.isInteger(id) || !candidates[id] || seen.has(id))
+          throw Error('중복되거나 잘못된 후보입니다.');
+        if (strategies !== undefined) validateStrategy(id, strategies[position]);
+        seen.add(id);
+      }
+      return {
+        title: row.title,
+        status: row.status,
+        sources,
+        strategies: strategies ?? sources.map((id) => plans[id].recommended),
+      };
+    });
+    if (input.candidates.some((_, i) => !seen.has(i))) throw Error('누락된 후보가 있습니다.');
+    if (initial) {
+      rows = next;
+      history.length = 0;
+    } else commit(next);
+  }
+  function resolve(row: Decision) {
+    const variants = [...new Set(row.sources.flatMap((id) => candidates[id].variants))];
+    const groups = row.sources.flatMap((id) => candidates[id].groups);
+    return { variants, groups };
+  }
+  function tokenCSS(used?: Set<string>) {
+    const scales = input.scales.filter((s) => !used || s.sources.some((name) => used.has(name)));
+    const vars = scales.flatMap((s) => s.steps.map((t) => `  ${t.name}: ${t.value};`));
+    for (const t of tokens) {
+      if (!used || used.has(t.name)) vars.push(`  ${t.name}: ${t.alias ?? t.value};`);
+    }
+    return vars.length ? `:root {\n${vars.join('\n')}\n}\n\n` : '';
+  }
+  return {
+    candidates,
+    plans,
+    promote(id: number) {
+      const child = candidates[id]?.child;
+      if (!child) throw Error('하위 후보를 선택하세요.');
+      const existing = rows.findIndex((r) => r.sources.includes(id));
+      if (existing !== -1) return existing;
+      const index = rows.findIndex((r) => r.sources.includes(child.parent)) + 1;
+      commit(rows.toSpliced(index, 0, original(id, plans[id].recommended)));
+      return index;
+    },
+    get rows() {
+      return rows;
+    },
+    get canUndo() {
+      return history.length > 0;
+    },
+    decide(index: number | number[], status: Status) {
+      const selected = new Set(typeof index === 'number' ? [index] : index);
+      if (![...selected].some((i) => rows[i] && rows[i].status !== status)) return;
+      commit(rows.map((r, i) => (selected.has(i) ? { ...r, status } : r)));
+    },
+    choose(index: number, source: number, strategy: Strategy) {
+      const row = rows[index];
+      const position = row?.sources.indexOf(source) ?? -1;
+      if (position < 0) throw Error('해당 결정에 포함되지 않은 후보입니다.');
+      validateStrategy(source, strategy);
+      if (row.strategies[position] === strategy) return;
+      const strategies = row.strategies.with(position, strategy);
+      commit(rows.with(index, { ...row, strategies, status: 'pending' }));
+    },
+    merge(indexes: number[], name: string) {
+      const selected = new Set(indexes);
+      if (selected.size < 2 || !name.trim() || indexes.some((i) => !rows[i]))
+        throw Error('후보 두 개 이상과 이름이 필요합니다.');
+      const merged: Decision = { title: name.trim(), sources: [], strategies: [], status: 'pending' };
+      for (const [i, row] of rows.entries()) {
+        if (!selected.has(i)) continue;
+        merged.sources.push(...row.sources);
+        merged.strategies.push(...row.strategies);
+      }
+      const first = Math.min(...selected);
+      commit(rows.flatMap((row, i) => (i === first ? [merged] : selected.has(i) ? [] : [row])));
+    },
+    split(index: number) {
+      const row = rows[index];
+      if (!row || row.sources.length < 2) throw Error('합친 후보만 분리할 수 있습니다.');
+      const originals = row.sources.map((id, i) => original(id, row.strategies[i]));
+      const next = rows.filter((_, i) => i !== index).concat(originals);
+      commit(next.sort((a, b) => a.sources[0] - b.sources[0]));
+    },
+    undo() {
+      rows = history.pop() ?? rows;
+    },
+    restore,
+    resolve,
+    tokenCSS,
+    snapshot() {
+      return {
+        schema: 'screen-review/1',
+        fingerprint,
+        project: input.project,
+        decisions: rows.map((row) => {
+          const { variants, groups } = resolve(row);
+          return {
+            ...row,
+            members: row.sources.map((id, i) => {
+              const strategy = row.strategies[i];
+              const { options, ...design } = plans[id];
+              return {
+                source: id,
+                title: candidates[id].title,
+                child: candidates[id].child,
+                controlRole: candidates[id].controlRole,
+                screens: candidates[id].screenIds?.map((screen) => ({
+                  name: input.screens![screen],
+                  classes: candidates[id].variants
+                    .filter((v) => input.variantScreens![v] === screen)
+                    .map((v) => classes[v]),
+                  compositions: candidates[id].groups
+                    .filter((g) => input.groups[g].screen === screen)
+                    .map((g) => `ui-composition-${g + 1}`),
+                })),
+                strategy,
+                plan: { ...design, contract: options[strategy]! },
+                classes: candidates[id].variants.map((i) => classes[i]),
+                compositions: candidates[id].groups.map((i) => `ui-composition-${i + 1}`),
+              };
+            }),
+            classes: variants.map((i) => classes[i]),
+            compositions: groups.map((i) => `ui-composition-${i + 1}`),
+          };
+        }),
+      };
+    },
+    approvedCSS() {
+      const ids = new Set<number>();
+      for (const row of rows) {
+        if (row.status !== 'approved') continue;
+        const { variants, groups } = resolve(row);
+        for (const id of variants) ids.add(id);
+        for (const id of groups) ids.add(classes.length + id);
+      }
+      if (!ids.size) return '';
+      const css = [...ids].map((i) => rules[i]).join('\n\n');
+      const used = new Set(css.match(/--ui-[\w-]+/g));
+      return tokenCSS(used) + css + '\n';
+    },
+  };
+}
