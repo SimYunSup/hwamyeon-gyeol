@@ -3,6 +3,8 @@ import type { inspectImage, Target } from './screen-inspector.ts';
 import type { Plan, Strategy } from './screen-structure.ts';
 import type { LinkEvidence } from './observe-screen.ts';
 
+type Disposition = 'reuse' | 'compose' | 'extract' | 'local' | 'hold';
+
 // Serialized into the page; the standalone HTML never contacts a server.
 export async function mountBoard(
   input: ReviewInput,
@@ -67,6 +69,13 @@ export async function mountBoard(
   const merge = get('mergeDialog') as HTMLDialogElement;
   const name = get('mergeName') as HTMLInputElement;
   const labels: Record<Status, string> = { pending: '검토 대기', approved: '승인', rejected: '거절' };
+  const dispositionLabels: Record<Disposition, string> = {
+    reuse: '기존 재사용',
+    compose: '기존 구성 조합',
+    extract: '공통 추출',
+    local: '화면 전용',
+    hold: '보류',
+  };
   const selected = new Set<number>();
   const storageWarning = '브라우저에 저장할 수 없습니다. 검토 JSON을 저장하세요.';
   let notice = '';
@@ -102,8 +111,14 @@ export async function mountBoard(
   function selection() {
     get('bulk').hidden = selected.size === 0;
     get('selectionCount').textContent = `${selected.size}개 선택`;
-    for (const action of document.querySelectorAll<HTMLButtonElement>('[data-bulk]'))
-      action.disabled = !selected.size;
+    const blocked = [...selected].map((i) => review.approvalIssue(i)).filter((issue) => issue !== undefined);
+    for (const action of document.querySelectorAll<HTMLButtonElement>('[data-bulk]')) {
+      action.disabled = !selected.size || (action.dataset.bulk === 'approved' && blocked.length > 0);
+      if (action.dataset.bulk === 'approved') action.title = blocked.join(' · ');
+    }
+    if (blocked.length) get('notice').textContent = `선택한 후보를 승인할 수 없습니다: ${blocked.join(' · ')}`;
+    else if (get('notice').textContent?.startsWith('선택한 후보를 승인할 수 없습니다:'))
+      get('notice').textContent = '';
     button('merge').disabled = selected.size < 2;
     button('merge').textContent = selected.size ? `선택 ${selected.size}개 합치기` : '선택 합치기';
   }
@@ -227,6 +242,7 @@ export async function mountBoard(
     part: number,
     large = false,
     onPick?: (part: number | undefined) => void,
+    verified = false,
   ) {
     const group = grouped ? input.groups[part] : undefined;
     const title = plan.parent ? `${plan.parent} → ${plan.name}` : plan.name;
@@ -256,8 +272,10 @@ export async function mountBoard(
       const key = regionKeys[i];
       const position = plan.regions.findIndex((r) => r.key === key);
       const region = plan.regions[position];
-      const binding = plan.options[mode]!.bindings[position];
-      const label = region ? `${region.label} · ${region.key} · ${bindingLabel[binding]}` : `영역 ${i + 1}`;
+      const binding = plan.options[mode]?.bindings[position];
+      const label = region
+        ? `${region.label} · ${region.key}${verified && binding ? ` · ${bindingLabel[binding]} 제안` : ''}`
+        : `영역 ${i + 1}`;
       return { key, label, box };
     });
     const parts: Target[] = (group.partBoxes ?? []).map((box, i) => {
@@ -276,6 +294,13 @@ export async function mountBoard(
   function openDesign(index: number, id: number, grouped: boolean, part: number) {
     const plan = review.plans[id];
     const row = review.rows[index];
+    const verified = !!review.candidates[id].guardrail?.contract;
+    get('basis').hidden = !verified;
+    get('policy').hidden = !verified;
+    get('apiSection').hidden = !verified;
+    get('codeGrid').hidden = !verified;
+    design.querySelector<HTMLElement>('.api-column')!.hidden = !verified;
+    design.querySelector<HTMLElement>('.implementation-column')!.hidden = !verified;
     let selectedMode = row.strategies[row.sources.indexOf(id)];
     const initial = selectedMode;
     get('designTitle').textContent = `${review.candidates[id].title} · ${plan.name}`;
@@ -283,25 +308,27 @@ export async function mountBoard(
     get('basis').textContent = plan.parent
       ? `${plan.parent}: 목록 순서·항목 키${plan.regions.some((r) => r.key === 'selection') ? '·선택 상태' : ''} 관리. ${plan.name}: 한 항목의 배치와 표시.`
       : `${plan.name}: ${plan.recommended === 'primitive' ? '요소' : '구성'}의 표시를 맡고, 상태와 업무 처리는 호출부에 둡니다.`;
-    get('recommendation').textContent = `추천: ${strategyNames[plan.recommended]} — ${plan.reason}`;
+    get('recommendation').textContent = verified
+      ? `구현 방식 제안: ${strategyNames[plan.recommended]} — ${plan.reason}`
+      : `구조 방식 제안: ${strategyNames[plan.recommended]} · 행동 계약 미확인`;
     get('origin').textContent = plan.measured
       ? `DOM 영역 경계와 ${plan.direction === 'row' ? '가로' : '세로'} 배치를 관찰했습니다. 역할 이름과 API는 제안입니다.`
       : '요소의 순서와 역할에서 추정한 제안입니다. 실제 영역 경계와 데이터 소유권을 확인하세요.';
     modes.replaceChildren();
     function selectMode(mode: Strategy) {
       selectedMode = mode;
-      const contract = plan.options[mode]!;
+      const contract = plan.options[mode];
       for (const option of modes.querySelectorAll('button'))
         option.setAttribute('aria-pressed', String(option.value === mode));
       get('policy').textContent = policy[mode];
       if (!childPicture(get('architecture'), id, part))
-        showCapture(get('architecture'), plan, mode, grouped, part, true);
+        showCapture(get('architecture'), plan, mode, grouped, part, true, undefined, verified);
       const table = get('regions');
       table.replaceChildren();
       for (const [i, r] of plan.regions.entries()) {
         const tr = document.createElement('tr');
         tr.dataset.key = r.key;
-        const binding = contract.bindings[i];
+        const binding = contract?.bindings[i];
         const handler =
           binding === 'slot'
             ? '호출부가 UI 전달'
@@ -312,26 +339,27 @@ export async function mountBoard(
                 : binding === 'override'
                   ? 'slotProps 설정 또는 slots 교체'
                   : '호출부가 값 전달';
-        for (const value of [
+        for (const [column, value] of [
           `${r.label} · ${r.key}${r.optional ? '?' : ''}`,
           `${r.observed}/${plan.count}회 · 구조 ${r.shapes}종`,
-          `${bindingLabel[binding]} · ${handler}`,
+          binding ? `${bindingLabel[binding]} · ${handler}` : '',
           binding === 'slot'
             ? 'ReactNode'
             : binding === 'managed' || binding === 'override'
               ? `${plan.name}Data['${r.key}']`
-              : r.dataType,
-        ]) {
+              : r.dataType ?? '',
+        ].entries()) {
           const td = document.createElement('td');
+          td.hidden = !verified && column >= 2;
           td.textContent = value;
           tr.append(td);
         }
         table.append(tr);
       }
-      get('api').textContent = contract.api;
-      get('composition').textContent = contract.composition;
-      get('compositionBlock').hidden = !contract.composition;
-      get('usage').textContent = contract.usage;
+      get('api').textContent = contract?.api ?? '';
+      get('composition').textContent = contract?.composition ?? '';
+      get('compositionBlock').hidden = !contract?.composition;
+      get('usage').textContent = contract?.usage ?? '';
       button('applyDesign').disabled = mode === initial;
       button('applyDesign').textContent = mode === initial ? '현재 적용 중' : '적용하고 대기로';
     }
@@ -495,6 +523,7 @@ export async function mountBoard(
     const evidence = pane.querySelector('.evidence')!;
     const open = pane.querySelector<HTMLButtonElement>('.openDesign')!;
     const decision = pane.querySelector<HTMLElement>('.decision')!;
+    const guardrail = pane.querySelector<HTMLElement>('.guardrail')!;
     if (!primary) screen.setAttribute('aria-label', '비교 화면');
     picker.hidden = row.sources.length === 1;
     for (const [n, id] of row.sources.entries()) {
@@ -510,7 +539,15 @@ export async function mountBoard(
       const source = review.candidates[id];
       const plan = review.plans[id];
       const strategy = row.strategies[row.sources.indexOf(id)];
-      decision.textContent = `${strategyNames[strategy]} · ${strategy === plan.recommended ? '추천' : '직접 선택'}`;
+      decision.textContent = `${strategyNames[strategy]} · ${strategy === plan.recommended ? '추천 제안' : '직접 선택'}`;
+      const contract = source.guardrail?.contract;
+      guardrail.textContent = [
+        source.guardrail?.reason ?? '행동 근거 미확인',
+        contract
+          ? `행동 근거 · 역할 ${contract.role} · 동작 ${contract.action} · 결과 ${contract.result}`
+          : '행동 계약 미확인 · API 제안 보류',
+      ].join(' · ');
+      open.textContent = contract ? '구조·API 제안 ↗' : '구조 제안 ↗';
       const grouped = source.groups.length > 0;
       const ids = grouped ? source.groups : source.variants;
       const label = grouped ? '구성' : '스타일';
@@ -530,7 +567,7 @@ export async function mountBoard(
         if (primary) activeVariants.set(id, part);
         const highlight = controlPanel(pane, id, part);
         if (!childPicture(stage, id, part))
-          showCapture(stage, plan, strategy, grouped, part, false, highlight);
+          showCapture(stage, plan, strategy, grouped, part, false, highlight, !!contract);
         open.onclick = () => openDesign(index, id, grouped, part);
         const localIds = screens
           ? ids.filter((v) => screenFor(grouped, v) === screenFor(grouped, part))
@@ -630,6 +667,17 @@ export async function mountBoard(
       };
       card.querySelector('strong')!.textContent = row.title;
       card.querySelector('.state')!.textContent = labels[row.status];
+      const disposition = card.querySelector<HTMLSelectElement>('.disposition')!;
+      for (const value of review.dispositions(i))
+        disposition.add(new Option(dispositionLabels[value], value, false, value === row.disposition));
+      disposition.onchange = () => {
+        review.setDisposition(i, disposition.value as Disposition);
+        void update(`${row.title} → ${dispositionLabels[disposition.value as Disposition]}. 다시 검토해 주세요.`);
+      };
+      const approvalIssue = review.approvalIssue(i);
+      const issue = card.querySelector<HTMLElement>('.approval-issue')!;
+      issue.hidden = !approvalIssue;
+      issue.textContent = approvalIssue ? `승인 불가 · ${approvalIssue}` : '';
       const split = card.querySelector<HTMLButtonElement>('.split')!;
       card.classList.toggle('merged', merged);
       split.hidden = !merged;
@@ -695,6 +743,8 @@ export async function mountBoard(
       for (const b of card.querySelectorAll<HTMLButtonElement>('[data-action]')) {
         const status = b.dataset.action as Status;
         b.hidden = status === row.status;
+        b.disabled = status === 'approved' && !!approvalIssue;
+        if (b.disabled) b.title = approvalIssue!;
         b.onclick = async () => {
           review.decide(i, status);
           await update(`${row.title} → ${labels[status]}`);
@@ -733,6 +783,13 @@ export async function mountBoard(
   for (const action of document.querySelectorAll<HTMLButtonElement>('[data-bulk]')) {
     const status = action.dataset.bulk as Status;
     action.onclick = () => {
+      if (status === 'approved') {
+        const blocked = [...selected].map((i) => review.approvalIssue(i)).filter((issue) => issue !== undefined);
+        if (blocked.length) {
+          get('notice').textContent = `선택한 후보를 승인할 수 없습니다: ${blocked.join(' · ')}`;
+          return;
+        }
+      }
       review.decide([...selected], status);
       void update(`${selected.size}개 → ${labels[status]}`);
     };
@@ -762,7 +819,13 @@ export async function mountBoard(
       return;
     }
     const target = Math.min(...selected);
-    review.merge([...selected], name.value);
+    try {
+      review.merge([...selected], name.value);
+    } catch (error) {
+      merge.close();
+      get('notice').textContent = `합칠 수 없습니다: ${error instanceof Error ? error.message : String(error)}`;
+      return;
+    }
     merge.close();
     resetFilters();
     void update(`${name.value.trim()} 후보로 합쳤습니다. 원본을 전환해 확인하세요.`).then(() => {
@@ -799,13 +862,15 @@ export async function mountBoard(
     if (!chosen) return;
     try {
       review.restore(await chosen.text());
-      resetFilters();
-      update('검토 기록을 불러왔습니다.');
-    } catch {
-      get('notice').textContent = '검토 기록이 잘못되었거나 이 화면과 다릅니다. 기존 결정을 유지합니다.';
+    } catch (error) {
+      get('notice').textContent =
+        `검토 기록을 불러올 수 없습니다. 기존 결정을 유지합니다. ${error instanceof Error ? error.message : String(error)}`;
+      return;
     } finally {
       file.value = '';
     }
+    resetFilters();
+    void update('검토 기록을 불러왔습니다.');
   };
   draw(notice);
 }

@@ -101,6 +101,10 @@
               <label><input type="checkbox" /><strong></strong></label><span class="state"></span>
             </div>
             <p class="origins" hidden></p>
+            <label class="disposition-label">처리 방식
+              <select class="disposition" aria-label="후보 처리 방식"></select>
+            </label>
+            <p class="approval-issue" role="status" hidden></p>
             <div class="panes"></div>
             <div class="actions">
               <button class="compare" aria-expanded="false" hidden>화면 비교</button>
@@ -119,8 +123,9 @@
             </div>
             <div class="stage" aria-label="선택한 변형 미리보기"></div>
             <div class="row design-row">
-              <span class="decision"></span><button class="openDesign">구조·API 설계 ↗</button>
+              <span class="decision"></span><button class="openDesign">구조·API 제안 ↗</button>
             </div>
+            <p class="guardrail"></p>
             <div class="controls-panel" hidden>
               <small>하위 후보 · 별도 검토</small>
               <div class="child-menu"></div>
@@ -150,17 +155,19 @@
                   <tr>
                     <th>영역 · 입력</th>
                     <th>관찰 근거</th>
-                    <th>렌더링 책임</th>
-                    <th>입력 타입 제안</th>
+                    <th class="implementation-column">렌더링 책임 제안</th>
+                    <th class="api-column">입력 타입 제안</th>
                   </tr>
                 </thead>
                 <tbody id="regions"></tbody>
               </table>
             </div>
-            <h3>Props 계약</h3>
-            <p>아래는 TSX 설계 예시입니다. 데이터 모델과 하위 컴포넌트 이름은 제품에 맞게 정하세요.</p>
-            <pre id="api"></pre>
-            <div class="code-grid">
+            <div id="apiSection">
+              <h3>Props 계약 제안</h3>
+              <p>아래는 관찰한 원본 동작이 아닌 TSX 구현 제안입니다. 데이터 모델과 하위 컴포넌트 이름은 제품에 맞게 정하세요.</p>
+              <pre id="api"></pre>
+            </div>
+            <div class="code-grid" id="codeGrid">
               <div id="compositionBlock">
                 <h3>컴포넌트 내부</h3>
                 <pre id="composition"></pre>

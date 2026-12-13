@@ -40,6 +40,7 @@
     "screen-review.ts",
     "screen-matches.ts",
     "screen-children.ts",
+    "screen-evidence.ts",
     "review.ts",
     "review-server.ts",
     "review-open.html",

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { compileScreen } from './screen-system.ts';
 import { createReview } from './screen-review.ts';
 import type { Snapshot } from './observe-screen.ts';
+import { observed } from './fixtures/screen-evidence.ts';
 
 const snapshot: Snapshot = {
   schema: 'screen-styles/1',
@@ -60,7 +61,13 @@ test('각 계열은 12단계이고 원본값은 단계 충돌·복합 속성에�
   );
 });
 test('승인 CSS는 사용한 계열만 전체 단계로 제공하고 미승인 링크의 파랑과 선 두께는 제외한다', () => {
-  const review = createReview(compileScreen(snapshot));
+  const behavior = observed();
+  const data = {
+    ...snapshot,
+    captures: [{ run: behavior.run, source: behavior.source }],
+    variants: [{ ...snapshot.variants[0], behavior }, snapshot.variants[1]],
+  };
+  const review = createReview(compileScreen(data));
   review.decide(0, 'approved');
   const css = review.approvedCSS();
   for (const family of ['neutral', 'pink', 'size', 'weight', 'inset', 'radius-percent']) {

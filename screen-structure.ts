@@ -12,7 +12,7 @@ interface Region {
   optional: boolean;
   variable: boolean;
   variants: number[];
-  dataType: string;
+  dataType?: string;
 }
 export interface Plan {
   name: string;
@@ -24,7 +24,7 @@ export interface Plan {
   reason: string;
   regions: Region[];
   groupKeys: Record<number, string[]>;
-  options: Partial<Record<Strategy, { api: string; usage: string; composition: string; bindings: string[] }>>;
+  options: Partial<Record<Strategy, { api: string; usage: string; composition: string; bindings: string[] } | null>>;
 }
 const components: Record<string, string> = {
   card: 'CardRow',
@@ -372,6 +372,7 @@ ${indent(controlView(regions[0].roles), 4)}
 export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] {
   const { variants, groups } = snapshot;
   return candidates.map((candidate) => {
+    const verified = !!candidate.guardrail?.contract;
     const observations = candidate.groups.map((i) => groups[i]);
     const first = observations[0];
     const primitive = !first;
@@ -466,9 +467,9 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
       const kind = regionKind(r.key);
       if (kind === 'links' && r.roles.includes('button'))
         r.label = (r.roles.includes('link') ? '버튼과 링크' : '버튼') + r.key.slice(kind.length);
-      const dataType =
-        definitions[kind][1] ?? controlType(r.roles, isCollection(kind) ? 'collection' : 'primitive');
-      return Object.assign(r, { dataType });
+      if (!verified) return r;
+      const dataType = definitions[kind][1] ?? controlType(r.roles, isCollection(kind) ? 'collection' : 'primitive');
+      return { ...r, dataType };
     });
     const changed = list.filter((r) => r.variable);
     const stable = list.filter((r) => !r.variable);
@@ -480,7 +481,9 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
           ? 'hybrid'
           : 'slot';
     const variableNames = changed.map((r) => r.label).join('·');
-    const reason = primitive
+    const reason = !verified
+      ? '구조 관찰만 확인했습니다. 동작 API는 제안하지 않습니다.'
+      : primitive
       ? '독립 요소입니다. 값과 이벤트를 props로 받습니다.'
       : recommended === 'composite'
         ? candidate.count === 1
@@ -494,7 +497,7 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
     if (list.length > 1) strategies.push('hybrid');
     if (!primitive || ['input', 'options', 'selection'].includes(list[0].key))
       strategies.push('managed', 'layered');
-    for (const strategy of strategies) options[strategy] = contract(name, parent, list, strategy);
+    for (const strategy of strategies) options[strategy] = verified ? contract(name, parent, list, strategy) : null;
     return {
       name,
       parent,

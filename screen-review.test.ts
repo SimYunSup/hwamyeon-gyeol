@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { candidatesFor, createReview } from './screen-review.ts';
 import { buildPlans } from './screen-structure.ts';
 import type { Snapshot } from './observe-screen.ts';
+import { guardrail } from './screen-evidence.ts';
+import { observed } from './fixtures/screen-evidence.ts';
 const snapshot: Snapshot = {
   schema: 'screen-styles/1',
   viewport: [800, 600],
@@ -18,12 +20,16 @@ const snapshot: Snapshot = {
   ],
 };
 const candidates = candidatesFor(snapshot, new Map([['link', '링크']]));
+// These unit tests exercise review storage and CSS with compatible synthetic decisions.
+const compatible = candidates.map((c) => ({
+  ...c, boundary: 'synthetic boundary', guardrail: guardrail([observed()]),
+}));
 const input = {
   fingerprint: 'a',
   scales: [],
   groups: snapshot.groups,
-  candidates,
-  plans: buildPlans(snapshot, candidates),
+  candidates: compatible,
+  plans: buildPlans(snapshot, compatible),
   classes: snapshot.variants.map((_, i) => `v${i}`),
   rules: [
     ...snapshot.variants.map((_, i) => `.v${i}{color:var(--ui-color-${i})}`),
@@ -146,9 +152,13 @@ test('병합 전후에 선택한 구성 방식은 원본별로 저장되고 복�
       [1, choice],
     ],
   );
-  assert.deepEqual(members[0].plan.contract, input.plans[0].options.layered);
-  assert.match(members[0].plan.contract.usage, /slotProps=/);
-  assert.match(members[2].plan.contract.usage, /onAction=\{handleAction\}/);
+  const layered = members[0].plan;
+  const primitive = members[2].plan;
+  assert.ok('contract' in layered && layered.contract);
+  assert.ok('contract' in primitive && primitive.contract);
+  assert.deepEqual(layered.contract, input.plans[0].options.layered);
+  assert.match(layered.contract.usage, /slotProps=/);
+  assert.match(primitive.contract.usage, /onAction=\{handleAction\}/);
   const { options, ...design } = input.plans[1];
   assert.deepEqual(members[2].plan, { ...design, contract: options[choice] });
 

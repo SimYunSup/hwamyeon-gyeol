@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { compileScreen, combineScreens } from './screen-system.ts';
 import { createReview } from './screen-review.ts';
 import type { Snapshot, LinkEvidence } from './observe-screen.ts';
+import { observed } from './fixtures/screen-evidence.ts';
 
 const link: LinkEvidence = {
   part: 0,
@@ -35,7 +36,12 @@ const capture: Snapshot = {
   ],
 };
 test('하위 Button 후보만 승인하면 상위 구성과 이동 링크 CSS는 제외하고 실행형 앵커는 포함한다', () => {
-  const input = compileScreen(capture);
+  const behavior = observed();
+  const input = compileScreen({
+    ...capture,
+    captures: [{ run: behavior.run, source: behavior.source }],
+    groups: [{ ...capture.groups[0], partBehavior: [null, behavior, behavior, null] }],
+  });
   const review = createReview(input);
   assert.equal(review.rows.length, 1);
   const child = review.candidates.findIndex((c) => c.controlRole === 'button');
@@ -43,6 +49,8 @@ test('하위 Button 후보만 승인하면 상위 구성과 이동 링크 CSS는
   assert.equal(review.promote(child), row);
   assert.equal(review.rows.length, 2);
   assert.equal(review.plans[child].name, 'Button');
+  assert.throws(() => review.decide([0, row], 'approved'), /필수 상태/);
+  assert.ok(review.rows.every((r) => r.status === 'pending'));
   review.decide(0, 'rejected');
   review.decide(row, 'approved');
   assert.match(review.approvedCSS(), /ui-link-2/);
@@ -69,7 +77,6 @@ test('프로젝트가 다른 기록은 합치거나 승인 기록을 교환할 �
     /프로젝트/,
   );
   const review = createReview(compileScreen(first));
-  review.decide(0, 'approved');
   assert.throws(
     () => createReview(compileScreen(second)).restore(JSON.stringify(review.snapshot())),
     /다른 화면/,

@@ -1,7 +1,9 @@
 import type { Snapshot } from './observe-screen.ts';
 import type { ObservedToken, Scale } from './screen-scales.ts';
 import type { Strategy, Plan } from './screen-structure.ts';
-import { matchScreens, styleKeys } from './screen-matches.ts';
+import { matchScreens } from './screen-matches.ts';
+import { guardrail } from './screen-evidence.ts';
+import type { Disposition, Guardrail } from './screen-evidence.ts';
 import { linkListTitle } from './screen-children.ts';
 import type { ChildSource } from './screen-children.ts';
 
@@ -10,6 +12,8 @@ export interface Candidate {
   screenIds?: number[];
   controlRole?: string;
   child?: ChildSource;
+  boundary?: string;
+  guardrail?: Guardrail;
   count: number;
   // Indexes into the source capture, never renumbered by a reviewer.
   groups: number[];
@@ -21,6 +25,7 @@ interface Decision {
   sources: number[];
   strategies: Strategy[];
   status: Status;
+  disposition: Disposition;
 }
 export interface ReviewInput {
   fingerprint: string;
@@ -62,7 +67,7 @@ export function groupKind(g: Snapshot['groups'][number], variants: Snapshot['var
     return g.parts.length > 6 ? 'menu' : 'media';
   return g.kind;
 }
-export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, string>, styleIds?: number[]) {
+export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, string>) {
   const { variants, groups } = snapshot;
   const families = new Map<string, Candidate>();
   const covered = new Set<number>();
@@ -71,12 +76,16 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
     const roles = [...new Set(g.parts.map((part) => variants[part].role))];
     const kind = groupKind(g, variants);
     const local = g.family === undefined ? 'roles:' + roles.join(',') : `family:${g.family}:${kind}`;
-    const key = `${g.screen ?? 0}:${local}`;
+    const actions = [...new Set(g.links?.map((link) =>
+      JSON.stringify([link.action, link.newWindow, link.samePath, link.expanded !== undefined])))].sort();
+    const boundary = JSON.stringify(['group', kind ?? roles, actions]);
+    const key = JSON.stringify([g.screen ?? 0, local, boundary, guardrail([g.behavior]).key,
+      g.behavior && [g.behavior.contract.role, g.behavior.contract.action, g.behavior.contract.result]]);
     const title =
       kind && Object.hasOwn(names, kind) ? names[kind] : roles.map((role) => labels.get(role)).join(' · ');
     let c = families.get(key);
     if (!c) {
-      c = { title, groups: [], variants: [], count: 0 };
+      c = { title, boundary, groups: [], variants: [], count: 0 };
       families.set(key, c);
     }
     c.groups.push(i);
@@ -104,17 +113,24 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
   ];
   for (const [id, v] of variants.entries()) {
     if (covered.has(id) || !standalone.includes(v.role)) continue;
-    const key = `${v.screen ?? 0}:role:${v.role}`;
+    const rule = guardrail([v.behavior]);
+    const boundary = JSON.stringify(['control', v.role]);
+    const key = JSON.stringify([v.screen ?? 0, boundary, rule.key ?? id]);
     let c = families.get(key);
     if (!c) {
-      c = { title: labels.get(v.role)!, groups: [], variants: [], count: 0 };
+      c = { title: labels.get(v.role)!, boundary, groups: [], variants: [], count: 0 };
       families.set(key, c);
     }
     c.variants.push(id);
     c.count += v.count;
   }
   const local = [...families.values()];
-  const result = snapshot.screens ? matchScreens(snapshot, local, styleIds ?? styleKeys(variants)) : local;
+  for (const c of local) {
+    c.guardrail = guardrail(c.groups.length
+      ? c.groups.map((id) => groups[id].behavior)
+      : c.variants.map((id) => variants[id].behavior));
+  }
+  const result = snapshot.screens ? matchScreens(snapshot, local) : local;
   const totals = new Map<string, number>();
   for (const c of result) {
     if (snapshot.screens && c.groups.length) {
@@ -156,37 +172,38 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
     totals.set(c.title, number);
     if (number > 1) c.title += ` ${number}`;
   }
-  function priority(c: Candidate) {
-    if (!snapshot.screens) return 0;
-    const shared = (c.screenIds?.length ?? 0) > 1;
-    const group = groups[c.groups[0]];
-    if (!group) return shared ? 3 : 0;
-    const score =
-      group.kind === 'card' && c.count > 1 && !!group.regions
-        ? 5
-        : ['form', 'search', 'toolbar'].includes(group.kind ?? '')
-          ? 4
-          : group.kind === 'media'
-            ? 1
-            : 2;
-    return score + (shared ? 6 : 0);
-  }
-  return result.sort(
-    (a, b) =>
-      priority(b) - priority(a) ||
-      (b.screenIds?.length ?? 1) - (a.screenIds?.length ?? 1) ||
-      Number(!!b.groups.length) - Number(!!a.groups.length) ||
-      b.count - a.count,
-  );
+  const priority: Record<Disposition, number> = { reuse: 0, compose: 1, extract: 2, local: 3, hold: 4 };
+  return result.sort((a, b) => priority[a.guardrail!.allowed[0]] - priority[b.guardrail!.allowed[0]]);
 }
 
 // Also embedded in the offline board. All state changes replace, rather than mutate, decisions.
-export function createReview(input: ReviewInput) {
+export function createReview(input: ReviewInput, assess = guardrail) {
   const { fingerprint, classes, rules, tokens } = input;
   const candidates = input.branches ? input.candidates.concat(input.branches.candidates) : input.candidates;
   const plans = input.branches ? input.plans.concat(input.branches.plans) : input.plans;
+  const unknown = assess([]);
+  function policy(sources: number[]) {
+    const first = candidates[sources[0]];
+    if (sources.length === 1) return first.guardrail ?? unknown;
+    if (!first.guardrail?.key || sources.some((id) => {
+      const candidate = candidates[id];
+      return candidate.boundary !== first.boundary ||
+        candidate.guardrail?.key !== first.guardrail!.key ||
+        candidate.child?.parent !== first.child?.parent ||
+        candidate.child?.area !== first.child?.area ||
+        (candidate.child !== undefined) !== (first.child !== undefined);
+    })) throw Error('경계·회차·역할·동작·결과가 확인된 동일 후보만 합칠 수 있습니다.');
+    return assess(sources.flatMap((id) => candidates[id].guardrail!.evidence));
+  }
   function original(id: number, strategy: Strategy): Decision {
-    return { title: candidates[id].title, sources: [id], strategies: [strategy], status: 'pending' };
+    return {
+      title: candidates[id].title, sources: [id], strategies: [strategy], status: 'pending',
+      disposition: policy([id]).allowed[0],
+    };
+  }
+  function approvalIssue(row: Decision, rule = policy(row.sources)) {
+    if (!rule.contract || !rule.allowed.includes(row.disposition)) return rule.reason;
+    if (row.disposition === 'hold') return '보류를 해제하고 근거가 있는 판정을 선택하세요.';
   }
   function validateStrategy(id: number, strategy: Strategy) {
     if (typeof strategy !== 'string' || !Object.hasOwn(plans[id].options, strategy))
@@ -225,12 +242,15 @@ export function createReview(input: ReviewInput) {
         if (strategies !== undefined) validateStrategy(id, strategies[position]);
         seen.add(id);
       }
-      return {
-        title: row.title,
-        status: row.status,
-        sources,
+      const rule = policy(sources);
+      const requested = row.disposition ?? rule.allowed[0];
+      const disposition = rule.allowed.includes(requested) ? requested : 'hold';
+      const decision = {
+        title: row.title, status: row.status, sources, disposition,
         strategies: strategies ?? sources.map((id) => plans[id].recommended),
       };
+      if (decision.status === 'approved' && approvalIssue(decision, rule)) decision.status = 'pending';
+      return decision;
     });
     if (input.candidates.some((_, i) => !seen.has(i))) throw Error('누락된 후보가 있습니다.');
     if (initial) {
@@ -269,8 +289,25 @@ export function createReview(input: ReviewInput) {
     get canUndo() {
       return history.length > 0;
     },
+    dispositions(index: number) {
+      return policy(rows[index].sources).allowed;
+    },
+    setDisposition(index: number, disposition: Disposition) {
+      const row = rows[index];
+      if (!policy(row.sources).allowed.includes(disposition)) throw Error('이 판정을 뒷받침할 근거가 없습니다.');
+      if (row.disposition !== disposition) commit(rows.with(index, { ...row, disposition, status: 'pending' }));
+    },
+    approvalIssue(index: number) {
+      return approvalIssue(rows[index]);
+    },
     decide(index: number | number[], status: Status) {
       const selected = new Set(typeof index === 'number' ? [index] : index);
+      if (status === 'approved') {
+        for (const i of selected) {
+          const issue = rows[i] && approvalIssue(rows[i]);
+          if (issue) throw Error(issue);
+        }
+      }
       if (![...selected].some((i) => rows[i] && rows[i].status !== status)) return;
       commit(rows.map((r, i) => (selected.has(i) ? { ...r, status } : r)));
     },
@@ -287,12 +324,13 @@ export function createReview(input: ReviewInput) {
       const selected = new Set(indexes);
       if (selected.size < 2 || !name.trim() || indexes.some((i) => !rows[i]))
         throw Error('후보 두 개 이상과 이름이 필요합니다.');
-      const merged: Decision = { title: name.trim(), sources: [], strategies: [], status: 'pending' };
+      const merged: Decision = { title: name.trim(), sources: [], strategies: [], status: 'pending', disposition: 'hold' };
       for (const [i, row] of rows.entries()) {
         if (!selected.has(i)) continue;
         merged.sources.push(...row.sources);
         merged.strategies.push(...row.strategies);
       }
+      merged.disposition = policy(merged.sources).allowed[0];
       const first = Math.min(...selected);
       commit(rows.flatMap((row, i) => (i === first ? [merged] : selected.has(i) ? [] : [row])));
     },
@@ -321,6 +359,7 @@ export function createReview(input: ReviewInput) {
             members: row.sources.map((id, i) => {
               const strategy = row.strategies[i];
               const { options, ...design } = plans[id];
+              const guardrail = candidates[id].guardrail;
               return {
                 source: id,
                 title: candidates[id].title,
@@ -336,7 +375,8 @@ export function createReview(input: ReviewInput) {
                     .map((g) => `ui-composition-${g + 1}`),
                 })),
                 strategy,
-                plan: { ...design, contract: options[strategy]! },
+                guardrail,
+                plan: options[strategy] ? { ...design, contract: options[strategy] } : design,
                 classes: candidates[id].variants.map((i) => classes[i]),
                 compositions: candidates[id].groups.map((i) => `ui-composition-${i + 1}`),
               };

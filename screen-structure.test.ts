@@ -2,7 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { LinkEvidence, Snapshot } from './observe-screen.ts';
 import { buildPlans } from './screen-structure.ts';
-import { compileScreen } from './screen-system.ts';
+import { compileScreen as compile } from './screen-system.ts';
+import { observed } from './fixtures/screen-evidence.ts';
+import { guardrail } from './screen-evidence.ts';
+
+function compileScreen(snapshot: Snapshot) {
+  const { run, source } = observed();
+  return compile({
+    ...snapshot,
+    captures: [{ run, source }],
+    groups: snapshot.groups.map((g) => ({ ...g, behavior: observed(g.kind) })),
+    variants: snapshot.variants.map((v) => ({ ...v, behavior: observed(v.role) })),
+  });
+}
 
 const variants = ['checkbox', 'image', 'heading', 'text', 'link', 'link', 'notice', 'button'].map(
   (role, i) => ({ role, count: 8, style: { 'font-size': `${12 + i}px` } }),
@@ -113,7 +125,10 @@ test('실행 전용 목록은 주소 없이 버튼으로 동작하고 이동 목
   const [links] = compileScreen({ ...capture, groups: [navigation] }).plans;
   assert.doesNotMatch(links.options.managed!.composition, /<button|item.marker/);
   assert.doesNotMatch(links.options.managed!.usage, /onAction/);
-  const [both] = compileScreen({ ...capture, groups: [navigation, command] }).plans;
+  const [both] = compileScreen({
+    ...capture,
+    groups: [{ ...menu, links: [evidence(0, 'internal'), evidence(1, 'command')] }],
+  }).plans;
   assert.equal(both.recommended, 'composite');
   assert.match(both.options.managed!.api, /kind: 'action'/);
   assert.match(both.options.managed!.api, /kind: 'link'/);
@@ -126,10 +141,10 @@ test('같은 링크 스타일의 실행 근거는 카드의 해당 부분에만 
   };
   const [plan] = compileScreen({ ...capture, groups: [card] }).plans;
   const [links, , actions] = plan.regions;
-  assert.match(links.dataType, /href: string/);
-  assert.doesNotMatch(links.dataType, /onPress/);
-  assert.match(actions.dataType, /onPress/);
-  assert.doesNotMatch(actions.dataType, /href/);
+  assert.match(links.dataType!, /href: string/);
+  assert.doesNotMatch(links.dataType!, /onPress/);
+  assert.match(actions.dataType!, /onPress/);
+  assert.doesNotMatch(actions.dataType!, /href/);
   assert.match(plan.options.managed!.composition, /data.actions.map[^]*?<button type="button"/);
   assert.match(plan.options.managed!.usage, /onAction=\{handleAction\}/);
 });
@@ -140,6 +155,7 @@ test('링크 스타일에서 꺼낸 실행 후보는 Button으로, 이동 후보
     (['button', 'link'] as const).map((controlRole) => ({
       title: controlRole,
       controlRole,
+      guardrail: guardrail([observed(controlRole)]),
       variants: [4],
       groups: [],
       count: 2,

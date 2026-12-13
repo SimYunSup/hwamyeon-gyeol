@@ -1,6 +1,7 @@
 import type { Snapshot } from './observe-screen.ts';
 import type { Candidate } from './screen-review.ts';
 import type { Plan } from './screen-structure.ts';
+import { guardrail } from './screen-evidence.ts';
 
 export interface ChildSource {
   parent: number;
@@ -39,13 +40,17 @@ export function childCandidates(snapshot: Snapshot, candidates: Candidate[], pla
         const area =
           plan.groupKeys[group]?.[g.regions?.findIndex((r) => part >= r.start && part < r.end) ?? -1];
         const region = plan.regions.find((r) => r.key === area);
-        const key = `${area ?? ''}:${role}`;
+        const evidence = g.partBehavior?.[part] ?? undefined;
+        const rule = guardrail([evidence]);
+        const boundary = JSON.stringify(['child', role, area]);
+        const key = JSON.stringify([boundary, rule.key ?? [group, part]]);
         let child = branches.get(key);
         if (!child) {
           const title = [candidate.title, region?.label, controls[role]].filter(Boolean).join(' › ');
           child = {
             title,
             controlRole: role,
+            boundary,
             child: { parent, area, samples: [] },
             count: 0,
             groups: [],
@@ -56,14 +61,15 @@ export function childCandidates(snapshot: Snapshot, candidates: Candidate[], pla
           result.push(child);
         }
         child.count += g.count;
-        if (!child.variants.includes(variant)) {
-          child.variants.push(variant);
-          child.child!.samples.push({ group, part, variant });
-        }
+        if (!child.variants.includes(variant)) child.variants.push(variant);
+        child.child!.samples.push({ group, part, variant });
         if (g.screen !== undefined && !child.screenIds!.includes(g.screen)) child.screenIds!.push(g.screen);
       }
     }
   }
+  for (const child of result)
+    child.guardrail = guardrail(child.child!.samples.map(({ group, part }) =>
+      snapshot.groups[group].partBehavior?.[part] ?? undefined));
   return result;
 }
 

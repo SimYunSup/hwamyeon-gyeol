@@ -4,6 +4,7 @@ import { basename, extname, join } from 'node:path';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import type { Snapshot } from './observe-screen.ts';
 import type { Status } from './screen-review.ts';
+import type { Disposition } from './screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { captureScreen } from './capture-screen.ts';
 import { readScreens, combineScreens } from './screen-system.ts';
@@ -13,7 +14,8 @@ const usage = `node review.ts [SNAPSHOT.json | --url URL] [--out DIR] [--port PO
   --screen 이름=FILE: 저장한 관찰 기록을 두 개 이상 지정해 서로 비교합니다.
   로컬 웹 검토를 시작합니다. 파일을 생략하면 브라우저에서 관찰 JSON을 선택합니다.
 node review.ts SNAPSHOT.json [--out DIR] COMMAND
-  list | show ID | discuss ID | approve ID... | reject ID... | pending ID... | merge NAME ID... | export`;
+  list | show ID | discuss ID | disposition ID reuse|compose|extract|local|hold
+  approve ID... | reject ID... | pending ID... | merge NAME ID... | export`;
 const statusLabel = { pending: '대기', approved: '승인', rejected: '거절' };
 const actions: Record<string, Status> = { approve: 'approved', reject: 'rejected', pending: 'pending' };
 
@@ -81,7 +83,7 @@ async function main() {
       const screens = new Set(row.sources.flatMap((id) => review.candidates[id].screenIds ?? []));
       const origin = screens.size ? `  |  ${[...screens].map((i) => input.screens![i]).join(' / ')}` : '';
       console.log(
-        `#${row.sources[0] + 1}  ${stripVTControlCharacters(row.title)}  ·  ${statusLabel[row.status]}  |  관찰 ${count}회 · 구성 ${groups.length}종 · 스타일 ${variants.length}종  |  ${[...roles].join(' / ')}${origin}`,
+        `#${row.sources[0] + 1}  ${stripVTControlCharacters(row.title)}  ·  ${statusLabel[row.status]} · ${row.disposition}  |  관찰 ${count}회 · 구성 ${groups.length}종 · 스타일 ${variants.length}종  |  ${[...roles].join(' / ')}${origin}`,
       );
     }
   }
@@ -93,6 +95,7 @@ async function main() {
     return;
   }
   const name = command === 'merge' ? args.shift() : undefined;
+  const disposition = command === 'disposition' && args.length === 2 ? args.pop() as Disposition : undefined;
   if (!args.length) throw Error(usage);
   const indexes = args.map((id) => {
     const index = review.rows.findIndex((row) => String(row.sources[0] + 1) === id);
@@ -116,13 +119,15 @@ async function main() {
           .map(c => ({ area: c.child?.area, role: c.controlRole, count: c.count })),
       };
     });
-    console.log(JSON.stringify({ schema: 'hwamyeon-gyeol/discuss-1', status: row.status, members }));
+    console.log(JSON.stringify({ schema: 'hwamyeon-gyeol/discuss-1', status: row.status, disposition: row.disposition, members }));
     return;
   }
   if (command === 'show' && indexes.length === 1) {
     const row = review.rows[indexes[0]];
     const { groups, variants } = review.resolve(row);
-    console.log(`#${row.sources[0] + 1} ${stripVTControlCharacters(row.title)} · ${statusLabel[row.status]}`);
+    console.log(`#${row.sources[0] + 1} ${stripVTControlCharacters(row.title)} · ${statusLabel[row.status]} · ${row.disposition}`);
+    const issue = review.approvalIssue(indexes[0]);
+    if (issue) console.log(issue);
     for (const id of groups)
       console.log(
         `ui-composition-${id + 1}: ${snapshot.groups[id].parts.map((p) => input.classes[p]).join(' → ')}`,
@@ -131,6 +136,7 @@ async function main() {
     return;
   }
   if (name) review.merge(indexes, name);
+  else if (disposition) review.setDisposition(indexes[0], disposition);
   else if (Object.hasOwn(actions, command)) review.decide(indexes, actions[command]);
   else throw Error(usage);
   save();

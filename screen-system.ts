@@ -11,6 +11,8 @@ import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
 import { styleKeys } from './screen-matches.ts';
 import { childCandidates } from './screen-children.ts';
+import { guardrail, validateEvidence } from './screen-evidence.ts';
+import type { ExtractionEvidence } from './screen-evidence.ts';
 
 import type { Box, Snapshot } from './observe-screen.ts';
 const labels = new Map(
@@ -102,6 +104,20 @@ function validate(s: Snapshot) {
       new Set(s.screens).size !== s.screens.length)
   )
     throw Error('서로 다른 화면 이름이 필요합니다.');
+  if (s.captures !== undefined && (
+    !Array.isArray(s.captures) ||
+    s.captures.length !== (s.screens?.length ?? 1) ||
+    s.captures.some((c) => c !== null && (
+      !c || typeof c.run !== 'string' || !c.run.trim() || typeof c.source !== 'string' || !c.source.trim()
+    ))
+  )) throw Error('수집 회차 및 출처가 잘못되었습니다.');
+  function checkBehavior(entry: ExtractionEvidence | undefined, screen?: number) {
+    validateEvidence(entry);
+    if (!entry) return;
+    const capture = s.captures?.[screen ?? 0];
+    if (capture?.run !== entry.run || capture.source !== entry.source)
+      throw Error('동작 근거와 화면의 수집 회차·출처가 일치하지 않습니다.');
+  }
   function checkSource(index?: number) {
     if (s.screens ? !Number.isSafeInteger(index) || !s.screens[index!] : index !== undefined)
       throw Error('관찰 화면 번호가 잘못되었습니다.');
@@ -109,6 +125,7 @@ function validate(s: Snapshot) {
   for (const v of s.variants) {
     validateCapture(v);
     checkSource(v.screen);
+    checkBehavior(v.behavior, v.screen);
     if (
       !labels.has(v.role) ||
       !Number.isSafeInteger(v.count) ||
@@ -187,6 +204,12 @@ function validate(s: Snapshot) {
       ].includes(g.align)
     )
       throw Error('잘못된 반복 구성');
+    checkBehavior(g.behavior, g.screen);
+    if (g.partBehavior !== undefined) {
+      if (!Array.isArray(g.partBehavior) || g.partBehavior.length !== g.parts.length)
+        throw Error('하위 요소와 동작 근거가 일치하지 않습니다.');
+      for (const entry of g.partBehavior) checkBehavior(entry ?? undefined, g.screen);
+    }
     if (g.links !== undefined) {
       if (
         !Array.isArray(g.links) ||
@@ -229,12 +252,14 @@ function validate(s: Snapshot) {
 export function combineScreens(sources: { name: string; snapshot: Snapshot }[]): Snapshot {
   if (sources.length < 2) throw Error('비교할 화면이 두 개 이상 필요합니다.');
   const screens: string[] = [];
+  const captures: NonNullable<Snapshot['captures']> = [];
   const fingerprints = new Set<string>();
   const project = sources[0].snapshot.project;
   const combined: Snapshot = {
     schema: 'screen-styles/1',
     viewport: sources[0].snapshot.viewport,
     screens,
+    captures,
     variants: [],
     groups: [],
   };
@@ -251,6 +276,7 @@ export function combineScreens(sources: { name: string; snapshot: Snapshot }[]):
     const label = name.trim();
     if (!label || screens.includes(label)) throw Error('서로 다른 화면 이름이 필요합니다.');
     screens.push(label);
+    captures.push(snapshot.captures?.[0] ?? null);
     const offset = combined.variants.length;
     for (const variant of snapshot.variants) combined.variants.push({ ...variant, screen });
     for (const group of snapshot.groups)
@@ -306,7 +332,7 @@ export function compileScreen(snapshot: Snapshot) {
   });
   const all = [...tokens.values()];
   const styleIds = snapshot.screens ? styleKeys(variants) : undefined;
-  const candidates = candidatesFor(snapshot, labels, styleIds);
+  const candidates = candidatesFor(snapshot, labels);
   const plans = buildPlans(snapshot, candidates);
   const children = childCandidates(snapshot, candidates, plans);
   const branches = { candidates: children, plans: buildPlans(snapshot, children) };
@@ -453,7 +479,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
       () => `
     <small>원본 ${viewport.join(' × ')} · 스타일 ${variants.length}종</small>
     ${blocks.join('')}${examples.join('')}
-    <script>(${mountBoard.toString()})(${input},${createReview.toString()},${hosted},${inspectImage.toString()})</script>`,
+    <script>(${mountBoard.toString()})(${input},(input) => (${createReview.toString()})(input,${guardrail.toString()}),${hosted},${inspectImage.toString()})</script>`,
     );
   return { html, css };
 }

@@ -1,3 +1,5 @@
+import type { ExtractionEvidence } from './screen-evidence.ts';
+
 export interface ControlSample {
   width: number;
   height: number;
@@ -36,6 +38,8 @@ export interface Snapshot {
   schema: 'screen-styles/1';
   viewport: [number, number];
   screens?: string[];
+  // One identity per screen; null is a static or legacy capture.
+  captures?: ({ run: string; source: string } | null)[];
   project?: string;
   variants: {
     role: string;
@@ -43,12 +47,15 @@ export interface Snapshot {
     style: Record<string, string>;
     count: number;
     sample?: ControlSample;
+    behavior?: ExtractionEvidence;
     box?: Box;
     image?: string;
   }[];
   groups: {
     parts: number[];
     links?: LinkEvidence[];
+    behavior?: ExtractionEvidence;
+    partBehavior?: (ExtractionEvidence | null)[];
     screen?: number;
     count: number;
     align: string;
