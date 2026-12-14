@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "review": "node review.ts",
-    "test": "node --test \"*.test.ts\"",
+    "review": "node src/review/review.ts",
+    "test": "node --test \"tests/*.test.ts\"",
     "build": "tsc -p system/tsconfig.json && bun build system/catalog.ts --target browser --format iife --outfile dist/catalog.js"
   },
   "engines": {
@@ -24,39 +24,13 @@
     "./styles.css": "./system/styles.css"
   },
   "bin": {
-    "design-spec": "./design-spec.ts"
+    "design-spec": "./src/cli/design-spec.ts"
   },
   "files": [
-    "design-spec.ts",
-    "observe-screen.ts",
-    "capture-screen.ts",
-    "screen-system.ts",
-    "screen-scales.ts",
-    "screen-structure.ts",
-    "screen-board.html",
-    "screen-board.css",
-    "screen-board.ts",
-    "screen-inspector.ts",
-    "screen-review.ts",
-    "screen-matches.ts",
-    "screen-children.ts",
-    "screen-evidence.ts",
-    "review.ts",
-    "review-server.ts",
-    "review-open.html",
-    "review-board.ts",
-    "compare-pages.ts",
-    "figma-metadata.ts",
-    "compare-consumers.ts",
-    "field-audit.ts",
-    "field-audit.md",
-    "dialog-audit.ts",
-    "dialog-audit.collector.js",
-    "dialog-audit.html",
-    "dialog-audit.md",
+    "src/",
+    "docs/",
     "skills/design-change/SKILL.md",
-    "fixtures/field-*",
-    "capture.ts",
+    "tests/fixtures/field-*",
     "dist/",
     "system/*.css",
     "system/index.html"

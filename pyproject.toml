@@ -12,4 +12,5 @@ requires-python = ">=3.10"
 hwamyeon-gyeol = "hwamyeon_gyeol:main"
 
 [tool.setuptools]
+package-dir = {"" = "python"}
 py-modules = ["hwamyeon_gyeol", "hwamyeon_rules"]
