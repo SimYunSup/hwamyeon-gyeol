@@ -23,9 +23,33 @@ Before calling a design current, record who identified the reference, which plat
 
 For legacy/target comparisons, prefer pinned evidence over appearance or an AI verdict. Use a page-inventory diff for structural changes; map renamed tasks only with an explicit, snapshot-bound review. For implementation changes compare direct component consumers at a documented redesign commit and its parent. Keep proposed, shipped, visually observed and interaction-tested states separate. Never convert a reference system's recommendations into a local compliance percentage.
 
+## 컴포넌트 시안 검토 기준
+
+- 화면을 자른 조각은 설계 근거이지 구현이 아니다. 같은 구현에 서로 다른 데이터, 상태, 긴 문구나 빈 목록을 넣어 본다. 가격처럼 값과 서식만 반복되면 본문과 스타일 토큰으로 남긴다. 새로운 역할·상태·상호작용이 있는 경우에만 독립 컴포넌트를 검토한다.
+- 같은 줄의 기본 크기 조작부에는 공통 높이 토큰 `--ds-md`(40px)를 쓴다. 검색창, 버튼, 메뉴, 페이지 이동, 체크박스 레이블을 함께 배치하고 브라우저에서 각 클릭 영역의 높이와 상단 좌표가 일치하는지 확인한다. 체크 표시 자체는 16px로 유지한다. 긴 문구, 좁은 폭과 별도 크기 변형은 따로 검증하고 내용을 잘라 높이를 맞추지 않는다.
+- 통합검색과 결과 내 검색은 같은 `SearchBox`를 사용한다. 검색 범위만 선택 사항으로 두고 테두리, 모서리, 글자, 지우기와 검색 아이콘 위치를 공유한다. 검토한 기본형은 모서리 6px, 입력 글자 14px이다. 범위 유무·빈 값·입력 후·초점 상태를 비교하고 지우기 후 초점 복귀, Enter 제출을 확인한다. 검색어 제외와 필터는 바깥에서 조합한다.
+- 버튼의 크기와 강조 방식을 분리한다. 작은 보조 조작은 `sm`(32px), 검색·필터는 `md`(40px), 상세 화면의 보조 행동은 `lg`(48px), 구매처럼 핵심인 행동은 `xl`(56px, 글자 18px·700)을 우선 검토한다. 같은 중요도의 버튼은 테두리와 채움이 달라도 높이를 맞추고, 크기가 다른 보조 버튼은 중심선을 맞춘다.
+- 위 값은 이번 검토의 기본 제안이지 다른 제품의 강제 규격이 아니다. 대상 제품에 승인된 토큰이 있으면 그 값을 우선한다.
+- 한국어 컴포넌트 검토에서는 첫 PNG에 동작하는 구현의 상태별 렌더와 조합 예시, 두 번째 PNG에 같은 번호의 원본과 설계 이유를 담는다. 각 사용처에 다른 이름을 붙이지 말고 한 기준안에 결정을 누적한다. 사용자에게는 이미지 파일 링크를 전달하고 HTML은 내부 렌더에만 쓴다.
+
+페이지에 적용할 때는 같은 뷰포트·배율·콘텐츠·선택 상태에서 **기존 화면 / 수정안**을 나란히 제공한다. 왼쪽은 수정 전 실제 캡처로 고정하고 이전 시안을 원본으로 대체하지 않는다. 여러 상태에서는 각 상태의 원본을 따로 대조한다. 제품 고유의 정보 밀도와 강조 방식을 유지하고, 공통 조작 높이를 맞추기 위해 모든 조작에 같은 박스나 강조색을 씌우지 않는다.
+
+### 피드백을 반영하는 순서
+
+1. 추출 목록만 보고하지 않는다. 먼저 기존 구현을 조합하거나 검토용 동작을 구현하고, 원본과 다른 데이터·상태를 적용해 본다.
+2. 사용처가 불분명하면 단독 표본 대신 서로 다른 실제 화면에 넣은 예시를 보여준다. 실제 캡처와 가상 적용 예시는 구분한다. 제안과 근거를 보여준 뒤 사용자의 판단을 받는다.
+3. 결정한 부분만 공통 규칙과 카탈로그에 반영한다. 한 사용처의 버튼이나 문구를 모든 사용처에 강제하지 않는다.
+
+- 카드는 기존 `card`를 조합한다. 저장 버튼과 배지는 호출부가 필요할 때 하단 슬롯에 넣는다. 슬롯이 없으면 빈 자리도 만들지 않는다.
+- 앞·본문·뒤 정렬만 반복되는 목록 행은 별도 `ListItem`으로 만들지 않는다. 기본 `ul`·`li`와 화면별 배치로 충분하다. 상품 선택, 삭제, 도움말 펼침 등 실제 동작만 각각 검토한다.
+- 설명 목록은 `dl.ds-description`과 `dt`·`dd`로 작성한다. 아이콘은 별도 버튼이 아니라 `button`의 `icon` 옵션이다. `iconOnly`일 때도 이름을 제공한다. `badge`는 읽기 전용이다.
+- `stepper`는 수량 입력·증감·최솟값과 최댓값만 관리한다. 합계와 할인 계산은 화면에 둔다.
+- `popover`는 전달받은 버튼에 안내 내용을 연결한다. 트리거의 문구와 아이콘은 호출부에서 정한다. 상태를 나타내는 화살표는 문자 대신 같은 SVG를 회전하고 ‘다른 내용’ 대신 실제 안내 제목을 쓴다.
+- 평균 `rating`과 입력 `ratingInput`을 분리한다. 별 모양은 촘촘히 배치하고 입력 영역은 별당 24×40px로 유지한다. 표시용 평균은 소수점 한 자리, 입력은 다섯 단계로 구분한다.
+
 ## Deliver a decision board
 
-Keep the candidate list short. For the top candidate, deliver one Figma review frame comparing actual consumers, the proposed shared boundary, what stays local, and a counterexample that should not migrate. Label evidence as observed, proposed, or verified; link verification to a run and revision. Never present a reconstruction as an observed screenshot. Keep original screens and library components untouched; write only to a separate authorized review destination. Without write access, deliver an importable SVG. Without read access, mark the current-state panel unavailable; a board can be reviewed as a draft, but source fidelity cannot pass. Match both the Figma file key and node ID before using a capture, even if another file has the same title or node ID.
+For a requested Figma handoff, deliver one review frame comparing actual consumers, the proposed shared boundary, what stays local, and a counterexample that should not migrate. Label evidence as observed, proposed, or verified; link verification to a run and revision. Never present a reconstruction as an observed screenshot. Keep original screens and library components untouched; write only to a separate authorized review destination. Without write access, deliver an importable SVG. Without read access, mark the current-state panel unavailable; a board can be reviewed as a draft, but source fidelity cannot pass. Match both the Figma file key and node ID before using a capture, even if another file has the same title or node ID.
 
 ## Implement an accepted change
 1. From the product repository, resolve the reviewed base commit. Run `hwamyeon-gyeol inspect BASE`. If no contract exists, propose `.design/contract.json` in a separate review; do not grant your implementation permission to approve itself.

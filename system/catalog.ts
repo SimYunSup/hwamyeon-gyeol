@@ -1,4 +1,16 @@
-import { badge, button, card, chips, confirmDialog, field, selection } from './index.ts';
+import {
+  badge,
+  button,
+  card,
+  chips,
+  confirmDialog,
+  field,
+  popover,
+  rating,
+  ratingInput,
+  selection,
+  stepper,
+} from './index.ts';
 import type { Size } from './index.ts';
 import { createTheme } from './theme.ts';
 
@@ -58,7 +70,7 @@ save.onclick = () => {
 };
 applyTheme(initial);
 
-const sizes: Size[] = ['sm', 'md', 'lg'];
+const sizes: Size[] = ['sm', 'md', 'lg', 'xl'];
 const actionRow = document.createElement('div');
 actionRow.className = 'row';
 const feedback = document.createElement('output');
@@ -84,7 +96,7 @@ for (const [variant, label] of [
 actionRow.append(button('비활성', { disabled: true, size: 'sm' }));
 document.querySelector('#buttons')!.append(actionRow, feedback);
 document.querySelector('#size')!.append(
-  selection('버튼 크기', ['작게', '보통', '크게'], (i) => {
+  selection('버튼 크기', ['작게', '보통', '크게', '아주 크게'], (i) => {
     for (const el of actionRow.querySelectorAll('button')) el.dataset.size = sizes[i];
   }),
 );
@@ -128,6 +140,21 @@ const open = button('확인 창 열기', { onClick: () => dialog.showModal() });
 const summary = card(status, open);
 summary.classList.add('summary');
 document.querySelector('#composition')!.append(summary, dialog);
+
+const count = document.createElement('output');
+count.textContent = '2개 선택';
+const quantity = stepper({
+  label: '수량',
+  value: 2,
+  max: 5,
+  onChange: (n) => {
+    count.textContent = `${n}개 선택`;
+  },
+});
+const help = button('수량 안내', { variant: 'outline' });
+const guide = popover(help, '한 번에 1개부터 5개까지 선택할 수 있습니다.');
+document.querySelector('#quantity')!.append(quantity, count, help, guide);
+document.querySelector('#scores')!.append(rating('평균 평점', 9.1), ratingInput('내 별점'));
 function tokenRow(group: string, key: string, sample: HTMLElement) {
   const row = document.createElement('div');
   row.className = 'token';
