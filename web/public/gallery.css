@@ -67,10 +67,10 @@
 .case-sides a:hover { color: var(--accent); }
 .case-sides button { gap: 7px; color: var(--muted); font-weight: 500; font-size: .8125rem; }
 .case-sides button svg { width: 16px; }
-.case-frame, #case-sheet { background: white; border: 1px solid var(--line); }
+.case-frame { background: white; border: 1px solid var(--line); }
 .case-frame { position: relative; overflow: hidden; user-select: none; }
 #comparison { --split: 50%; }
-.case-frame img, #case-sheet img { display: block; width: 100%; }
+.case-frame img { display: block; width: 100%; }
 #before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--split)) 0 0); }
 .case-divider {
   position: absolute;
@@ -110,7 +110,6 @@
 #case-split::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; }
 #case-split::-moz-range-thumb { width: 1px; height: 1px; border: none; }
 .case-frame:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
-#case-sheet:not([hidden]) { display: block; padding: 0; width: 100%; margin-top: 20px; cursor: zoom-in; }
 
 #case-zoom { width: 96vw; max-width: none; height: 94dvh; max-height: none; padding: 0; }
 #case-zoom[open] { display: flex; flex-direction: column; }
@@ -127,23 +126,15 @@
 #zoom-pan:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #zoom-pan img { display: block; max-width: none; }
 
-.run-bar,.run-actions { display:flex; align-items:center; gap:10px; font-size:var(--caption); }
-.run-bar { justify-content:space-between; padding:16px 0 10px; }
-.run-bar h2 { font-size:18px; letter-spacing:-.03em; }
-.run-bar a { font-weight:650; }
-.run-actions { justify-content:flex-end; flex-wrap:wrap; }
+.run-bar { display:flex; align-items:center; justify-content:space-between; font-size:var(--caption); padding:16px 0 10px; }
 #demo { border:1px solid var(--line); border-radius:var(--radius); overflow:auto; }
-#demo gyol-ballpark { margin:clamp(12px,2vw,28px); }
-#playground p { color:var(--muted); font-size:var(--caption); }
-#playground pre { padding:16px; background:var(--wash); border-radius:var(--radius); font-size:14px; letter-spacing:normal; overflow:auto; }
-#playground summary { cursor:pointer; font-weight:650; margin:24px 0 10px; }
-#playground img { width:100%; }
+#demo gyol-clubs { margin:clamp(12px,2vw,28px); }
 @media (max-width: 940px) {
   #cases { grid-template-columns: 1fr; gap: 24px; }
   .case-sidebar { display: contents; }
   .case-picker { grid-row: 1; margin: 0; }
   .case-browse, .case-thumbs b { display: none; }
-  .case-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .case-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .case-thumbs a { border: 1px solid var(--line); padding: 8px; gap: 10px; }
   .case-thumbs .mini { width:40%; }
   .case-stage { grid-row: 3; }

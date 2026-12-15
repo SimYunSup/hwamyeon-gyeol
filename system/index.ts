@@ -1,6 +1,6 @@
 export type ButtonVariant = 'primary' | 'outline' | 'soft' | 'ghost' | 'danger';
 export type Size = 'sm' | 'md' | 'lg' | 'xl';
-export type Tone = 'brand' | 'success' | 'danger' | 'neutral';
+export type Tone = 'brand' | 'success' | 'danger' | 'neutral' | 'attention';
 export interface ButtonOptions {
   icon?: Element;
   iconOnly?: boolean;
@@ -33,6 +33,142 @@ export function button(label: string, options: ButtonOptions = {}) {
   if (options.onClick) el.addEventListener('click', options.onClick);
   return el;
 }
+export function toggleSwitch(label: string, checked: boolean, change: (checked: boolean) => void) {
+  const control = button(label, {
+    variant: 'ghost',
+    onClick() {
+      checked = !checked;
+      control.setAttribute('aria-checked', String(checked));
+      change(checked);
+    },
+  });
+  control.classList.add('ds-switch');
+  control.setAttribute('role', 'switch');
+  control.setAttribute('aria-checked', String(checked));
+  return control;
+}
+
+export function pagination(label: string, pages: number, initial: number, change: (page: number) => void) {
+  if (!Number.isSafeInteger(pages) || !Number.isSafeInteger(initial) || initial < 1 || initial > pages)
+    throw new RangeError('유효한 쪽 번호를 지정하세요.');
+  const root = document.createElement('nav');
+  root.ariaLabel = label;
+  root.className = 'ds-pagination';
+  let current = initial;
+  function render() {
+    const start = Math.max(1, Math.min(current - 2, pages - 4));
+    root.replaceChildren();
+    function link(page: number, text: string, selected = false) {
+      const control = button(text, {
+        variant: selected ? 'primary' : 'ghost',
+        disabled: page < 1 || page > pages,
+        onClick() {
+          if (page === current) return;
+          current = page;
+          render();
+          root.querySelector<HTMLButtonElement>('[aria-current]')!.focus();
+          change(page);
+        },
+      });
+      if (selected) control.setAttribute('aria-current', 'page');
+      root.append(control);
+    }
+    link(current - 1, '이전');
+    for (let page = start; page <= Math.min(pages, start + 4); page++)
+      link(page, String(page), current === page);
+    link(current + 1, '다음');
+  }
+  render();
+  return root;
+}
+
+export function tooltip(trigger: HTMLButtonElement, description: string) {
+  const root = document.createElement('span');
+  root.className = 'ds-tooltip';
+  const tip = document.createElement('span');
+  tip.id = `tip-${crypto.randomUUID()}`;
+  tip.role = 'tooltip';
+  tip.textContent = description;
+  tip.hidden = true;
+  const previous = trigger.getAttribute('aria-describedby');
+  trigger.setAttribute('aria-describedby', previous ? `${previous} ${tip.id}` : tip.id);
+  root.onmouseenter = trigger.onfocus = () => {
+    tip.hidden = false;
+  };
+  root.onmouseleave = () => {
+    if (!trigger.matches(':focus')) tip.hidden = true;
+  };
+  trigger.onblur = () => {
+    if (!root.matches(':hover')) tip.hidden = true;
+  };
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !tip.hidden) {
+      tip.hidden = true;
+      e.stopPropagation();
+    }
+  });
+  root.append(trigger, tip);
+  return root;
+}
+
+export function stepIndicator(labels: readonly string[], current: number) {
+  if (!Number.isInteger(current) || current < 0 || current >= labels.length)
+    throw new RangeError('유효한 단계를 지정하세요.');
+  const steps = document.createElement('ol');
+  steps.className = 'ds-steps';
+  labels.forEach((text, i) => {
+    const item = document.createElement('li');
+    const number = document.createElement('span');
+    number.className = 'ds-step-number';
+    number.textContent = String(i + 1).padStart(2, '0');
+    number.setAttribute('aria-hidden', 'true');
+    item.append(number, text);
+    if (i < current) item.dataset.completed = '';
+    if (i === current) item.setAttribute('aria-current', 'step');
+    steps.append(item);
+  });
+  return steps;
+}
+
+export function spinner(label: string) {
+  const status = document.createElement('span');
+  status.role = 'status';
+  status.className = 'ds-spinner';
+  status.textContent = label;
+  return status;
+}
+
+export function notification() {
+  const root = document.createElement('div');
+  root.className = 'ds-message';
+  const status = document.createElement('span');
+  status.role = 'status';
+  root.append(status);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function clear() {
+    clearTimeout(timer);
+    status.textContent = '';
+    status.nextElementSibling?.remove();
+  }
+  function show(text: string, action?: { label: string; run: () => void }) {
+    clear();
+    status.textContent = text;
+    if (action)
+      root.append(
+        button(action.label, {
+          variant: 'ghost',
+          size: 'sm',
+          onClick() {
+            clear();
+            action.run();
+          },
+        }),
+      );
+    else timer = setTimeout(clear, 5000);
+  }
+  return { root, show, clear };
+}
+
 export function badge(label: string, tone: Tone = 'brand') {
   const el = document.createElement('span');
   el.className = 'ds-badge';
@@ -40,6 +176,79 @@ export function badge(label: string, tone: Tone = 'brand') {
   el.textContent = label;
   return el;
 }
+export function cardLink(href: string, content: readonly (Node | string)[], current = false) {
+  const link = document.createElement('a');
+  link.className = 'ds-card-link';
+  link.href = href;
+  if (current) link.setAttribute('aria-current', 'page');
+  link.append(...content);
+  return link;
+}
+
+let dropdownId = 0;
+// The current destination remains a link. The adjacent disclosure only opens sibling links.
+export function linkDropdown(
+  label: string,
+  current: string,
+  options: readonly { name: string; href: string }[],
+) {
+  const root = document.createElement('div');
+  root.className = 'ds-link-dropdown';
+  const active = options.find((option) => option.href === current);
+  if (!active) throw new Error('현재 링크가 선택지에 없습니다.');
+  const destination = document.createElement('a');
+  destination.href = active.href;
+  destination.textContent = active.name;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.ariaLabel = label;
+  const panel = document.createElement('nav');
+  panel.ariaLabel = label;
+  panel.id = `ds-dropdown-${++dropdownId}`;
+  trigger.setAttribute('aria-controls', panel.id);
+  for (const option of options) {
+    const link = document.createElement('a');
+    link.href = option.href;
+    link.textContent = option.name;
+    if (option.href === current) link.setAttribute('aria-current', 'true');
+    panel.append(link);
+  }
+  function dismiss(event: PointerEvent) {
+    if (!event.composedPath().includes(root)) setOpen(false);
+  }
+  function setOpen(open: boolean) {
+    panel.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+    if (open) document.addEventListener('pointerdown', dismiss);
+    else document.removeEventListener('pointerdown', dismiss);
+  }
+  trigger.onclick = () => setOpen(panel.hidden);
+  destination.onpointerenter = (event) => {
+    if (event.pointerType === 'mouse') setOpen(true);
+  };
+  root.onpointerleave = () => {
+    if (!root.matches(':focus-within')) setOpen(false);
+  };
+  root.addEventListener('focusout', (event) => {
+    if (!root.contains(event.relatedTarget as Node | null)) setOpen(false);
+  });
+  root.onkeydown = (event) => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.stopPropagation();
+      setOpen(false);
+      trigger.focus();
+    }
+    if (event.key === 'ArrowDown' && event.target === trigger) {
+      event.preventDefault();
+      setOpen(true);
+      panel.querySelector('a')!.focus();
+    }
+  };
+  setOpen(false);
+  root.append(destination, trigger, panel);
+  return root;
+}
+
 export function card(...children: (Node | string)[]) {
   const el = document.createElement('div');
   el.className = 'ds-card';
@@ -53,6 +262,7 @@ export interface FieldOptions {
   type?: 'text' | 'date' | 'email' | 'search' | 'textarea';
   hint?: string;
   placeholder?: string;
+  borderless?: boolean;
   required?: boolean;
   disabled?: boolean;
   maxLength?: number;
@@ -69,6 +279,7 @@ export function field(options: FieldOptions) {
   input.id = options.id;
   input.name = options.name ?? options.id;
   input.className = 'ds-input';
+  if (options.borderless) input.dataset.borderless = '';
   input.required = options.required ?? false;
   input.disabled = options.disabled ?? false;
   if (options.placeholder) input.placeholder = options.placeholder;
@@ -145,6 +356,156 @@ export function selection(label: string, items: readonly string[], onSelect: (in
   });
   return root;
 }
+let tabSetId = 0;
+export function tabs(label: string, items: readonly { label: string; panel: HTMLElement }[]) {
+  const root = document.createElement('div');
+  const list = document.createElement('div');
+  list.role = 'tablist';
+  list.ariaLabel = label;
+  root.className = 'ds-tabs';
+  root.append(list);
+  const prefix = `ds-tabs-${++tabSetId}`;
+  const triggers = items.map(({ label, panel }, index) => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.role = 'tab';
+    trigger.textContent = label;
+    trigger.id = `${prefix}-${index}`;
+    panel.id = `${trigger.id}-panel`;
+    panel.role = 'tabpanel';
+    panel.tabIndex = 0;
+    panel.setAttribute('aria-labelledby', trigger.id);
+    trigger.setAttribute('aria-controls', panel.id);
+    trigger.onclick = () => activate(index);
+    trigger.onkeydown = (event) => {
+      const count = items.length;
+      const next = {
+        ArrowRight: (index + 1) % count,
+        ArrowLeft: (index + count - 1) % count,
+        Home: 0,
+        End: count - 1,
+      };
+      if (!Object.hasOwn(next, event.key)) return;
+      event.preventDefault();
+      const target = next[event.key as keyof typeof next];
+      activate(target);
+      triggers[target].focus();
+    };
+    list.append(trigger);
+    root.append(panel);
+    return trigger;
+  });
+  function activate(index: number) {
+    triggers.forEach((trigger, i) => {
+      trigger.tabIndex = i === index ? 0 : -1;
+      trigger.ariaSelected = String(i === index);
+      items[i].panel.hidden = i !== index;
+    });
+  }
+  activate(0);
+  return root;
+}
+
+export function modal(options: {
+  id: string;
+  title: string;
+  content: Node;
+  actions?: Node;
+  presentation?: 'standard' | 'media';
+}) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ds-dialog';
+  dialog.dataset.presentation = options.presentation ?? 'standard';
+  const heading = document.createElement('h2');
+  heading.id = `${options.id}-title`;
+  heading.textContent = options.title;
+  dialog.setAttribute('aria-labelledby', heading.id);
+  const close = button('닫기', {
+    variant: 'ghost',
+    onClick: () => dialog.close('cancel'),
+  });
+  close.classList.add('ds-modal-close');
+  close.setAttribute('aria-label', '닫기');
+  close.textContent = '×';
+  const header = document.createElement('div');
+  header.className = 'ds-modal-header';
+  header.append(heading, close);
+  dialog.append(header, options.content);
+  if (options.actions) {
+    if (options.presentation === 'media') header.insertBefore(options.actions, close);
+    else dialog.append(options.actions);
+  }
+  return dialog;
+}
+
+export function carousel(label: string, items: readonly HTMLElement[], perPage = 1) {
+  if (!Number.isSafeInteger(perPage) || perPage < 1) throw new RangeError('묶음 크기는 양의 정수입니다.');
+  const root = document.createElement('div');
+  root.className = 'ds-carousel';
+  root.role = 'region';
+  root.ariaLabel = label;
+  root.ariaRoleDescription = '캐러셀';
+  const track = document.createElement('div');
+  track.className = 'ds-carousel-track';
+  track.style.gridTemplateColumns = `repeat(${perPage}, minmax(0, 1fr))`;
+  track.append(...items);
+  root.append(track);
+  const count = Math.ceil(items.length / perPage);
+  if (count < 2) return root;
+  let current = 0;
+  const controls = document.createElement('div');
+  controls.className = 'ds-carousel-controls';
+  const arrow = (step: number, name: string) => {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 20 20');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', step < 0 ? 'M13 4l-6 6 6 6' : 'M7 4l6 6-6 6');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.6');
+    path.setAttribute('fill', 'none');
+    icon.append(path);
+    return button(name, {
+      variant: 'ghost',
+      icon,
+      iconOnly: true,
+      onClick: () => show(current + step),
+    });
+  };
+  const prev = arrow(-1, '이전 묶음');
+  const next = arrow(1, '다음 묶음');
+  const dots = Array.from({ length: count }, (_, i) => {
+    const dot = button('', { variant: 'ghost', onClick: () => show(i) });
+    dot.classList.add('ds-carousel-dot');
+    dot.ariaLabel = `총 ${count}개 중 ${i + 1}번째 묶음`;
+    return dot;
+  });
+  function show(index: number) {
+    current = Math.min(count - 1, Math.max(0, index));
+    items.forEach((item, i) => {
+      item.hidden = Math.floor(i / perPage) !== current;
+    });
+    const moveFocus = (current === 0 && prev.matches(':focus')) ||
+      (current === count - 1 && next.matches(':focus'));
+    prev.disabled = current === 0;
+    next.disabled = current === count - 1;
+    dots.forEach((dot, i) => {
+      if (current === i) dot.setAttribute('aria-current', 'page');
+      else dot.removeAttribute('aria-current');
+    });
+    if (moveFocus) dots[current].focus();
+  }
+  controls.onkeydown = (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    show(current + (event.key === 'ArrowRight' ? 1 : -1));
+    dots[current].focus();
+  };
+  controls.append(prev, ...dots, next);
+  root.append(controls);
+  show(0);
+  return root;
+}
+
 export function confirmDialog(options: {
   id: string;
   title: string;
@@ -153,19 +514,22 @@ export function confirmDialog(options: {
   danger?: boolean;
   onConfirm: () => void;
 }) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'ds-dialog';
-  const title = document.createElement('h2');
-  title.id = `${options.id}-title`;
-  title.textContent = options.title;
   const body = document.createElement('p');
   body.id = `${options.id}-body`;
   body.textContent = options.description;
-  dialog.setAttribute('aria-labelledby', title.id);
-  dialog.setAttribute('aria-describedby', body.id);
   const actions = document.createElement('div');
   actions.className = 'ds-actions';
-  const cancel = button('취소', { variant: 'outline', onClick: () => dialog.close('cancel') });
+  const dialog = modal({
+    id: options.id,
+    title: options.title,
+    content: body,
+    actions,
+  });
+  dialog.setAttribute('aria-describedby', body.id);
+  const cancel = button('취소', {
+    variant: 'outline',
+    onClick: () => dialog.close('cancel'),
+  });
   cancel.autofocus = true;
   actions.append(
     cancel,
@@ -177,7 +541,6 @@ export function confirmDialog(options: {
       },
     }),
   );
-  dialog.append(title, body, actions);
   return dialog;
 }
 
@@ -205,8 +568,14 @@ export function stepper({
   field.min = String(min);
   field.max = String(max);
   field.ariaLabel = label;
-  const minus = button('−', { variant: 'ghost', onClick: () => update(value - 1) });
-  const plus = button('+', { variant: 'ghost', onClick: () => update(value + 1) });
+  const minus = button('−', {
+    variant: 'ghost',
+    onClick: () => update(value - 1),
+  });
+  const plus = button('+', {
+    variant: 'ghost',
+    onClick: () => update(value + 1),
+  });
   minus.ariaLabel = `${label} 줄이기`;
   plus.ariaLabel = `${label} 늘리기`;
   function update(next: number) {
@@ -271,6 +640,61 @@ export function rating(label: string, value: number) {
   score.textContent = value.toFixed(1);
   root.append(score);
   return root;
+}
+
+export function stepSlider({
+  label,
+  options,
+  index = 0,
+  onChange,
+}: {
+  label: string;
+  options: readonly string[];
+  index?: number;
+  onChange?: (index: number) => void;
+}) {
+  if (options.length < 2) throw new RangeError('눈금이 두 개 이상 필요합니다.');
+  const root = document.createElement('div');
+  root.className = 'ds-step-slider';
+  const field = document.createElement('input');
+  field.type = 'range';
+  field.min = '0';
+  field.max = String(options.length - 1);
+  field.ariaLabel = label;
+  const ticks = document.createElement('div');
+  root.style.setProperty('--steps', String(options.length));
+  function set(next: number) {
+    if (!Number.isInteger(next) || next < 0 || next >= options.length)
+      throw new RangeError('잘못된 눈금입니다.');
+    index = next;
+    field.value = String(index);
+    field.setAttribute('aria-valuetext', options[index]);
+    Array.from(ticks.children).forEach((tick, i) => tick.setAttribute('aria-pressed', String(i === index)));
+  }
+  function choose(next: number) {
+    if (next === index) return;
+    set(next);
+    onChange?.(index);
+  }
+  options.forEach((option, i) => {
+    const tick = button(option, { variant: 'ghost', onClick: () => choose(i) });
+    ticks.append(tick);
+  });
+  field.oninput = () => choose(field.valueAsNumber);
+  set(index);
+  root.append(field, ticks);
+  return { root, set };
+}
+
+export function removableChip(label: string, onRemove: () => void) {
+  const chip = button(label, { variant: 'outline', onClick: onRemove });
+  chip.classList.add('ds-chip', 'ds-removable-chip');
+  chip.ariaLabel = `${label} 해제`;
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '×';
+  chip.append(icon);
+  return chip;
 }
 
 let scoreId = 0;

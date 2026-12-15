@@ -1,8 +1,8 @@
-import {cases} from './library.ts';
+import {cases,services,screenName} from './library.ts';
+import {reasons} from './reasons.ts';
 import {esc} from './escape.ts';
 
 type Example = typeof cases[number];
-const sheets = {proof: '변경 근거', tokens: '토큰'};
 const number = (n: number) => String(n).padStart(2, '0');
 const href = (item: Example) => `/?case=${encodeURIComponent(item.id)}`;
 const media = (item: Example) => `/media/${encodeURIComponent(item.id)}`;
@@ -19,56 +19,46 @@ function picker(index: number) {
       <a href="${href(prev)}" rel="prev" aria-keyshortcuts="ArrowLeft" aria-label="이전 사례: ${esc(prev.name)}">${icon('M20 12H4m7-7-7 7 7 7')}</a>
       <a href="${href(next)}" rel="next" aria-keyshortcuts="ArrowRight" aria-label="다음 사례: ${esc(next.name)}">${icon('M4 12h16m-7-7 7 7-7 7')}</a>
     </div>
-    <div class="case-thumbs">${cases.map((item, i) => `<a href="${href(item)}"${i === index ? ' aria-current="page"' : ''}>
-      <span class="mini" inert aria-hidden="true"><gyol-${item.id}></gyol-${item.id}></span>
-      <span>${esc(item.name)}<small>${esc(item.category)}</small></span>
-      <b aria-hidden="true">${number(i + 1)}</b>
-    </a>`).join('')}</div>
+    <div class="case-thumbs">${services.map(group => {
+      const item = group.find(entry=>entry===cases[index]) ?? group[0];
+      return `<a href="${href(item)}"${item === cases[index] ? ' aria-current="page"' : ''}>
+        <span class="mini" inert aria-hidden="true"><gyol-${item.id}></gyol-${item.id}></span>
+        <span>${esc(item.name)}<small>${group.map(screenName).map(esc).join(' · ')}</small></span>
+      </a>`;
+    }).join('')}</div>
   </div>`;
 }
 
-function playground(item: Example) {
-  const tag = `gyol-${item.id}`;
-  const snippet = `<script src="./elements.js" defer></script>\n<${tag}></${tag}>`;
-  return `<section id="playground" hidden aria-label="실행 가능한 디자인 시스템">
-    <div class="run-bar"><strong>직접 조작해 보세요</strong><button type="button" id="reset-demo">초기화</button></div>
-    <div id="demo"><${tag}></${tag}></div>
-    <details class="kit"><summary>공통 컴포넌트 · 버튼, 수량, 별점</summary><gyol-kit></gyol-kit></details>
-    <div class="run-bar"><h2>Lit Web Components</h2><a href="/elements.js" download="elements.js">JS 다운로드 ↓</a></div>
-    <p>내려받은 elements.js와 같은 폴더에 HTML 파일을 만들고 아래 코드를 넣으세요.</p>
-    <pre><code>${esc(snippet)}</code></pre>
-    <div class="run-actions"><button type="button" id="copy-demo">코드 복사</button><button type="button" id="save-demo" class="primary">실행 파일 저장 (.html)</button></div>
-    <p role="status" id="demo-status"></p>
-    ${item.id === 'ballpark' ? '' : `<details><summary>전체 컴포넌트 명세</summary><a href="${media(item)}/system.png" target="_blank" rel="noopener"><img loading="lazy" src="${media(item)}/system.png" alt="${esc(item.name)} 컴포넌트 명세 확대"></a></details>`}
-  </section>`;
-}
-
-function stage(item: Example) {
+function stage(item: Example, view: string) {
+  const screens = services.find(s=>s[0].name===item.name)!;
   const base = media(item);
   return `<div class="case-stage">
+    ${screens.length>1?`<nav class="screen-switch" aria-label="${esc(item.name)} 화면">${screens.map(c=>`<a href="${href(c)}&amp;view=${view}" ${item===c?'aria-current="page"':''}>${esc(screenName(c))}</a>`).join('')}</nav>`:''}
     <div class="case-tools">
       <div class="case-views" role="group" aria-label="검토 자료 선택">
-        <a data-view="compare" href="${href(item)}" aria-current="true">전후 비교</a>
-        <a data-view="live" href="${href(item)}&amp;view=live">디자인 시스템</a>
-        ${item.id === 'ballpark' ? '' : Object.entries(sheets).map(([key, label]) => `<a data-view="${key}" href="${base}/${key}.png">${label}</a>`).join('')}
+        ${[['compare','전후 비교'],['live','미리보기'],['proof','변경 근거']].map(([key,label])=>`<a data-view="${key}" href="${href(item)}&amp;view=${key}" ${key===view?'aria-current="true"':''}>${label}</a>`).join('')}
+        <a href="/components?case=${item.id}">컴포넌트 ↗</a>
       </div>
-      <button id="open-zoom" type="button" aria-haspopup="dialog" aria-label="확대 보기">${icon('M14 4h6v6M4 14v6h6M20 4l-7 7M4 20l7-7')}<span>확대 보기</span></button>
+      <button id="open-zoom" type="button" aria-haspopup="dialog" aria-label="확대 보기" ${view==='compare'?'':'hidden'}>${icon('M14 4h6v6M4 14v6h6M20 4l-7 7M4 20l7-7')}<span>확대 보기</span></button>
     </div>
-    <div id="comparison">
+    <div id="comparison" ${view==='compare'?'':'hidden'}>
       <div class="case-sides">
         <a href="${base}/before.webp" data-split="100">기존 화면</a>
         <button type="button" data-split="50" title="반씩 보기">${icon('M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5')}<span>좌우로 끌어 비교</span></button>
-        <a href="${base}/after.webp" data-split="0">수정 제안</a>
+        <a href="${base}/after.webp?v=2" data-split="0">수정 제안</a>
       </div>
       <div class="case-frame">
-        <img id="after" src="${base}/after.webp" loading="lazy" alt="${esc(item.name)} 수정 제안">
+        <img id="after" src="${base}/after.webp?v=2" loading="lazy" alt="${esc(item.name)} 수정 제안">
         <img id="before" src="${base}/before.webp" loading="lazy" alt="${esc(item.name)} 기존 화면">
         <div class="case-divider" aria-hidden="true">${icon('m9 7-5 5 5 5m6-10 5 5-5 5')}</div>
         <input id="case-split" type="range" min="0" max="100" value="50" aria-label="기존 화면 비율" aria-valuetext="기존 화면 50%, 수정 제안 50%">
       </div>
     </div>
-    <button id="case-sheet" type="button" hidden></button>
-    ${playground(item)}
+    <div id="case-proof" ${view==='proof'?'':'hidden'}>${reasons(item.id)}</div>
+    <section id="playground" ${view==='live'?'':'hidden'} aria-label="미리보기">
+      <div class="run-bar"><strong>${esc(item.name)} · ${esc(screenName(item))}</strong><button type="button" id="reset-demo">초기화</button></div>
+      <div id="demo"><gyol-${item.id}></gyol-${item.id}></div>
+    </section>
   </div>`;
 }
 
@@ -93,7 +83,8 @@ function lightbox(item: Example) {
   </dialog>`;
 }
 
-export function gallery(selected: string): string {
+export function gallery(selected: string, requested: string | null): string {
+  const view = requested === 'live' || requested === 'proof' ? requested : 'compare';
   const index = Math.max(0, cases.findIndex(item => item.id === selected));
   const item = cases[index];
   return `<section id="cases" aria-labelledby="case-title">
@@ -109,7 +100,7 @@ export function gallery(selected: string): string {
       </div>
       ${picker(index)}
     </div>
-    ${stage(item)}
+    ${stage(item,view)}
     ${lightbox(item)}
   </section>`;
 }

@@ -15,7 +15,6 @@
 #reports .request-empty { background: var(--wash); text-align: center; padding: 28px 12px; }
 .published-study { border-block-start: 1px solid var(--line); }
 .published-study:last-child { border-block-end: 1px solid var(--line); }
-.kit summary { font-weight:650; cursor:pointer; margin-block:14px; }
 .published-study > summary {
   display: grid;
   grid-template-columns: 1fr auto auto auto;
@@ -66,7 +65,8 @@
 .study dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .study dd code { background: var(--wash); border-radius: var(--radius); padding: 3px 7px; }
 dialog#request { width: min(580px, 94vw); }
-.intro #request { max-width: 570px; margin: auto; text-align: left; }
+.intro #request { width:min(45%,520px); min-width:0; }
+@media(max-width:850px){.intro #request {width:100%}}
 .address { display: flex; align-items: center; gap: 12px; padding: 7px 7px 7px 20px; border-radius: var(--pill); border: 1px solid var(--line); box-shadow: 0 4px 16px #0000000b,0 1px 3px #00000008; }
 .address:focus-within { border-color: var(--ink); }
 .address svg { flex: none; color: var(--muted); }

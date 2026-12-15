@@ -20,8 +20,9 @@
     "node_modules",
     "dist",
     "elements.ts",
-    "kit.ts",
-    "ballpark.ts",
+    "catalog-client.ts",
+    "examples.ts",
+    "clubs.ts",
     "studies.ts"
   ]
 }

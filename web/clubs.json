@@ -1,0 +1,7 @@
+{
+  "id":"clubs", "name":"KBO", "category":"구단 소개",
+  "title":"구단의 연고지와 우승 기록 찾기",
+  "url":"https://www.koreabaseball.com/Kbo/League/TeamInfo.aspx",
+  "desc":"구단명과 엠블럼 아래에서 연고지, 창단 연도, 우승 기록을 함께 읽을 수 있게 했습니다. 구단을 누르면 사무실과 홈페이지, 구단 관계자 정보가 열립니다.",
+  "metrics":["구단명 12 → 18px","10개 구단 · 상세 정보와 역대 우승 기록 유지"]
+}

@@ -30,22 +30,21 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const db=env.DB;
  if(method==='POST'&&(request.headers.get('origin')!==origin||request.headers.get('content-type')?.split(';')[0]!=='application/json'))return json({error:'같은 사이트에서 신청해 주세요.'},403);
  if(method==='GET'||method==='HEAD'){
-   if(pathname==='/'){
-     const records=await db.prepare("SELECT id,host,updated,report FROM requests WHERE state='published' ORDER BY updated DESC LIMIT 100")
-       .all<{id:string;host:string;updated:number;report:string}>();
-     const selected=new URL(request.url).searchParams.get('case')??'';
-     return new Response(method==='HEAD'?null:page(selected,records.results),{headers:{
+   if(pathname==='/'||pathname==='/components'){
+     const records=pathname==='/'&&method==='GET' ? (await db.prepare("SELECT id,host,updated,report FROM requests WHERE state='published' ORDER BY updated DESC LIMIT 100")
+       .all<{id:string;host:string;updated:number;report:string}>()).results : [];
+     return new Response(method==='HEAD'?null:page(new URL(request.url),records),{headers:{
        'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
      }});
    }
-   const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp|(?:proof|system|tokens)\.png)$/);
+   const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp)$/);
    if(media&&cases.some(c=>c.id===media[1])){
      const key=media[1]+'/'+media[2];
      const file=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
      if(!file)return missing();
-     const headers={'Content-Type':key.endsWith('.png')?'image/png':'image/webp',
+     const headers={'Content-Type':'image/webp',
        'Cache-Control':'public, max-age=3600',ETag:file.httpEtag,'X-Content-Type-Options':'nosniff'};
      if('body' in file)return new Response(file.body as ReadableStream,{headers});
      return new Response(null,{headers,status:method==='HEAD'?200:304});

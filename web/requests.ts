@@ -25,23 +25,11 @@ function swatch(value: string) {
   return `<svg aria-hidden="true" width="20" height="20"><rect width="20" height="20" fill="${esc(value)}"/></svg>`;
 }
 
-function kit(colors: Study['colors']) {
-  const palette = colors.flatMap(({value}) => {
-    const rgb = /^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/.exec(value);
-    return rgb ? [rgb.slice(1).map(Number)] : [];
-  });
-  const accent = palette.find(channels => Math.max(...channels) - Math.min(...channels) > 24) ?? palette[0];
-  const brand = accent ? '#' + accent.map(channel => channel.toString(16).padStart(2,'0')).join('') : '';
-  return `<details class="kit"><summary>공통 컴포넌트 실행</summary>
-    <p>${brand ? '관찰한 색상을' : '기본 색상을'} 적용한 화면결 예시입니다. 원본 사이트의 기능을 복제하지 않습니다.</p>
-    <gyol-kit brand="${brand}"></gyol-kit><a href="/elements.js" download="elements.js">Web Components JS 다운로드 ↓</a>
-  </details>`;
-}
 
 export function reportView({ roles, colors, scales, targets, viewport }: Study): string {
   return `<div class="study">
     <p>분석 화면 ${esc(viewport[0])} × ${esc(viewport[1])} px · 요소와 색상은 사용 횟수가 많은 순으로 최대 16개씩 표시합니다.</p>
-    ${kit(colors)}
+    <a href="/components">공통 컴포넌트 보기 ↗</a>
     <div class="study-columns">
       <table><caption>화면 요소</caption><thead><tr><th>역할</th><th>개수</th><th>스타일 수</th></tr></thead>
         <tbody>${roles.map(({ role, count, styles }) => `<tr><th scope="row">${label(role)}</th><td>${esc(count)}</td><td>${esc(styles)}</td></tr>`).join('')}</tbody>

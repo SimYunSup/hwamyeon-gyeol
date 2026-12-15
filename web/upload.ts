@@ -10,12 +10,10 @@ const local = process.argv.includes('--remote') ? null : await getPlatformProxy<
 try {
   for (const {id} of cases) {
     if (selected && selected !== id) continue;
-    const files = ['before.webp','after.webp'];
-    if (id !== 'ballpark') files.push('proof.png','system.png','tokens.png');
-    for (const name of files) {
+    for (const name of ['before.webp','after.webp']) {
       const key = `${id}/${name}`;
       const path = `dist/${key}`;
-      const contentType = name.endsWith('.png') ? 'image/png' : 'image/webp';
+      const contentType = 'image/webp';
       if (local) await local.env.STUDIES.put(key, readFileSync(path), {httpMetadata:{contentType}});
       else execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js','r2','object','put',`gyol-studies/${key}`,'--file',path,'--content-type',contentType,'--remote'], {stdio:'inherit'});
     }

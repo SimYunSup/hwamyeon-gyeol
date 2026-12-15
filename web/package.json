@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare:cases": "node build.ts && node capture-ballpark.ts",
+    "prepare:cases": "node build.ts && node capture-clubs.ts",
     "upload:cases": "node upload.ts",
-    "build": "bun build site.ts gallery-client.ts elements.ts --target=browser --format=iife --loader .css:text --outdir=public",
+    "build": "bun build site.ts gallery-client.ts catalog-client.ts elements.ts --target=browser --format=iife --loader .css:text --outdir=public",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.elements.json",
     "test": "node --test *.test.ts",
     "admin": "node admin.ts"
