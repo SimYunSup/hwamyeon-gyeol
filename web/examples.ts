@@ -2,7 +2,11 @@ import {LitElement, css, html, unsafeCSS} from 'lit';
 import * as ds from '../system/index.ts';
 import styles from '../system/styles.css';
 
-const books = ['계절의 기록', '작은 정원', '바다의 문장', '달빛 산책', '숲의 시간', '도시의 밤'];
+import {profiles,type ProfileId} from './profile.ts';
+
+const service=document.body.dataset.service as ProfileId;
+const screens=Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-screen-link]'),link=>({name:link.textContent!.replace(' 보기 ↗',''),href:link.href}));
+const {items,details,noun,subject,info,choices:options,filters}=profiles[service];
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K, ...children:(Node|string)[]) {
   const el = document.createElement(tag);
@@ -17,9 +21,14 @@ function row(...children:(Node|string)[]) {
 }
 
 function cover(title:string, index:number) {
-  const el = node('div', title);
+  if(service!=='boardlife' && service!=='kbo') {
+    const slide=document.createElement(`gyol-${service}-slide`);
+    slide.setAttribute('index',String(index));
+    return slide;
+  }
+  if(service==='kbo') return ds.card(node('strong',title),node('p',details[index]));
+  const el = node('div',node('small',`보드게임 · ${details[index]}`),node('strong',title));
   el.className = 'cover';
-  el.style.setProperty('--angle', `${index * 45}deg`);
   return el;
 }
 
@@ -41,10 +50,10 @@ function choices(type:'radio'|'checkbox', label:string, items:string[]) {
   </fieldset>`;
 }
 
-function readingList() {
+function sortedList() {
   const list = node('ol');
   const sort = (index:number) => {
-    const titles = books.slice(0,3);
+    const titles = items.slice(0,3);
     if (index === 1) titles.reverse();
     if (index === 2) titles.sort((a,b) => a.localeCompare(b,'ko'));
     list.replaceChildren(...titles.map(title => node('li',title)));
@@ -59,39 +68,39 @@ const examples = {
     let count = 0;
     function update(n:number) {
       count = Math.max(0, n);
-      total.value = `장바구니 ${count}권`;
+      total.value = `선택한 ${noun} ${count}개`;
       remove.disabled = clear.disabled = count === 0;
     }
-    const remove = ds.button('한 권 빼기',{variant:'ghost', onClick:() => update(count - 1)});
+    const remove = ds.button('하나 빼기',{variant:'ghost', onClick:() => update(count - 1)});
     const clear = ds.button('비우기',{variant:'danger',type:'reset'});
     update(1);
     return html`<form @submit=${(e:SubmitEvent) => {e.preventDefault(); update(count + 1);}}
       @reset=${() => update(0)}>
-      ${row(ds.button('담기',{type:'submit',icon:node('span','＋')}),
-        ds.button('두 권 담기',{variant:'outline',onClick:() => update(count + 2)}),
-        ds.button('세 권 담기',{variant:'soft',onClick:() => update(count + 3)}),remove,clear)}
-      ${row(...(['sm','md','lg','xl'] as const).map(size => ds.button('한 권 담기',{
+      ${row(ds.button(`${noun} 추가`,{type:'submit',icon:node('span','＋')}),
+        ds.button('2개 추가',{variant:'outline',onClick:() => update(count + 2)}),
+        ds.button('3개 추가',{variant:'soft',onClick:() => update(count + 3)}),remove,clear)}
+      ${row(...(['sm','md','lg','xl'] as const).map(size => ds.button(`${noun} 추가`,{
         size, icon:node('span','＋'), iconOnly:true, type:'submit',
-      })),ds.button('품절',{disabled:true}))}
+      })),ds.button('선택 불가',{disabled:true}))}
       ${total}
     </form>`;
   },
   toggleSwitch() {
     const preview = node('div');
-    const set = (enabled:boolean) => {preview.textContent = enabled ? `${books[0]} · 12,000원` : books[0];};
+    const set = (enabled:boolean) => {preview.textContent = enabled ? `${items[0]} · ${details[0]}` : items[0];};
     set(true);
-    return html`${row(ds.toggleSwitch('가격 표시',true,set))}${preview}`;
+    return html`${row(ds.toggleSwitch('상세 정보 표시',true,set))}${preview}`;
   },
   selection() {
-    const {list,sort} = readingList();
-    return html`${ds.selection('출간 순서',['오래된 순','최신순'],sort)}${list}`;
+    const {list,sort} = sortedList();
+    return html`${ds.selection(`${noun} 순서`,['기본 순','역순'],sort)}${list}`;
   },
   field() {
     const name = ds.field({id:'name',label:'이름',placeholder:'이름을 입력하세요'});
     const date = ds.field({id:'date',type:'date',label:'방문일'});
     const email = ds.field({id:'email',type:'email',label:'이메일',required:true,hint:'예: reader@example.org'});
-    const branch = ds.field({id:'branch',label:'수령처',disabled:true});
-    branch.input.value = '본관';
+    const branch = ds.field({id:'branch',label:subject,disabled:true});
+    branch.input.value = items[0];
     const result = node('output');
     function check(e:SubmitEvent) {
       e.preventDefault();
@@ -106,37 +115,35 @@ const examples = {
     </form>`;
   },
   inputGroup() {
-    const search = ds.field({id:'query',type:'search',label:'책 제목 검색',placeholder:'예: 바다',borderless:true});
-    const result = node('output',books.join(' · '));
+    const search = ds.field({id:'query',type:'search',label:`${subject} 검색`,placeholder:`예: ${items[0]}`,borderless:true});
+    const result = node('output',items.join(' · '));
     function filter(e:SubmitEvent) {
       e.preventDefault();
-      result.value = books.filter(title => title.includes(search.input.value.trim())).join(' · ') || '일치하는 책이 없습니다.';
+      result.value = items.filter(title => title.toLowerCase().includes(search.input.value.trim().toLowerCase())).join(' · ') || '일치하는 항목이 없습니다.';
     }
     return html`<form @submit=${filter}>${search.root.querySelector('label')}
       <div class="ds-input-group">${search.root}${ds.button('검색',{type:'submit',variant:'ghost'})}</div>
       ${result}</form>`;
   },
   textarea() {
-    const memo = ds.field({id:'memo',type:'textarea',label:'독서 메모',maxLength:80,placeholder:'기억하고 싶은 문장을 적어 보세요.'});
+    const memo = ds.field({id:'memo',type:'textarea',label:`${noun} 메모`,maxLength:80,placeholder:`${items[0]}에 대한 메모`});
     const count = node('output','0 / 80자');
     memo.input.oninput = () => {count.value = `${memo.input.value.length} / 80자`;};
     return html`${memo.root}${count}`;
   },
-  checkbox() { return choices('checkbox','관심 분야',['소설','시','에세이','과학']); },
-  radio() { return choices('radio','수령 방법',['택배','방문','퀵 배송']); },
+  checkbox() { return choices('checkbox','표시할 항목',filters); },
+  radio() { return choices('radio','한 가지 선택',options); },
   select() {
-    const {list,sort} = readingList();
-    return html`<label class="ds-field">책 정렬<select class="ds-input"
+    const {list,sort} = sortedList();
+    return html`<label class="ds-field">${noun} 정렬<select class="ds-input"
       @change=${(e:Event) => sort((e.target as HTMLSelectElement).selectedIndex)}>
-      <option>오래된 순</option><option>최신순</option><option>가나다순</option>
+      <option>기본 순</option><option>역순</option><option>가나다순</option>
     </select></label>${list}`;
   },
   chips() {
-    const group = node('div',ds.chips('format','판형 한 가지',[
-      {label:'종이책',value:'paper',checked:true},{label:'전자책',value:'digital'},{label:'양장본',value:'hard',disabled:true},
-    ]),ds.chips('topics','주제 여러 가지',[
-      {label:'여행',value:'travel',checked:true},{label:'자연',value:'nature'},{label:'예술',value:'art'},
-    ],true));
+    const group = node('div',
+      ds.chips('format','한 가지 선택',options.map((label,i)=>({label,value:label,checked:i===0}))),
+      ds.chips('topics','여러 가지 선택',filters.map((label,i)=>({label,value:label,checked:i===0})),true));
     group.className = 'stack';
     return stylePicker(group,'chipStyle',{'':'기본',underline:'밑줄',check:'체크',solid:'채움',box:'상자'});
   },
@@ -144,7 +151,7 @@ const examples = {
     const group = row();
     const reset = ds.button('모두 복원',{variant:'soft',size:'sm',onClick:restore});
     function restore() {
-      group.replaceChildren(...['소설','종이책','국내 도서'].map(label => {
+      group.replaceChildren(...filters.slice(0,3).map(label => {
         const chip = ds.removableChip(label,() => {
           const next = chip.nextElementSibling || chip.previousElementSibling;
           chip.remove();
@@ -161,43 +168,36 @@ const examples = {
     return html`${group}${row(reset)}`;
   },
   stepper() {
-    const total = node('output','12,000원');
-    return row(ds.stepper({label:'도서 수량',max:10,onChange:n => {total.value = `${(12000*n).toLocaleString('ko-KR')}원`;}}),total);
+    const total = node('output',items[0]);
+    return row(ds.stepper({label:`${noun} 순번`,max:items.length,onChange:n => {total.value = items[n-1];}}),total);
   },
   stepSlider() {
-    const preview = node('div','바람이 책장을 넘겼다.');
+    const preview = node('div',items[0]);
     const resize = (index:number) => {preview.style.fontSize = `${12 + index * 2}px`;};
     resize(2);
     const slider = ds.stepSlider({label:'글자 크기',options:['12','14','16','18','20'],index:2,onChange:resize});
     return html`${preview}${slider.root}`;
   },
-  ratingInput() { return ds.ratingInput('이 책에 별점 주기'); },
+  ratingInput() { return ds.ratingInput(`${noun}에 별점 주기`,0,undefined,service==='boardlife'?{count:10,max:10}:{}); },
   link() {
-    return html`<nav class="row" aria-label="입력 예시"><a href="/components#field">입력 필드</a>
-      <a href="/components#checkbox">체크박스</a><a href="/components#select">선택 목록</a></nav>`;
+    return html`<nav class="row" aria-label="화면 예시">${screens.map(s=>html`<a href=${s.href}>${s.name}</a>`)}</nav>`;
   },
   cardLink() {
-    return row(ds.cardLink('/components#cardLink',['카드 링크',ds.badge('현재')],true),
-      ds.cardLink('/components#card',['카드 보기',node('span','→')]));
+    return row(...screens.map(s=>ds.cardLink(s.href,[s.name,node('span','→')])));
   },
   linkDropdown() {
-    return row(ds.linkDropdown('다른 탐색 예시','/components#linkDropdown',[
-      {name:'펼침 링크',href:'/components#linkDropdown'},{name:'카드 링크',href:'/components#cardLink'},
-      {name:'탭',href:'/components#tabs'},
-    ]));
+    return row(ds.linkDropdown('다른 화면 보기',screens[0].href,screens));
   },
   tabs() {
-    return ds.tabs('도서 정보',[
-      {label:'책 소개',panel:node('div','작은 정원에서 보낸 사계절을 담은 그림 에세이입니다.')},
-      {label:'목차',panel:node('div','봄의 씨앗 · 한낮의 그늘 · 가을걷이 · 겨울잠')},
-      {label:'서지 정보',panel:node('div','양장본 · 184쪽 · 128 × 188 mm')},
-    ]);
+    return ds.tabs(`${noun} 정보`,items.slice(0,3).map((label,i)=>({label,panel:node('div',details[i])})));
   },
   pagination() {
     const result = node('output');
-    function show(page:number) {result.value = `${page} / 3쪽 · ${books.slice((page-1)*2,page*2).join(', ')}`;}
+    const size=items.length>2?2:1;
+    const pages=Math.ceil(items.length/size);
+    function show(page:number) {result.value = `${page} / ${pages}쪽 · ${items.slice((page-1)*size,page*size).join(', ')}`;}
     show(1);
-    return html`${result}${ds.pagination('도서 목록',3,1,show)}`;
+    return html`${result}${ds.pagination(`${noun} 목록`,pages,1,show)}`;
   },
   stepIndicator() {
     const labels = ['선택','확인','완료'];
@@ -216,33 +216,41 @@ const examples = {
     return html`${steps}${row(prev,next)}`;
   },
   carousel() {
-    const display = (size:number) => ds.carousel('추천 도서',books.slice(0,4).map(cover),size);
+    if(service==='kbo') return html`<gyol-clubs carousel></gyol-clubs>`;
+    const display = (size:number) => ds.carousel(`${noun} 둘러보기`,items.map(cover),size);
+    if(items.length===2) return display(1);
     const area = node('div',display(2));
-    return html`${row(ds.toggleSwitch('두 권씩 보기',true,on => area.replaceChildren(display(on ? 2 : 1))))}${area}`;
+    return html`${row(ds.toggleSwitch('두 장씩 보기',true,on => area.replaceChildren(display(on ? 2 : 1))))}${area}`;
   },
   badge() {
-    const badges = row(ds.badge('신간'),ds.badge('판매 중','success'),ds.badge('마감 임박','attention'),
-      ds.badge('품절','danger'),ds.badge('절판','neutral'));
+    const badges = row(ds.badge(noun),ds.badge('완료','success'),ds.badge('확인 필요','attention'),
+      ds.badge('중단','danger'),ds.badge('종료','neutral'));
     return stylePicker(badges,'badgeStyle',{'':'기본',outline:'외곽선',status:'상태 점',index:'색인',plain:'글자'});
   },
+  dataTable() {
+    return ds.dataTable(`${noun} 정보`,[subject,'상세 정보'],items.slice(0,4).map((title,i)=>[title,details[i]]),{emphasis:1});
+  },
   card() {
-    const save = ds.button('책장에 담기',{variant:'outline',size:'sm',onClick() {
+    const save = ds.button('관심 등록',{variant:'outline',size:'sm',onClick() {
       const saved = save.getAttribute('aria-pressed') !== 'true';
       save.setAttribute('aria-pressed',String(saved));
       save.dataset.variant = saved ? 'primary' : 'outline';
-      save.textContent = saved ? '책장에서 빼기' : '책장에 담기';
+      save.textContent = saved ? '관심 해제' : '관심 등록';
     }});
     save.setAttribute('aria-pressed','false');
-    return ds.card(row(node('strong',books[0]),ds.badge('신간')),node('p','계절마다 달라지는 숲의 표정을 기록한 산문집.'),save);
+    return ds.card(row(node('strong',items[0]),ds.badge(noun)),node('p',details[0]),save);
   },
   disclosure() {
-    return html`<details><summary>대출 기간을 연장하려면?</summary>
-      <p>반납일 전에 내 서재에서 ‘기간 연장’을 선택하세요. 예약자가 없는 책은 한 번에 7일씩 연장할 수 있습니다.</p>
-    </details>`;
+    return html`<details><summary>${noun} 안내</summary><p>${info}</p></details>`;
   },
-  rating() { return html`${row('독자 평점',ds.rating('독자 평점',7.5))}${row('내 평점',ds.rating('내 평점',10))}`; },
+  rating() {
+    if (service==='garden') return html`${[2,3,5].map(value=>html`<gyol-garden-rating value=${value}></gyol-garden-rating>`)}`;
+    if (service==='danawa') return html`<gyol-danawa-rating></gyol-danawa-rating>`;
+    if (service==='boardlife') return html`<gyol-game-rating></gyol-game-rating>`;
+    return row('평균 평점',ds.rating('평균 평점',9.3));
+  },
   tooltip() {
-    const text = node('div','햇살이 창가에 오래 머물렀다.');
+    const text = node('div',items[0]);
     let large = false;
     const trigger = ds.button('큰 글씨',{variant:'outline',onClick() {
       large = !large;
@@ -253,45 +261,42 @@ const examples = {
     return html`${text}${row(ds.tooltip(trigger,'본문 글자 크기를 바꿉니다.'))}`;
   },
   popover() {
-    const trigger = ds.button('배송비 안내',{variant:'outline'});
-    return row(trigger,ds.popover(trigger,'기본 배송비는 3,000원입니다. 3만 원 이상 구매하면 무료로 배송합니다.'));
+    const trigger = ds.button(`${noun} 안내`,{variant:'outline'});
+    return row(trigger,ds.popover(trigger,info));
   },
   modal() {
-    const info = ds.modal({id:'info',title:books[0],content:node('p','겨울에서 봄으로, 한 해 동안 숲을 거닐며 쓴 열두 편의 산문을 소개합니다.')});
-    const media = ds.modal({id:'media',title:'표지 크게 보기',presentation:'media',content:cover(books[0],0)});
-    return row(ds.button('책 소개',{onClick:() => info.showModal()}),
-      ds.button('표지 보기',{variant:'outline',onClick:() => media.showModal()}),info,media);
+    const detail = ds.modal({id:'info',title:items[0],content:node('p',info)});
+    const media = ds.modal({id:'media',title:`${noun} 크게 보기`,presentation:'media',content:cover(items[0],0)});
+    return row(ds.button(`${noun} 소개`,{onClick:() => detail.showModal()}),
+      ds.button('크게 보기',{variant:'outline',onClick:() => media.showModal()}),detail,media);
   },
   confirmDialog() {
-    const result = node('output','읽는 중 · 계절의 기록');
-    const finish = ds.confirmDialog({id:'finish',title:'다 읽은 책으로 옮길까요?',description:'읽는 중 목록에서 빠지고 완독으로 표시됩니다.',
-      confirm:'옮기기',onConfirm:() => {result.value = '완독 · 계절의 기록'; move.disabled = true; restart.focus();}});
-    const discard = ds.confirmDialog({id:'discard',title:'독서 기록을 지울까요?',description:'이 책의 읽기 상태가 사라집니다. 다시 시작하면 기록을 복원할 수 있습니다.',
+    const result = node('output',items[0]);
+    const discard = ds.confirmDialog({id:'discard',title:'관심 목록에서 지울까요?',description:items[0],
       confirm:'지우기',danger:true,onConfirm:() => {
-        result.value = '독서 기록이 없습니다.';
-        move.disabled = erase.disabled = true;
+        result.value = '목록이 비어 있습니다.';
+        erase.disabled = true;
         restart.focus();
       }});
-    const move = ds.button('완독 처리',{onClick:() => finish.showModal()});
     const erase = ds.button('지우기',{variant:'danger',onClick:() => discard.showModal()});
     const restart = ds.button('다시 시작',{variant:'ghost',onClick() {
-      result.value = '읽는 중 · 계절의 기록';
-      move.disabled = erase.disabled = false;
+      result.value = items[0];
+      erase.disabled = false;
     }});
-    return html`${result}${row(move,erase,restart)}${finish}${discard}`;
+    return html`${result}${row(erase,restart)}${discard}`;
   },
   notification() {
     const message = ds.notification();
-    const bookmark = ds.button('책갈피 추가',{onClick() {
-      const add = bookmark.textContent === '책갈피 추가';
-      bookmark.textContent = add ? '책갈피 제거' : '책갈피 추가';
-      message.show(add ? '32쪽에 책갈피를 추가했습니다.' : '32쪽의 책갈피를 제거했습니다.');
+    const bookmark = ds.button('관심 등록',{onClick() {
+      const add = bookmark.textContent === '관심 등록';
+      bookmark.textContent = add ? '관심 해제' : '관심 등록';
+      message.show(add ? '관심 목록에 추가했습니다.' : '관심 목록에서 제거했습니다.');
     }});
-    return html`${row('계절의 기록 · 32쪽',bookmark)}${message.root}`;
+    return html`${row(items[0],bookmark)}${message.root}`;
   },
   snackbar() {
     const message = ds.notification();
-    const note = node('span','메모 · 32쪽 다시 읽기');
+    const note = node('span',`메모 · ${items[0]}`);
     const remove = ds.button('메모 지우기',{variant:'outline',onClick() {
       note.hidden = remove.hidden = true;
       message.show('메모를 지웠습니다.',{label:'실행 취소',run() {
@@ -335,9 +340,12 @@ class GyolExample extends LitElement {
     ol:not(.ds-steps) { margin:0; padding-inline-start:24px; }
     p, output, ol:not(.ds-steps) { font:var(--ds-caption); color:var(--ds-body); }
     nav.row a { color:var(--ds-accent-ink); text-underline-offset:4px; padding-block:8px; }
-    .cover { display:grid; place-items:center; min-height:148px; padding:16px; text-align:center;
-      font:var(--ds-title); color:var(--ds-on-brand); border-radius:var(--ds-radius-sm);
-      background:linear-gradient(var(--angle),transparent 35%,color-mix(in srgb,var(--ds-on-brand) 12%,transparent) 35% 65%,transparent 65%),var(--ds-brand); }
+    .cover { display:grid; place-items:center; align-content:center; gap:10px; min-height:156px; padding:14px; text-align:center;
+      font:var(--ds-title); color:var(--ds-on-brand); border-radius:var(--ds-radius-sm); background:var(--ds-brand); }
+    .cover small {font:var(--ds-caption)}
+    .ds-carousel-track {gap:10px}
+    .ds-carousel-controls {gap:2px}
+    .ds-tabs [role=tablist] {overflow-x:auto}
     .ds-dialog .cover { width:min(70vw,400px); min-height:min(60dvh,540px); font:var(--ds-display); border-radius:0; }
   `];
 

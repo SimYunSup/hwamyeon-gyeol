@@ -1,29 +1,20 @@
 import './requests-client.ts';
+import './frames.ts';
 
-const frames = document.querySelectorAll<HTMLElement>('.canvas,.mini');
-const tiles = document.querySelector('.tiles');
-const previews = document.querySelectorAll<HTMLButtonElement>('[data-preview]');
-function fit(frame: HTMLElement) {
-  if (!frame.clientWidth) return;
-  const width = tiles?.classList.contains('narrow') ? 390 : 850;
-  const component = frame.firstElementChild as HTMLElement;
-  component.style.setProperty('--zoom',String(Math.min(1, frame.clientWidth / width)));
-}
-const observer = new ResizeObserver(entries => {
-  for (const entry of entries) fit(entry.target as HTMLElement);
+document.querySelector('#reset-demo')?.addEventListener('click', () => {
+  document.querySelector<HTMLIFrameElement>('#demo iframe')!.contentWindow?.location.reload();
 });
-for (const frame of frames) observer.observe(frame);
-function selectPreview(view: string) {
-  for (const button of previews) button.setAttribute('aria-pressed', String(button.dataset.preview === view));
-  tiles?.classList.toggle('narrow', view === 'narrow');
-  for (const frame of frames) fit(frame);
-}
-if (tiles && matchMedia('(max-width: 640px)').matches) selectPreview('narrow');
-for (const button of previews) button.onclick = () => selectPreview(button.dataset.preview!);
-for (const tile of document.querySelectorAll('.tile')) {
-  const buttons = tile.querySelectorAll<HTMLButtonElement>('[data-screen]');
-  for(const button of buttons) button.onclick=()=>{
-    for(const option of buttons) option.setAttribute('aria-pressed',String(option===button));
-    for(const panel of tile.querySelectorAll<HTMLElement>('[data-id]')) panel.hidden=panel.dataset.id!==button.dataset.screen;
-  };
-}
+
+// Scale a desktop layout, not the controls inside it. The detail frame stays interactive.
+const desktopWidth = 1080;
+const observer = new ResizeObserver(entries => {
+  for (const {target,contentRect} of entries) {
+    if (!contentRect.width) continue;
+    const scale = contentRect.width / desktopWidth;
+    const iframe = target.querySelector('iframe')!;
+    iframe.width = String(desktopWidth);
+    iframe.height = String(Math.ceil(contentRect.height / scale));
+    iframe.style.transform = `scale(${scale})`;
+  }
+});
+for (const frame of document.querySelectorAll('.canvas,.mini')) observer.observe(frame);

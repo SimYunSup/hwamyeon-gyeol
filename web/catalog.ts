@@ -1,46 +1,95 @@
 import {components} from './component-index.ts';
 import {createTheme} from '../system/theme.ts';
 import {esc} from './escape.ts';
-import {cases, services, screenName} from './library.ts';
+import {frame,services,screenName,type Service} from './library.ts';
+import {profiles,type ProfileId} from './profile.ts';
+import {usage,type ScreenId} from './screens.ts';
+import {componentSources} from '../system/observations.ts';
 
-const presets:Record<string,[string,number,number,number,number]> = {
-  common:['#292833',8,8,999,8],clubs:['#002063',4,2,0,0],baseball:['#002063',4,2,0,0],
-  filter:['#045023',999,10,0,20],garden:['#3e603a',6,6,0,6],
+type Spec = typeof components[number];
+// Additional observed consumers outside the paired previews.
+const references:Partial<Record<ProfileId,{label:string;url:string;components:string[]}>>={
+  kbo:{label:'KBO 홈 · 하이라이트와 배너',url:'https://www.koreabaseball.com/Default.aspx',components:['carousel']},
+  aladin:{label:'도서 상세 · 카드리뷰와 관련 행사',url:'https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=403216369',components:['carousel']},
 };
-const special = [
-  ['clubs','구단 소개','구단별 창단 연도와 역대 우승 기록을 비교하고 상세 정보를 엽니다.'],
-  ['baseball','팀 순위','날짜와 시즌에 따라 다른 순위표를 표시합니다.'],
-  ['standings','순위표','팀별 기록과 상대 전적을 같은 열 순서로 비교합니다.'],
-  ['filter','게임 탐색','인원과 플레이 시간 등 여러 조건을 선택하고 적용합니다.'],
-  ['choice-group','추천 인원','인원별 체크박스로 여러 조건을 고릅니다.'],
-  ['garden','공간 예약','지점과 날짜를 선택해 회차를 확인합니다.'],
-  ['steps','예약 단계','예약 절차와 현재 위치를 표시합니다.'],
-  ['sessions','회차 선택','마감된 시간을 제외하고 한 회차를 선택합니다.'],
-].map(([tag,name,description])=>({id:`gyol-${tag}`,name,description,group:'서비스 특화'}));
-const all = [...components,...special];
-const groups = Array.from(Map.groupBy(all,c=>c.group));
-function example({id,name,description}:typeof all[number]) {
-  const custom = id.startsWith('gyol-');
-  return `<article class="spec${custom?' special':''}" id="${id}" data-search="${esc(`${name} ${id} ${description}`)}">
+const parts:Record<ProfileId,string[][]> = {
+  kbo:[],
+  boardlife:[
+    ['choice-group','추천 인원','인원별 체크박스로 여러 조건을 고릅니다.'],
+    ['game-weight','게임 난이도','규칙을 익히는 난이도와 평가 분포를 확인합니다.'],
+    ['game-rating','게임 평점','게임 난이도와 별도로 표시하는 평가입니다.'],
+  ],
+  garden:[
+    ['garden-logo','로고','비밀의 화원 원본 브랜드 표식입니다.'],
+    ['garden-header','상단 내비게이션','로고, 주요 메뉴와 소셜 링크를 함께 표시합니다.'],
+    ['garden-branches','지점 선택','지점을 바꾸고 현재 선택한 지점의 표식을 확인합니다.'],
+    ['garden-rating','난이도 표시','지점마다 다른 난이도를 원본의 빨간 장미와 빈 장미로 표시합니다.'],
+    ['garden-date','날짜 선택과 예약 조회','회차를 조회할 날짜와 기존 예약 확인을 구분합니다.'],
+    ['garden-poster','테마 포스터','지점별 테마 사진과 원본 표식을 확인합니다.'],
+    ['garden-theme','테마 안내','포스터와 제목, 주제, 이야기와 난이도를 함께 표시합니다.'],
+    ['steps','예약 단계','예약 절차와 현재 위치를 표시합니다.'],
+    ['sessions','회차 선택','마감된 시간을 제외하고 한 회차를 선택합니다.'],
+  ],
+  aladin:[
+    ['book-cover','도서 표지','목록에서 책의 표지를 크게 열어 봅니다.'],
+    ['aladin-prices','대여·구매 가격표','판매가와 카드 혜택을 대여 조건별로 비교합니다.'],
+    ['aladin-order','구매 방식 선택','대여와 구매를 전환하면 상품 금액도 함께 바뀝니다.'],
+  ],
+  danawa:[
+    ['danawa-logo','다나와 로고','상품 목록의 브랜드 표식입니다.'],
+    ['danawa-rating','리뷰 점수','별 한 개 옆에 5점 기준의 점수와 리뷰 수를 표시합니다.'],
+    ['coffee-offers','상품별 구성 비교','포장 단위별 가격과 배송 조건을 나란히 비교합니다.'],
+    ['danawa-category','카테고리 경로','현재 분류를 확인하고 같은 단계의 다른 분류를 펼칩니다.'],
+    ['danawa-prices','판매처별 가격 비교','배송비와 카드 할인 조건을 바꿔 판매가를 비교합니다.'],
+    ['danawa-bundles','묶음 선택 카드','포장 단위와 수량별 상품을 카드 링크로 구분합니다.'],
+    ['danawa-trend','가격 추이','기간을 바꿔 최저가 변화를 확인합니다.'],
+    ['danawa-related','관련 상품 캐러셀','함께 둘러본 상품을 세 개씩 넘겨 봅니다.'],
+  ],
+};
+function example({id,name,description}:Spec, service:Service, evidence:Record<string,string[]>) {
+  const screen=service.screens.find(item=>'gyol-'+item.id===id);
+  const special=id.startsWith('gyol-');
+  const common = `<gyol-example component="${id}"></gyol-example>`;
+  const compare = service.slug==='garden' && special && !screen && !['gyol-garden-header','gyol-garden-logo'].includes(id);
+  const demo = screen ? frame(screen) : special ? `<${id}></${id}>` : common;
+  const sources = service.screens.filter(item=>evidence[id]?.includes(item.id));
+  const reference=references[service.slug];
+  return `<article class="spec${special?' special':''}" id="${id}" data-search="${esc(`${name} ${id} ${description}`)}">
     <h3><a href="#${id}">${esc(name)}</a> <code>${id}</code></h3><p>${esc(description)}</p>
-    <div class="spec-view">${custom?`<${id}></${id}>`:`<gyol-example component="${id}"></gyol-example>`}</div>
+    ${sources.length?`<div class="spec-sources">${sources.map(item=>`<a href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} ↗</a>`).join('')}</div>`:''}
+    ${reference?.components.includes(id)?`<div class="spec-sources"><a href="${reference.url}" target="_blank" rel="noopener noreferrer">${esc(reference.label)} ↗</a></div>`:''}
+    <div class="spec-view">${compare?'<label class="original-choice"><input type="checkbox"> 기존 화면 스타일</label>':''}${demo}</div>
   </article>`;
 }
-export function catalog(selected:string) {
-  const item = cases.find(c=>c.id===selected);
-  const [brand,button,field,badge,group] = presets[item?.id??'common'];
-  const theme = Object.entries(createTheme(brand).tokens).map(([key,value])=>`${key}:${value}`).join(';');
-  const list = groups.map(([name,items])=>`<strong>${esc(name)}</strong>${items.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join('')}`).join('');
-  const body = groups.map(([name,items])=>`<section><h2>${esc(name)} <small>${items.length}</small></h2><div class="spec-grid">${items.map(example).join('')}</div></section>`).join('');
-  return `<div class="manual" style="${theme};--ds-button-radius:${button}px;--ds-field-radius:${field}px;--ds-badge-radius:${badge}px;--ds-group-radius:${group}px">
+export function catalog(service:Service) {
+  const {slug,screens}=service;
+  const {name,noun,color,radii:[button,field,badge,group]}=profiles[slug];
+  const theme=Object.entries(createTheme(color).tokens).map(([key,value])=>`${key}:${value}`).join(';');
+  const carousel=components.find(c=>c.id==='carousel')!;
+  const reference=references[slug];
+  const evidence=componentSources([
+    ...screens.map(item=>({source:item.id,components:usage[item.id as ScreenId]})),
+    ...(reference?[{source:reference.label,components:reference.components}]:[]),
+  ]);
+  const featured:Spec[]=[
+    ...(evidence.carousel ? [{...carousel,name:`${noun} 캐러셀`,group:'주요 컴포넌트',
+      description:slug==='kbo'?'홈 배너의 넘김 동작을 구단 카드에 적용한 예시입니다.':slug==='aladin'?'카드리뷰의 넘김 동작을 도서 표지에 적용한 예시입니다.':'화살표나 아래 점으로 관련 상품을 넘겨 봅니다.'}] : []),
+    ...parts[slug].map(([tag,label,description])=>({id:`gyol-${tag}`,name:label,description,group:'주요 컴포넌트'})),
+  ];
+  const full=screens.map(item=>({id:`gyol-${item.id}`,name:screenName(item),description:item.desc,group:'화면 미리보기'}));
+  const common = components.filter(c=>c!==carousel && evidence[c.id]).map(c=>{
+    if(slug==='garden'&&c.id==='rating') return {...c,name:'난이도 척도',description:'장미의 채움 상태로 난이도를 표시하는 읽기 전용 척도입니다.'};
+    return c;
+  });
+  const groups=Array.from(Map.groupBy([...featured,...common,...full],c=>c.group));
+  const list=groups.map(([label,items])=>`<strong>${esc(label)}</strong>${items.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join('')}`).join('');
+  const body=groups.map(([label,items])=>`<section><h2>${esc(label)} <small>${items.length}</small></h2><div class="spec-grid">${items.map(c=>example(c,service,evidence)).join('')}</div></section>`).join('');
+  return `<nav class="service-nav" aria-label="서비스별 카탈로그">${services.map(s=>`<a href="/components/${s.slug}" ${slug===s.slug?'aria-current="page"':''}>${esc(s.screens[0].name)}</a>`).join('')}</nav>
+    <div class="manual" style="${theme};--ds-button-radius:${button}px;--ds-field-radius:${field}px;--ds-badge-radius:${badge}px;--ds-group-radius:${group}px">
     <aside><nav aria-label="컴포넌트 목록"><a href="#overview" aria-current="page">전체 보기</a>${list}</nav></aside>
-    <div class="docs"><h1 id="overview">컴포넌트</h1>
-      <p>공통 컴포넌트 ${components.length}개와 서비스 특화 컴포넌트 ${special.length}개를 직접 조작해 보세요.</p>
-      <div class="doc-controls">
-        <input id="find-spec" type="search" placeholder="컴포넌트 검색" aria-label="컴포넌트 검색">
-        <label>공통 컴포넌트 스타일 <select id="preset"><option value="">기본</option>${services.map(([first])=>`<option value="${first.id}" ${first.name===item?.name?'selected':''}>${esc(first.name)}</option>`).join('')}</select></label>
-      </div>
-      ${item?`<p class="return-case">${esc(item.name)} · ${services.find(s=>s[0].name===item.name)!.map(c=>`<a href="/?case=${c.id}&amp;view=live">${esc(screenName(c))} 보기 ↗</a>`).join(' · ')}</p>`:''}
+    <div class="docs"><h1 id="overview">${esc(name)} 컴포넌트</h1>
+      <div class="doc-controls"><input id="find-spec" type="search" placeholder="컴포넌트 검색" aria-label="컴포넌트 검색">
+      ${screens.map(item=>`<a data-screen-link href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} 보기 ↗</a>`).join('')}</div>
       <div class="doc-body">${body}</div><p id="no-spec" hidden>일치하는 항목이 없습니다.</p>
     </div></div>`;
 }

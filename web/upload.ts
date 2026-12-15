@@ -8,8 +8,8 @@ const selected = process.argv.find(arg => arg.startsWith('--case='))?.slice(7);
 if (selected !== undefined && !cases.some(c => c.id === selected)) throw Error('알 수 없는 사례입니다.');
 const local = process.argv.includes('--remote') ? null : await getPlatformProxy<{STUDIES:R2Bucket}>();
 try {
-  for (const {id} of cases) {
-    if (selected && selected !== id) continue;
+  for (const {id,previewOnly} of cases) {
+    if (previewOnly || (selected && selected !== id)) continue;
     for (const name of ['before.webp','after.webp']) {
       const key = `${id}/${name}`;
       const path = `dist/${key}`;

@@ -1,3 +1,6 @@
+.service-nav {display:flex;gap:24px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid var(--line)}
+.service-nav a {padding:16px 0 13px;color:var(--muted);font-weight:650}
+.service-nav [aria-current] {color:var(--ink);border-bottom:3px solid var(--ink)}
 .manual {display:grid;grid-template-columns:210px minmax(0,1fr);gap:clamp(28px,4vw,76px);padding-block:36px 80px}
 .manual aside {min-width:0;border-right:1px solid var(--line)}
 .manual aside nav {display:grid;position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto;padding-right:20px;scrollbar-width:thin;font-size:14px}
@@ -9,8 +12,8 @@
 .docs h1 {font-size:clamp(32px,4.2vw,56px);letter-spacing:-.06em;line-height:1.2}
 .docs p {color:var(--muted);margin-top:10px}
 .doc-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:22px;border-bottom:1px solid var(--line)}
-.doc-controls label {display:flex;align-items:center;gap:10px;font-size:14px}
-.doc-controls input,.doc-controls select {min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:10px 14px;height:46px}
+.doc-controls a {font-size:14px;font-weight:600}
+.doc-controls input {min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:10px 14px;height:46px}
 .doc-controls input {flex:1 1 240px;max-width:480px;margin-right:auto}
 .doc-body h2 {margin:36px 0 16px;letter-spacing:-.05em}
 .doc-body small {font:500 14px system-ui;color:var(--muted)}
@@ -19,12 +22,20 @@
 .spec h3 {font-size:17px;margin-top:14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .spec code {color:var(--muted);font:13px ui-monospace,monospace;letter-spacing:normal}
 .spec p {font-size:14px;margin-top:4px}
+.spec-sources {display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-weight:650;font-size:13px}
 .spec-view {order:-1;display:grid;align-items:center;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
 .spec-view>* {min-width:0}
 .spec:target .spec-view {border-color:var(--ink)}
 .special {grid-column:1/-1}
-.special .spec-view {overflow:auto;max-height:65vh}
-.return-case a {color:var(--ink);font-weight:600}
+.special .spec-view {overflow:auto;max-height:65vh;align-content:start;gap:16px}
+.original-choice {font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.original-choice input {width:18px;height:18px;accent-color:var(--ds-brand)}
+.special .spec-view:has(iframe) {padding:0;max-height:none;overflow:clip}
+.spec-view iframe {width:100%;height:60vh;border-radius:inherit}
+#carousel {grid-column:1/-1}
+#carousel .spec-view {order:1;margin-top:14px;background:var(--wash)}
+#carousel h3 {margin:0}
+#carousel gyol-example {width:min(640px,100%);margin:auto}
 @media(max-width:760px){
   .manual {display:flex;flex-direction:column;gap:20px;padding-top:18px}
   .manual aside {border:0}

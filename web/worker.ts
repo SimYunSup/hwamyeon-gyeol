@@ -1,6 +1,6 @@
 import {generate,publicUrl} from './generate.ts';
 import {page} from './page.ts';
-import {cases} from './library.ts';
+import {cases,services,preview,catalogUrl} from './library.ts';
 
 interface Env {
  DB:D1Database;
@@ -25,22 +25,29 @@ const missing=()=>json({error:'요청을 찾을 수 없습니다.'},404);
 const conflict=()=>json({error:'이미 처리 중이거나 상태가 바뀌었습니다. 다시 확인하세요.'},409);
 
 async function handle(request:Request,env:Env,ctx:ExecutionContext){
- const {pathname,origin}=new URL(request.url);
+ const url=new URL(request.url);
+ const {pathname,origin}=url;
  const {method}=request;
  const db=env.DB;
  if(method==='POST'&&(request.headers.get('origin')!==origin||request.headers.get('content-type')?.split(';')[0]!=='application/json'))return json({error:'같은 사이트에서 신청해 주세요.'},403);
  if(method==='GET'||method==='HEAD'){
-   if(pathname==='/'||pathname==='/components'){
+   if(pathname==='/components'){
+     const item=cases.find(c=>c.id===url.searchParams.get('case'))??cases[0];
+     return Response.redirect(origin+catalogUrl(item),302);
+   }
+   const service=services.find(s=>pathname===`/components/${s.slug}`);
+   const screen=cases.find(c=>pathname===`/preview/${c.id}`);
+   if(pathname==='/'||service||screen){
      const records=pathname==='/'&&method==='GET' ? (await db.prepare("SELECT id,host,updated,report FROM requests WHERE state='published' ORDER BY updated DESC LIMIT 100")
        .all<{id:string;host:string;updated:number;report:string}>()).results : [];
-     return new Response(method==='HEAD'?null:page(new URL(request.url),records),{headers:{
+     return new Response(method==='HEAD'?null:screen?preview(screen):page(url,records,service),{headers:{
        'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-       'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen?"'self'":"'none'"}; form-action 'self'`
      }});
    }
    const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp)$/);
-   if(media&&cases.some(c=>c.id===media[1])){
+   if(media&&cases.some(c=>c.id===media[1]&&!c.previewOnly)){
      const key=media[1]+'/'+media[2];
      const file=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
      if(!file)return missing();

@@ -31,7 +31,7 @@ try {
     club.logo='data:image/png;base64,'+(await image.body()).toString('base64');
   }
   writeFileSync('clubs-data.json',JSON.stringify(records,null,2)+'\n');
-  const script=execFileSync('bun',['build','clubs.ts','--target=browser','--format=iife'],{encoding:'utf8'});
+  const script=execFileSync('bun',['build','clubs.ts','--target=browser','--format=iife','--loader','.css:text'],{encoding:'utf8'});
   const session=await page.context().newCDPSession(page);
   const height=await page.evaluate(()=>document.documentElement.scrollHeight);
   await page.setViewportSize({width,height});
@@ -45,8 +45,8 @@ try {
   await capture('before','.clubInfo .emb');
   await page.addScriptTag({content:script});
   await original.evaluate(block=>block.replaceWith(document.createElement('gyol-clubs')));
-  await page.locator('gyol-clubs .team').first().waitFor();
-  await page.locator('gyol-clubs .team img').evaluateAll(images=>Promise.all(images.map(image=>(image as HTMLImageElement).decode())));
+  await page.locator('gyol-clubs .ds-card').first().waitFor();
+  await page.locator('gyol-clubs .ds-card img').evaluateAll(images=>Promise.all(images.map(image=>(image as HTMLImageElement).decode())));
   if(await page.evaluate(()=>document.documentElement.scrollHeight)>height)throw Error('비교 이미지 높이를 확인하세요.');
   await capture('after','gyol-clubs strong');
 } finally {await browser.close();}

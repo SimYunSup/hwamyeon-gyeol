@@ -40,10 +40,10 @@ for (const view of views) {
     zoomButton.hidden = !compare;
     proof.hidden = view.dataset.view !== 'proof';
     history.replaceState(history.state, '', view.href);
-    for (const link of cases.querySelectorAll<HTMLAnchorElement>('.screen-switch a')) {
-      const url = new URL(link.href);
-      url.searchParams.set('view',view.dataset.view!);
-      link.href = url.href;
+    for (const link of cases.querySelectorAll<HTMLAnchorElement>('.screen-switch [data-paired]')) {
+      const target = new URL(link.href);
+      target.searchParams.set('view',view.dataset.view!);
+      link.href = target.href;
     }
   });
 }
@@ -137,11 +137,6 @@ pan.onpointerdown = event => {
 };
 pan.onlostpointercapture = () => { pan.onpointermove = null; };
 
-const demo = playground.querySelector<HTMLElement>('#demo')!;
-const tag = demo.firstElementChild!.localName;
-playground.querySelector('#reset-demo')!.addEventListener('click', () => {
-  demo.replaceChildren(document.createElement(tag));
-});
 
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

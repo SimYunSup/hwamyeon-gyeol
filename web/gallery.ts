@@ -1,4 +1,4 @@
-import {cases,services,screenName} from './library.ts';
+import {cases,services,screenName,catalogUrl,frame,serviceFor} from './library.ts';
 import {reasons} from './reasons.ts';
 import {esc} from './escape.ts';
 
@@ -19,10 +19,10 @@ function picker(index: number) {
       <a href="${href(prev)}" rel="prev" aria-keyshortcuts="ArrowLeft" aria-label="이전 사례: ${esc(prev.name)}">${icon('M20 12H4m7-7-7 7 7 7')}</a>
       <a href="${href(next)}" rel="next" aria-keyshortcuts="ArrowRight" aria-label="다음 사례: ${esc(next.name)}">${icon('M4 12h16m-7-7 7 7-7 7')}</a>
     </div>
-    <div class="case-thumbs">${services.map(group => {
+    <div class="case-thumbs">${services.map(({screens:group}) => {
       const item = group.find(entry=>entry===cases[index]) ?? group[0];
       return `<a href="${href(item)}"${item === cases[index] ? ' aria-current="page"' : ''}>
-        <span class="mini" inert aria-hidden="true"><gyol-${item.id}></gyol-${item.id}></span>
+        <span class="mini" inert aria-hidden="true">${frame(item,true)}</span>
         <span>${esc(item.name)}<small>${group.map(screenName).map(esc).join(' · ')}</small></span>
       </a>`;
     }).join('')}</div>
@@ -30,14 +30,19 @@ function picker(index: number) {
 }
 
 function stage(item: Example, view: string) {
-  const screens = services.find(s=>s[0].name===item.name)!;
+  const screens = serviceFor(item).screens;
   const base = media(item);
-  return `<div class="case-stage">
-    ${screens.length>1?`<nav class="screen-switch" aria-label="${esc(item.name)} 화면">${screens.map(c=>`<a href="${href(c)}&amp;view=${view}" ${item===c?'aria-current="page"':''}>${esc(screenName(c))}</a>`).join('')}</nav>`:''}
+  const preview = `<section id="playground" ${view==='live'?'':'hidden'} aria-label="미리보기">
+    <div class="run-bar"><strong>${esc(item.name)} · ${esc(screenName(item))}</strong><button type="button" id="reset-demo">초기화</button></div>
+    <div id="demo">${frame(item)}</div>
+  </section>`;
+  const navigation = `<nav class="screen-switch" aria-label="${esc(item.name)} 화면">${screens.map(c=>`<a href="${href(c)}&amp;view=${c.previewOnly?'live':view}" ${c.previewOnly?'':'data-paired'} ${item===c?'aria-current="page"':''}>${esc(screenName(c))}</a>`).join('')}</nav>`;
+  if (item.previewOnly) return `<div class="case-stage">${navigation}${preview}<a class="catalog-link" href="${catalogUrl(item)}">컴포넌트 보기 ↗</a></div>`;
+  return `<div class="case-stage">${navigation}
     <div class="case-tools">
       <div class="case-views" role="group" aria-label="검토 자료 선택">
         ${[['compare','전후 비교'],['live','미리보기'],['proof','변경 근거']].map(([key,label])=>`<a data-view="${key}" href="${href(item)}&amp;view=${key}" ${key===view?'aria-current="true"':''}>${label}</a>`).join('')}
-        <a href="/components?case=${item.id}">컴포넌트 ↗</a>
+        <a href="${catalogUrl(item)}">컴포넌트 ↗</a>
       </div>
       <button id="open-zoom" type="button" aria-haspopup="dialog" aria-label="확대 보기" ${view==='compare'?'':'hidden'}>${icon('M14 4h6v6M4 14v6h6M20 4l-7 7M4 20l7-7')}<span>확대 보기</span></button>
     </div>
@@ -55,10 +60,7 @@ function stage(item: Example, view: string) {
       </div>
     </div>
     <div id="case-proof" ${view==='proof'?'':'hidden'}>${reasons(item.id)}</div>
-    <section id="playground" ${view==='live'?'':'hidden'} aria-label="미리보기">
-      <div class="run-bar"><strong>${esc(item.name)} · ${esc(screenName(item))}</strong><button type="button" id="reset-demo">초기화</button></div>
-      <div id="demo"><gyol-${item.id}></gyol-${item.id}></div>
-    </section>
+    ${preview}
   </div>`;
 }
 
@@ -84,9 +86,9 @@ function lightbox(item: Example) {
 }
 
 export function gallery(selected: string, requested: string | null): string {
-  const view = requested === 'live' || requested === 'proof' ? requested : 'compare';
-  const index = Math.max(0, cases.findIndex(item => item.id === selected));
+  const index = cases.findIndex(item => item.id === selected);
   const item = cases[index];
+  const view = item.previewOnly ? 'live' : requested === 'live' || requested === 'proof' ? requested : 'compare';
   return `<section id="cases" aria-labelledby="case-title">
     <div class="case-sidebar">
       <div class="case-heading">
@@ -101,6 +103,6 @@ export function gallery(selected: string, requested: string | null): string {
       ${picker(index)}
     </div>
     ${stage(item,view)}
-    ${lightbox(item)}
+    ${item.previewOnly?'':lightbox(item)}
   </section>`;
 }

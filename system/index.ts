@@ -255,6 +255,45 @@ export function card(...children: (Node | string)[]) {
   el.append(...children);
   return el;
 }
+export function dataTable(
+  label: string,
+  headings: readonly string[],
+  rows: readonly (readonly string[])[],
+  {rowHeader = 0, emphasis}: {rowHeader?: number; emphasis?: number} = {},
+) {
+  const region = document.createElement('div');
+  region.className = 'ds-table-region';
+  region.role = 'region';
+  region.ariaLabel = `${label} 가로 스크롤`;
+  region.tabIndex = 0;
+  const table = document.createElement('table');
+  table.className = 'ds-table';
+  table.ariaLabel = label;
+  const header = table.createTHead().insertRow();
+  headings.forEach((title, i) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = title;
+    if (i === rowHeader) th.className = 'ds-row-heading';
+    header.append(th);
+  });
+  const body = table.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    values.forEach((value, i) => {
+      const cell = document.createElement(i === rowHeader ? 'th' : 'td');
+      if (i === rowHeader) {
+        cell.scope = 'row';
+        cell.className = 'ds-row-heading';
+      } else if (i === emphasis) cell.className = 'ds-emphasis';
+      cell.textContent = value;
+      row.append(cell);
+    });
+  }
+  region.append(table);
+  return region;
+}
+
 export interface FieldOptions {
   id: string;
   label: string;
@@ -624,21 +663,43 @@ export function popover(trigger: HTMLButtonElement, content: Node | string) {
   return panel;
 }
 
-export function rating(label: string, value: number) {
-  if (!Number.isFinite(value) || value < 0 || value > 10) throw new RangeError('평점은 0~10입니다.');
+interface RatingScale {
+  count?: number;
+  max?: number;
+}
+
+function validateScale(count: number, max: number, value: number) {
+  if (!Number.isSafeInteger(count) || count < 1 || !Number.isFinite(max) || max <= 0 ||
+      !Number.isFinite(value) || value < 0 || value > max) throw new RangeError('표시 단위와 점수 범위를 확인하세요.');
+}
+
+export function rating(label: string, value: number, {
+  count = 5, max = 10, unit = '점', icon, showValue = true,
+}: RatingScale & {unit?: string; icon?: (filled: boolean) => HTMLElement; showValue?: boolean} = {}) {
+  validateScale(count, max, value);
   const root = document.createElement('span');
   root.className = 'ds-rating';
   root.role = 'img';
-  root.ariaLabel = `${label} 10점 만점에 ${value.toFixed(1)}점`;
-  for (let i = 0; i < 5; i++) {
-    const star = document.createElement('span');
-    star.textContent = '★';
-    star.style.setProperty('--fill', `${Math.min(100, Math.max(0, (value / 2 - i) * 100))}%`);
-    root.append(star);
+  const display = unit === '점' ? value.toFixed(1) : String(value);
+  root.ariaLabel = unit === '점' ? `${label} ${max}점 만점에 ${display}점` : `${label} ${max}${unit} 중 ${display}${unit}`;
+  if (icon) root.dataset.symbol = 'custom';
+  for (let i = 0; i < count; i++) {
+    const symbol = document.createElement('span');
+    const fill = Math.min(1, Math.max(0, value * count / max - i));
+    if (icon) {
+      symbol.dataset.filled = String(fill > 0);
+      symbol.append(icon(fill > 0));
+    } else {
+      symbol.textContent = '★';
+      symbol.style.setProperty('--fill', `${fill * 100}%`);
+    }
+    root.append(symbol);
   }
-  const score = document.createElement('strong');
-  score.textContent = value.toFixed(1);
-  root.append(score);
+  if (showValue) {
+    const score = document.createElement('strong');
+    score.textContent = display;
+    root.append(score);
+  }
   return root;
 }
 
@@ -698,8 +759,10 @@ export function removableChip(label: string, onRemove: () => void) {
 }
 
 let scoreId = 0;
-export function ratingInput(label: string, value = 0, onChange?: (score: number) => void) {
-  if (![0, 2, 4, 6, 8, 10].includes(value)) throw new RangeError('별점 입력은 0 또는 2점 단위입니다.');
+export function ratingInput(label: string, value = 0, onChange?: (score: number) => void,
+  {count = 5, max = 10}: RatingScale = {}) {
+  validateScale(count, max, value);
+  if (!Number.isInteger(value * count / max)) throw new RangeError('선택 가능한 점수 단위가 아닙니다.');
   const root = document.createElement('fieldset');
   root.className = 'ds-rating-input';
   root.ariaLabel = label;
@@ -707,9 +770,10 @@ export function ratingInput(label: string, value = 0, onChange?: (score: number)
   const result = document.createElement('output');
   function sync(score: number) {
     result.textContent = score ? `${score}점` : '미선택';
-    root.querySelectorAll('label').forEach((el, i) => el.classList.toggle('is-filled', i * 2 < score));
+    root.querySelectorAll('label').forEach((el, i) => el.classList.toggle('is-filled', i * max / count < score));
   }
-  for (let score = 2; score <= 10; score += 2) {
+  for (let i = 1; i <= count; i++) {
+    const score = i * max / count;
     const star = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'radio';

@@ -23,6 +23,12 @@
     "catalog-client.ts",
     "examples.ts",
     "clubs.ts",
+    "kbo-theme.ts",
+    "aladin.ts",
+    "danawa.ts",
+    "coffee.ts",
+    "game.ts",
+    "books.ts",
     "studies.ts"
   ]
 }

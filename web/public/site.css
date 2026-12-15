@@ -4,7 +4,7 @@
   --gutter:clamp(12px,2.8vw,40px); --radius:10px; --pill:100px;
 }
 * {box-sizing:border-box}
-html {scroll-padding-top:24px}
+html {scroll-padding-top:24px;scrollbar-gutter:stable}
 body {margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.035em}
 main,.bar {width:min(1400px,92%);margin:auto}
 [hidden] {display:none!important}
@@ -32,24 +32,22 @@ body:has(dialog[open]) {overflow:hidden}
 .close {line-height:1;font-size:26px;padding:8px 12px}
 .mast nav a[aria-current] {text-decoration:underline;text-underline-offset:8px;text-decoration-thickness:2px}
 #library {padding-block:clamp(28px,4vw,60px) 80px}
-.intro,.library-tools,.tile-title,.caption,.screen-switch,.toggle {display:flex;align-items:center;gap:14px}
+.intro,.library-tools,.caption,.screen-switch {display:flex;align-items:center;gap:14px}
 .intro,.library-tools {justify-content:space-between}
 .intro {align-items:flex-start;gap:32px}
 .intro h1 {font-size:clamp(30px,3.4vw,48px);letter-spacing:-.06em;line-height:1.15}
 .intro p {font-size:16px;margin-top:12px;color:var(--muted)}
 .library-tools {margin:34px 0 20px;padding-bottom:18px;border-bottom:1px solid var(--line);font-size:14px}
-.toggle,.screen-switch {gap:2px;background:var(--wash);border-radius:var(--pill);padding:4px;font-size:14px;width:fit-content}
-:is(.toggle,.screen-switch) :is(button,a) {font-weight:600;color:var(--muted);padding:6px 13px;border-radius:var(--pill)}
-:is(.toggle,.screen-switch) :is([aria-pressed=true],[aria-current]) {color:var(--ink);background:var(--paper);box-shadow:0 1px 4px #0002}
+.screen-switch {gap:2px;background:var(--wash);border-radius:var(--pill);padding:4px;font-size:14px;width:fit-content}
+.screen-switch a {font-weight:600;color:var(--muted);padding:6px 13px;border-radius:var(--pill)}
+.screen-switch [aria-current] {color:var(--ink);background:var(--paper);box-shadow:0 1px 4px #0002}
 .tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 20px}
-.tile-title {min-height:48px;justify-content:space-between;margin-bottom:12px}
-.tile-title h2 {font-size:22px;letter-spacing:-.055em}
-.tile-title span {font-size:14px;color:var(--muted)}
-.preview {display:grid;place-items:center;height:clamp(310px,26vw,415px);padding:clamp(14px,1.5vw,24px);border-radius:16px;background:var(--wash);overflow:hidden}
-.canvas {width:100%;max-height:100%;min-height:0;min-width:0;overflow:auto;border-radius:10px;background:var(--paper);box-shadow:0 3px 15px #0001,0 0 0 1px #0001;scrollbar-width:thin}
-.canvas>* {display:block;zoom:var(--zoom,1)}
-.canvas gyol-clubs {padding:18px}
-.tiles.narrow .canvas {max-width:390px}
+.tile h2 {font-size:22px;letter-spacing:-.055em;margin-bottom:12px}
+.preview {position:relative;display:grid;grid-template:100% / 100%;place-items:center;height:clamp(310px,28vw,440px);padding:clamp(14px,1.5vw,24px);border-radius:16px;background:var(--wash);overflow:hidden}
+.canvas {position:relative;width:100%;height:100%;overflow:hidden;border-radius:10px;background:var(--paper);box-shadow:0 3px 15px #0001,0 0 0 1px #0001}
+.screen-frame {display:block;border:0;background:white}
+.screen-frame[inert] {position:absolute;inset:0;pointer-events:none;transform-origin:top left}
+.preview-cover {position:absolute;inset:0;z-index:1;background:transparent}
 .caption {margin-top:14px;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted);font-weight:600}
 .caption a:first-child {margin-right:auto;color:var(--ink)}
 .caption a:hover {color:var(--ink)}
@@ -64,7 +62,7 @@ body:has(dialog[open]) {overflow:hidden}
   .primary {padding:9px 11px}
   footer.bar {align-items:start;font-size:13px}
   .intro p {font-size:14px;margin-top:9px}
-  .toggle button,.screen-switch button {padding:6px 10px;font-size:13px}
+  .screen-switch a {padding:6px 10px;font-size:13px}
   .library-tools {margin:24px 0 12px;padding-bottom:12px}
   .library-tools strong {font-size:13px}
   .preview {height:380px;padding:10px}

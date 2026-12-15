@@ -25,6 +25,7 @@ export const components: {id:string; name:string; group:string; description:stri
 
   {id:'badge', name:'배지', group:'정보 표시', description:'상태나 분류를 짧은 글로 표시합니다. 색을 구분하지 않아도 뜻을 알 수 있는 표현을 쓰세요.'},
   {id:'card', name:'카드', group:'정보 표시', description:'하나의 대상에 관한 제목, 설명, 관련 동작을 한 영역에 묶습니다.'},
+  {id:'dataTable', name:'데이터 표', group:'정보 표시', description:'기준이 되는 열을 고정해 좁은 화면에서도 같은 항목의 수치를 비교합니다.'},
   {id:'disclosure', name:'접힘 영역', group:'정보 표시', description:'처음에는 제목만 보여 주고 필요할 때 본문을 펼칩니다. 한 번 더 누르면 접힙니다.'},
   {id:'rating', name:'평점', group:'정보 표시', description:'이미 집계한 점수를 별과 숫자로 함께 표시합니다. 소수점 점수는 별을 일부만 채워 표현합니다.'},
 

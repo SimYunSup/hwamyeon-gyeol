@@ -1,4 +1,5 @@
 import './examples.ts';
+import './frames.ts';
 import styles from '../system/styles.css';
 
 const css = new CSSStyleSheet();
@@ -6,7 +7,6 @@ css.replaceSync(styles);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets,css];
 const manual = document.querySelector<HTMLElement>('.manual')!;
 const search = manual.querySelector<HTMLInputElement>('#find-spec')!;
-const preset = manual.querySelector<HTMLSelectElement>('#preset')!;
 function filter() {
   const q=search.value.trim().toLowerCase();
   let found=false;
@@ -23,5 +23,15 @@ function filter() {
   manual.querySelector<HTMLElement>('#no-spec')!.hidden=found;
 }
 search.oninput=filter;
+for (const control of document.querySelectorAll<HTMLInputElement>('.original-choice input')) {
+  control.onchange=()=>control.closest('.spec-view')!.lastElementChild!.toggleAttribute('original',control.checked);
+}
 manual.querySelector('aside')!.addEventListener('click',()=>{search.value='';filter();});
-preset.onchange=()=>{location.href=location.pathname+(preset.value?`?case=${preset.value}`:'')+location.hash;};
+function markSection() {
+  for (const link of manual.querySelectorAll<HTMLAnchorElement>('aside a')) {
+    if(link.hash===(location.hash||'#overview')) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange',markSection);
+markSection();

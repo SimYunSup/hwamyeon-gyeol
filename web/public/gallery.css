@@ -46,7 +46,7 @@
 .case-thumbs [aria-current] b { color: var(--accent); }
 .case-thumbs small { display: block; font-size: .8125rem; color: var(--muted); font-weight: 500; }
 .mini { display:block; width:30%; aspect-ratio:1.55; overflow:hidden; border:1px solid var(--line); background:var(--paper); pointer-events:none; }
-.mini>* { display:block; width:850px; zoom:var(--zoom,.1); }
+.mini {position:relative}
 
 .case-stage { min-width: 0; align-self: start; }
 .case-tools {
@@ -127,14 +127,16 @@
 #zoom-pan img { display: block; max-width: none; }
 
 .run-bar { display:flex; align-items:center; justify-content:space-between; font-size:var(--caption); padding:16px 0 10px; }
-#demo { border:1px solid var(--line); border-radius:var(--radius); overflow:auto; }
-#demo gyol-clubs { margin:clamp(12px,2vw,28px); }
+#demo { border:1px solid var(--line); border-radius:var(--radius); overflow:clip; }
+#demo iframe {width:100%;height:clamp(500px,78dvh,920px)}
+.catalog-link {display:inline-block;margin:18px 0;font-weight:650}
+.case-notes ul:empty {display:none}
 @media (max-width: 940px) {
   #cases { grid-template-columns: 1fr; gap: 24px; }
   .case-sidebar { display: contents; }
   .case-picker { grid-row: 1; margin: 0; }
   .case-browse, .case-thumbs b { display: none; }
-  .case-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .case-thumbs { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(102px,1fr); gap:8px; overflow-x:auto; }
   .case-thumbs a { border: 1px solid var(--line); padding: 8px; gap: 10px; }
   .case-thumbs .mini { width:40%; }
   .case-stage { grid-row: 3; }

@@ -317,6 +317,12 @@
   font-size: 26px;
   color: var(--ds-disabled);
 }
+.ds-rating[data-symbol='custom'] > span {
+  width: auto;
+  color: inherit;
+  background: none;
+}
+.ds-rating-input {max-width:100%; flex-wrap:wrap}
 .ds-rating-input label.is-filled {
   color: var(--ds-brand);
 }
@@ -541,6 +547,17 @@
   color: white;
   text-decoration: underline;
 }
+.ds-table-region {overflow:auto;scrollbar-width:thin}
+.ds-table {width:100%;border-spacing:0;white-space:nowrap;font:var(--ds-caption);color:var(--ds-body);text-align:center;font-variant-numeric:tabular-nums}
+.ds-table :is(th,td) {padding:0 var(--ds-space-2);height:var(--ds-md);border-bottom:1px solid var(--ds-line)}
+.ds-table thead th {background:var(--ds-brand);color:var(--ds-on-brand)}
+.ds-table tbody tr {background:var(--ds-surface)}
+.ds-table tbody tr:nth-child(even) {background:var(--ds-canvas)}
+.ds-table tbody tr:hover {background:var(--ds-subtle)}
+.ds-table tbody th {background:inherit}
+.ds-table .ds-row-heading {position:sticky;left:0;border-right:1px solid var(--ds-line)}
+.ds-table tbody :is(th,.ds-emphasis) {color:var(--ds-accent-ink);font-size:16px;font-weight:700}
+.ds-table .ds-emphasis {background:var(--ds-subtle)}
 .ds-card,
 .ds-dialog {
   background: var(--ds-surface);
