@@ -2,7 +2,7 @@ import {mkdirSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {cases,services,scriptFor,screenName} from './library.ts';
 import {esc} from './escape.ts';
-import {profiles} from './profile.ts';
+import {profiles} from './cases/profile-registry.ts';
 
 // Run after the client bundles are built. No live sites or authenticated data.
 process.chdir(import.meta.dirname);

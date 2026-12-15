@@ -1,10 +1,10 @@
-import archive from './cases.json' with {type:'json'};
-import clubs from './clubs.json' with {type:'json'};
-import aladin from './aladin.json' with {type:'json'};
-import danawa from './danawa.json' with {type:'json'};
+import archive from './cases/archive.json' with {type:'json'};
+import clubs from './cases/kbo/kbo-clubs.json' with {type:'json'};
+import aladin from './cases/aladin/aladin.json' with {type:'json'};
+import danawa from './cases/danawa/danawa.json' with {type:'json'};
 import {esc} from './escape.ts';
-import type {ProfileId} from './profile.ts';
-import {additional,studies,type Example} from './screens.ts';
+import type {ProfileId} from './cases/profile-registry.ts';
+import {additional,studies,type Example} from './cases/screens-registry.ts';
 
 const byId = Object.fromEntries(archive.map(item=>[item.id,item]));
 export type Service = {slug:ProfileId; screens:Example[]};
@@ -20,15 +20,25 @@ export const cases = services.flatMap(service=>service.screens);
 export const screenName = (item: Example) => item.id === 'baseball' ? '팀 순위' : item.category;
 export const serviceFor = (item:Example) => services.find(s=>s.screens.includes(item))!;
 export const catalogUrl = (item:Example) => `/components/${serviceFor(item).slug}`;
+const domain = (host:string)=>host.toLowerCase().replace(/^www\./,'');
+const catalogs = new Map(services.flatMap(service=>service.screens.map(screen=>
+  [domain(new URL(screen.url).hostname),`/components/${service.slug}`] as const)));
+export const catalogForHost=(host:string)=>catalogs.get(domain(host));
 
 export function frame(item:Example, passive=false) {
-  return `<iframe class="screen-frame" src="/preview/${item.id}" title="${esc(item.name+' '+screenName(item))} 미리보기" ${passive?'inert tabindex="-1" aria-hidden="true"':''} scrolling="no" loading="lazy"></iframe>`;
+  return `<gyol-screen-frame><iframe class="screen-frame" src="/preview/${item.id}" title="${esc(item.name+' '+screenName(item))} 미리보기" ${passive?'inert tabindex="-1" aria-hidden="true"':''} scrolling="no" loading="lazy"></iframe></gyol-screen-frame>`;
 }
 
+// Keep published links stable while naming source folders and browser bundles after the actual sites.
+export const siteNames:Record<ProfileId,string>={
+  kbo:'kbo',aladin:'aladin',danawa:'danawa',boardlife:'boardlife',garden:'secret-garden',
+  indie:'your-mind',cinema:'megabox',travel:'visit-busan',museum:'mmca',events:'dev-event',
+  fonts:'noonnu',outdoors:'jeju-olle',kongjak:'kongjak',
+};
 export function scriptFor(item: Example) {
   const {slug} = serviceFor(item);
-  if (Object.hasOwn(studies,slug)) return slug;
-  return ['aladin','danawa','books','coffee','game'].includes(item.id) ? item.id : 'elements';
+  const site=siteNames[slug];
+  return Object.hasOwn(studies,slug)||slug==='garden'||item.id===slug ? site : `${site}-${item.id}`;
 }
 
 export function preview(item:Example) {
@@ -38,21 +48,43 @@ export function preview(item:Example) {
     <script src="/${script}.js" defer></script></head><body><gyol-${item.id}></gyol-${item.id}></body></html>`;
 }
 
-function tile({screens:[item]}:Service) {
+function tile({screens:[item]}:Service,position:number) {
   const href=`/?case=${item.id}`;
-  return `<article class="tile"><h2>${esc(item.name)}</h2>
+  const host=domain(new URL(item.url).hostname);
+  return `<article class="tile">
+    <div class="tile-heading"><span class="serial">${String(position).padStart(2,'0')}</span>
+      <h2><a href="${href}">${esc(item.name)}</a></h2>${host===item.name?'':`<small>${esc(host)}</small>`}</div>
     <div class="preview"><div class="canvas">${frame(item,true)}</div><div class="preview-cover" aria-hidden="true"></div></div>
-    <div class="caption"><a href="${href}&amp;view=live">화면 보기 ↗</a>
+    <div class="caption"><a href="${href}&amp;view=live">화면 보기 <span aria-hidden="true">↗</span></a>
       <a href="${href}">전후 비교</a><a href="${href}&amp;view=proof">변경 근거</a>
       <a href="${catalogUrl(item)}">컴포넌트</a>
     </div></article>`;
 }
 
-export function library(form: string) {
-  return `<section id="library" aria-labelledby="library-title">
+const pageSize=9;
+const pages=Math.ceil(services.length/pageSize);
+export function libraryPage(value:string|null){
+  return value && /^[1-9]\d*$/.test(value) ? Math.min(Number(value),pages) : 1;
+}
+export const libraryPath=(page:number)=>page===1?'/':`/?page=${page}`;
+function pagination(current:number){
+  if(pages<2)return '';
+  const link=(n:number,label:string,rel:string)=>`<a rel="${rel}" href="${libraryPath(n)}">${label}</a>`;
+  return `<gyol-case-pages class="library-pages" role="navigation" aria-label="사례 페이지">
+    ${current>1?link(current-1,'← 이전','prev'):''}
+    ${Array.from({length:pages},(_,i)=>`<a href="${libraryPath(i+1)}" aria-label="${i+1}페이지"${i+1===current?' aria-current="page"':''}>${i+1}</a>`).join('')}
+    ${current<pages?link(current+1,'다음 →','next'):''}
+  </gyol-case-pages>`;
+}
+export function library(form: string, current:number) {
+  const start=(current-1)*pageSize;
+  return `<gyol-case-library id="library" role="region" aria-labelledby="library-title">
     <div class="intro"><div><h1 id="library-title">사례 둘러보기</h1>
-      <p>화면결은 실제 웹사이트를 분석해 디자인 토큰과 컴포넌트로 정리합니다.</p></div>${form}</div>
-    <div class="library-tools"><strong>서비스 ${services.length}개 · 화면 ${cases.length}개</strong></div>
-    <div class="tiles">${services.map(tile).join('')}</div>
-  </section>`;
+      <p>국내 웹사이트의 원본과 개선안을 나란히 놓고, 화면을 이루는 부품을 기록합니다.</p></div>${form}</div>
+    <div class="library-tools"><strong>서비스 ${services.length}개 <span>/</span> 화면 ${cases.length}개</strong>
+      <gyol-layout-switch></gyol-layout-switch>
+    </div>
+    <div class="tiles">${services.slice(start,start+pageSize).map((service,i)=>tile(service,start+i+1)).join('')}</div>
+    ${pagination(current)}
+  </gyol-case-library>`;
 }

@@ -2,8 +2,8 @@ import {LitElement, css, html, unsafeCSS} from 'lit';
 import * as ds from '../system/index.ts';
 import styles from '../system/styles.css';
 
-import {profiles,type ProfileId} from './profile.ts';
-import {offlineUrl,screens as indieScreens} from './indie-study.ts';
+import {profiles,type ProfileId} from './cases/profile-registry.ts';
+import {offlineUrl,screens as indieScreens} from './cases/your-mind/your-mind-study.ts';
 
 const service=document.body.dataset.service as ProfileId;
 const screens=Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-screen-link]'),link=>({name:link.textContent!.replace(' 보기 ↗',''),href:link.href}));

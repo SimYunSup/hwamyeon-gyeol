@@ -1,3 +1,5 @@
+import './feedback.ts';
+import {feedbackViews,type Feedback} from './feedback-model.ts';
 import { esc } from './escape.ts';
 import type { Study } from './generate.ts';
 import { dateStamp, publishedStudy, reportView } from './requests.ts';
@@ -11,6 +13,7 @@ interface Receipt {
   created: number;
   updated: number;
   report: Study | null;
+  catalog?: string;
 }
 interface Entry extends Omit<Receipt, 'report'> {
   seq: number;
@@ -43,12 +46,21 @@ function message(error: unknown) {
   return error instanceof RequestError ? error.message : '요청을 처리하지 못했습니다. 연결을 확인하고 다시 시도하세요.';
 }
 
-const application = element<HTMLDialogElement>('request');
-const receipt = element<HTMLDialogElement>('receipt');
+class RequestCenter extends HTMLElement {
+  private events?:AbortController;
+  connectedCallback(){
+    this.events=new AbortController();
+    const {signal}=this.events;
+    const application=this.querySelector<HTMLDialogElement>('#request')!;
+    const receipt=this.querySelector<HTMLDialogElement>('#receipt')!;
+    const receiptId=this.querySelector<HTMLInputElement>('#receipt-id')!;
+    const result=this.querySelector<HTMLElement>('#receipt-result')!;
+    const panel=document.getElementById('private');
+    if(panel)initOwner(panel,receiptId,result,signal);
 const starter = document.querySelector<HTMLFormElement>('#request-starter');
 const quickUrl = document.querySelector<HTMLInputElement>('#quick-url');
-const requestUrl = element<HTMLInputElement>('request-url');
-for (const dialog of document.querySelectorAll<HTMLDialogElement>('#request, #receipt, #review')) {
+const requestUrl = this.querySelector<HTMLInputElement>('#request-url')!;
+for (const dialog of this.querySelectorAll<HTMLDialogElement>('dialog')) {
   dialog.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close();
 }
 function openRequest() {
@@ -57,16 +69,13 @@ function openRequest() {
   application.showModal();
 }
 if (starter && quickUrl) {
-  starter.onsubmit = event => {event.preventDefault(); openRequest();};
+  starter.addEventListener('submit',event => {event.preventDefault(); openRequest();},{signal});
   requestUrl.oninput = () => {quickUrl.value = requestUrl.value;};
 }
-for (const trigger of document.querySelectorAll('#apply, #reports-apply')) trigger.addEventListener('click',openRequest);
-document.querySelector('#lookup')?.addEventListener('click',()=>receipt.showModal());
-
-const receiptId = element<HTMLInputElement>('receipt-id');
-const result = element('receipt-result');
+for (const trigger of document.querySelectorAll('#apply, #reports-apply')) trigger.addEventListener('click',openRequest,{signal});
+document.querySelector('#lookup')?.addEventListener('click',()=>receipt.showModal(),{signal});
 const receiptError = receipt.querySelector<HTMLElement>('.request-error')!;
-const form = element<HTMLFormElement>('request-form');
+const form = application.querySelector('form')!;
 form.onsubmit = async event => {
   event.preventDefault();
   const submit = form.querySelector('button')!;
@@ -85,7 +94,7 @@ form.onsubmit = async event => {
     receiptId.value = id;
     receiptError.textContent = '';
     result.innerHTML = `<strong>신청을 접수했습니다.</strong><p>나중에 진행 상황을 확인하려면 위 접수 번호를 따로 보관하세요. 이 페이지를 닫으면 번호가 사라집니다.</p><button id="copy-receipt">접수 번호 복사</button>`;
-    const copy = element('copy-receipt');
+    const copy = result.querySelector('button')!;
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(id);
@@ -107,7 +116,7 @@ receiptId.oninput = () => {
   result.replaceChildren();
   receiptError.textContent = '';
 };
-const lookup = element<HTMLFormElement>('receipt-form');
+const lookup = receipt.querySelector('form')!;
 lookup.onsubmit = async event => {
   event.preventDefault();
   const id = receiptId.value.trim().toLowerCase();
@@ -135,11 +144,14 @@ lookup.onsubmit = async event => {
   }
 };
 
-const panel = document.getElementById('private');
-if (panel) initOwner(panel);
+  }
+  disconnectedCallback(){this.events?.abort()}
+}
+customElements.define('gyol-request-center',RequestCenter);
 
-function initOwner(panel: HTMLElement) {
+function initOwner(panel: HTMLElement,receiptId:HTMLInputElement,result:HTMLElement,signal:AbortSignal) {
 const review = element<HTMLDialogElement>('review');
+review.querySelector<HTMLButtonElement>('.close')!.onclick=()=>review.close();
 const queue = element('queue');
 const notice = element('owner-status');
 const reviewContent = element('review-content');
@@ -154,6 +166,35 @@ interface Session {
   timer?: number;
 }
 let owner: Session | undefined;
+const inbox=element('feedback-list');
+const more=element<HTMLButtonElement>('feedback-more');
+const refresh=element<HTMLButtonElement>('feedback-refresh');
+let cursor=0;
+async function loadFeedback(append=false){
+  const session=owner;
+  if(!session || refresh.disabled)return;
+  more.disabled=refresh.disabled=true;
+  try{
+    const rows=await api<Feedback[]>(`admin/feedback${append?`?before=${cursor}`:''}`,undefined,session.token);
+    if(session!==owner)return;
+    if(!append)inbox.replaceChildren();
+    for(const row of rows){
+      const item=document.createElement('article');
+      item.className='request-entry';
+      item.innerHTML=`<strong>${esc(row.label)} · ${feedbackViews[row.view]} · ${esc(row.kind)}</strong> ${dateStamp(row.created)}<p>${esc(row.note)}</p>`;
+      inbox.appendChild(item);
+    }
+    if(!inbox.children.length)inbox.textContent='접수된 피드백이 없습니다.';
+    cursor=rows.at(-1)?.seq??0;
+    more.hidden=rows.length<30;
+  }catch(error){
+    if(session===owner)notice.textContent=message(error);
+  }finally{
+    if(session===owner)more.disabled=refresh.disabled=false;
+  }
+}
+more.onclick=()=>loadFeedback(true);
+refresh.onclick=()=>loadFeedback();
 
 function retryable(row: Entry) {
   return row.state === 'failed' || (row.state === 'running' && Date.now() / 1000 > row.updated + 120);
@@ -224,7 +265,7 @@ async function manage(action: string, index = -1) {
       row.state = updated.state;
       row.updated = updated.updated;
       if (action === 'publish' && updated.report) {
-        studies.insertAdjacentHTML('afterbegin', publishedStudy(row.id, updated.host, updated.updated, updated.report));
+        studies.insertAdjacentHTML('afterbegin', publishedStudy(row.id, updated.host, updated.updated, updated.report,updated.catalog));
       }
       renderQueue(session);
       notice.textContent = `${row.host} · ${statusText[row.state]}`;
@@ -293,6 +334,10 @@ review.onclose = () => {
 function endSession() {
   window.clearTimeout(owner?.timer);
   owner = undefined;
+  inbox.replaceChildren();
+  more.hidden=true;
+  more.disabled=refresh.disabled=false;
+  cursor=0;
   queue.inert = false;
   review.close();
   queue.replaceChildren();
@@ -314,9 +359,11 @@ function openOwner() {
     return;
   }
   owner = { token: key, cursors: [0], rows: [], busy: false };
+  void loadFeedback();
   void manage('refresh');
 }
-window.addEventListener('hashchange', openOwner);
-window.addEventListener('pagehide', endSession);
+window.addEventListener('hashchange', openOwner,{signal});
+window.addEventListener('pagehide', endSession,{signal});
+signal.addEventListener('abort',endSession,{once:true});
 openOwner();
 }

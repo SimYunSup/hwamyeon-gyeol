@@ -14,6 +14,13 @@ description: Discover reusable UI patterns from product evidence, prioritize by 
 - Record the original logo, rating glyph, scale, empty state, units, labels, and artwork. A generic star is not interchangeable with another symbol. Keep the original accessible meaning and use a configurable shared primitive for differences in assets or scale. Never substitute an invented mark when an asset is missing; identify the gap.
 - Exercise at least two distinct tasks per service when available. Render each task with the same components as its catalog. A different item or viewport in the same template does not count as a second task. Before delivery reconcile missing and extra examples, visual identity, navigation and data against the source. Keep unobserved proposals out of the existing-component list.
 
+### Select and review 화면결 cases
+
+- Prefer independent services with their own interface. Skip large corporations and stock platform skins such as a default Discourse forum unless explicitly requested. Never automatically reject or publish submissions.
+- Identify the original design intent first. Preserve purposeful whitespace, type, artwork and pacing. An editorial bookshop may need a visual display and a separate index; a timetable benefits from compact comparisons. Improve the actual task, not just colors or padding.
+- Keep examples in `web/cases/<site-name>/`. Use the real source and the running Lit preview at matching dimensions, state and content. Never substitute injected CSS on the original site for a screenshot of the proposed implementation. Label component-only comparisons. Update HTML measurements, rationale and images together.
+- From `web/`, run `bun run build` then `bun run check:cases <site-name> ...` for new pairs. Review actual home thumbnails, catalogs and interactive previews on narrow and wide screens. Check broken media, contrast, icon alignment, duplicated examples, account tools, lower content, modal bounds and horizontal overflow. Feedback informs the next review; it does not change a shared rule by itself.
+
 ## Discover before specifying
 
 Start with a user task, not a component name or a prewritten spec. Discovery does not require a design contract.

@@ -1,7 +1,8 @@
 import {generate,publicUrl} from './generate.ts';
 import {deliver} from './notify.ts';
 import {page} from './page.ts';
-import {cases,services,preview,catalogUrl} from './library.ts';
+import {cases,services,preview,catalogUrl,catalogForHost,screenName} from './library.ts';
+import {feedbackKinds,feedbackViews,type Feedback} from './feedback-model.ts';
 
 interface Env {
  DB:D1Database;
@@ -68,11 +69,11 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
      return new Response(method==='HEAD'?null:screen?preview(screen):page(url,records,service),{headers:{
        'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen?"'self'":"'none'"}; form-action 'self'`
+       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen?"'self'":"'none'"}; form-action 'self'`
      }});
    }
    const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp)$/);
-   if(media&&cases.some(c=>c.id===media[1]&&!c.previewOnly)){
+   if(media&&cases.some(c=>c.id===media[1])){
      const key=media[1]+'/'+media[2];
      const file=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
      if(!file)return missing();
@@ -81,6 +82,19 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
      if('body' in file)return new Response(file.body as ReadableStream,{headers});
      return new Response(null,{headers,status:method==='HEAD'?200:304});
    }
+ }
+ if(pathname==='/api/feedback'&&method==='POST'){
+   const length=Number(request.headers.get('content-length'));
+   if(!length||length>4096)return json({error:'의견은 1,000자 이내로 작성해 주세요.'},413);
+   const data=await request.json<Partial<Feedback>>().catch(()=>null);
+   if(!data||!cases.some(item=>item.id===data.screen)||typeof data.view!=='string'||!Object.hasOwn(feedbackViews,data.view)||
+      !data.kind||!feedbackKinds.includes(data.kind)||typeof data.note!=='string'||!data.note.trim()||data.note.length>1000)
+     return json({error:'대상 화면과 의견을 확인해 주세요.'},400);
+   const quota=await env.SUBMIT.limit({key:`feedback:${request.headers.get('cf-connecting-ip')??'local'}`});
+   if(!quota.success)return json({error:'잠시 후 다시 시도해 주세요.'},429);
+   await db.prepare('INSERT INTO feedback(screen,view,kind,note) VALUES(?,?,?,?)')
+     .bind(data.screen,data.view,data.kind,data.note.trim()).run();
+   return json({received:true},201);
  }
  if(pathname==='/api/requests'&&method==='POST'){
    const quota=await env.SUBMIT.limit({key:request.headers.get('cf-connecting-ip')??'local'});
@@ -105,12 +119,22 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const receipt=pathname.match(item);
  if(receipt&&method==='GET'){
    const row=await db.prepare('SELECT state,host,created,updated,CASE WHEN state=\'published\' THEN report END AS report FROM requests WHERE id=?').bind(receipt[1]).first<{state:string;host:string;report:string|null}>();
-   if(!row)return missing();
-   return json({...row,report:row.report?JSON.parse(row.report):null});
+   if (!row)return missing();
+   return json({...row,report:row.report?JSON.parse(row.report):null,catalog:row.report?catalogForHost(row.host):undefined});
  }
  if(!pathname.startsWith('/api/admin'))return missing();
  if(!await owner(request,db))return json({error:'관리자 인증이 필요합니다.'},401);
  if(method==='POST'&&pathname==='/api/admin/notifications/flush')return json({due:await sendDue(env)});
+ if(method==='GET'&&pathname==='/api/admin/feedback'){
+   const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
+   const rows=await db.prepare('SELECT seq,screen,view,kind,note,created FROM feedback WHERE seq<? ORDER BY seq DESC LIMIT 30')
+     .bind(before).all<Omit<Feedback,'label'>>();
+   return json(rows.results.map(row=>{
+     const item=cases.find(c=>c.id===row.screen);
+     const label=item?row.view==='catalog'?item.name:`${item.name} · ${screenName(item)}`:row.screen;
+     return {...row,label};
+   }));
+ }
  if(method==='GET'&&pathname==='/api/admin'){
    const cursor=new URL(request.url).searchParams.get('before')??'';
    const rows=await db.prepare('SELECT rowid AS seq,id,url,host,note,state,created,updated FROM requests WHERE rowid<? ORDER BY rowid DESC LIMIT 50').bind(Number(cursor)||Number.MAX_SAFE_INTEGER).all();
@@ -151,6 +175,11 @@ export default {
      await sendDue(env);
      return;
    }
-   await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE expires<=unixepoch()'),env.DB.prepare("DELETE FROM requests WHERE state!='published' AND updated<unixepoch()-2592000"),env.DB.prepare("UPDATE requests SET note='',url='' WHERE state='published' AND updated<unixepoch()-2592000")]);
+   await env.DB.batch([
+     env.DB.prepare('DELETE FROM admins WHERE expires<=unixepoch()'),
+     env.DB.prepare('DELETE FROM feedback WHERE created<unixepoch()-2592000'),
+     env.DB.prepare("DELETE FROM requests WHERE state!='published' AND updated<unixepoch()-2592000"),
+     env.DB.prepare("UPDATE requests SET note='',url='' WHERE state='published' AND updated<unixepoch()-2592000"),
+   ]);
  }
 };

@@ -13,27 +13,6 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": [
-    "*.ts"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "elements.ts",
-    "catalog-client.ts",
-    "examples.ts",
-    "clubs.ts",
-    "kbo-theme.ts",
-    "aladin.ts",
-    "danawa.ts",
-    "coffee.ts",
-    "game.ts",
-    "museum.ts",
-    "cinema.ts",
-    "travel.ts",
-    "kongjak.ts",
-    "indie.ts",
-    "books.ts",
-    "studies.ts"
-  ]
+  "include": ["*.ts", "cases/*/capture-*.ts", "cases/*.ts"],
+  "exclude": ["node_modules", "dist", "catalog-client.ts", "examples.ts"]
 }

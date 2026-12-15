@@ -17,3 +17,12 @@ CREATE TABLE IF NOT EXISTS discord_delivery (
 );
 CREATE INDEX IF NOT EXISTS discord_due ON discord_delivery(due) WHERE due IS NOT NULL;
 CREATE TABLE IF NOT EXISTS admins (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS feedback (
+ seq INTEGER PRIMARY KEY,
+ screen TEXT NOT NULL,
+ view TEXT NOT NULL,
+ kind TEXT NOT NULL,
+ note TEXT NOT NULL,
+ created INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS feedback_created ON feedback(created);

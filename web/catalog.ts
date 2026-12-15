@@ -2,8 +2,8 @@ import {components} from './component-index.ts';
 import {createTheme} from '../system/theme.ts';
 import {esc} from './escape.ts';
 import {frame,services,screenName,type Service} from './library.ts';
-import {profiles,type ProfileId} from './profile.ts';
-import {studies,usage,type ScreenId} from './screens.ts';
+import {profiles,type ProfileId} from './cases/profile-registry.ts';
+import {studies,usage,type ScreenId} from './cases/screens-registry.ts';
 import {componentSources} from '../system/observations.ts';
 
 type Spec = typeof components[number];
@@ -48,6 +48,9 @@ const parts:Record<Exclude<ProfileId,keyof typeof studies>,string[][]> = {
 };
 // Reuse the control from the preview when its content or interaction differs from the generic demo.
 const controls:Partial<Record<ProfileId,Record<string,[tag:string,name:string,description:string]>>> = {
+  fonts:studies.fonts.controls,
+  events:studies.events.controls,
+  outdoors:studies.outdoors.controls,
   indie:{
     cardLink:['card','도서 표지 링크','표지와 제목, 작가, 가격을 한 링크로 묶어 유어마인드 상품 페이지를 엽니다.'],
     stepper:['quantity','도서 수량','한 권씩 더하거나 수량을 직접 입력합니다.'],
@@ -111,18 +114,19 @@ export function catalog(service:Service) {
   const groups=Array.from(Map.groupBy(specs,c=>c.group));
   const list=groups.map(([label,items])=>`<strong>${esc(label)}</strong>${items.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join('')}`).join('');
   const body=groups.map(([label,items])=>`<section><h2>${esc(label)} <small>${items.length}</small></h2><div class="spec-grid">${items.map(c=>example(c,service,evidence)).join('')}</div></section>`).join('');
-  return `<dialog id="service-picker" aria-labelledby="picker-title">
+  return `<gyol-catalog><gyol-service-picker><dialog id="service-picker" aria-labelledby="picker-title">
     <div class="head"><h2 id="picker-title">서비스 선택</h2><button type="button" class="close" aria-label="닫기">×</button></div>
     <input type="search" id="find-service" aria-label="서비스 검색" placeholder="서비스 이름 또는 주소 검색" autofocus>
     <nav aria-label="서비스별 카탈로그">${services.map(s=>`<a href="/components/${s.slug}" ${slug===s.slug?'aria-current="page"':''}><strong>${esc(s.screens[0].name)}</strong><small>${esc(new URL(s.screens[0].url).hostname)}</small></a>`).join('')}</nav>
     <p id="no-service" role="status" hidden>일치하는 서비스가 없습니다.</p>
-  </dialog>
+  </dialog></gyol-service-picker>
   <div class="manual" style="${theme};--ds-button-radius:${button}px;--ds-field-radius:${field}px;--ds-badge-radius:${badge}px;--ds-group-radius:${group}px">
     <aside><button id="choose-service" type="button" aria-haspopup="dialog" aria-controls="service-picker" aria-label="${esc(name)} · 서비스 변경">${esc(name)}<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
       <nav aria-label="컴포넌트 목록"><a href="#overview" aria-current="page">전체 보기</a>${list}</nav></aside>
     <div class="docs"><h1 id="overview">${esc(name)} 컴포넌트</h1>
       <div class="doc-controls"><input id="find-spec" type="search" placeholder="컴포넌트 검색" aria-label="컴포넌트 검색">
-      ${screens.map(item=>`<a data-screen-link href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} 보기 ↗</a>`).join('')}</div>
+      ${screens.map(item=>`<a data-screen-link href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} 보기 ↗</a>`).join('')}
+      <gyol-feedback catalog data-screen="${screens[0].id}" data-label="${esc(name)}"></gyol-feedback></div>
       <div class="doc-body">${body}</div><p id="no-spec" hidden>일치하는 항목이 없습니다.</p>
-    </div></div>`;
+    </div></div></gyol-catalog>`;
 }

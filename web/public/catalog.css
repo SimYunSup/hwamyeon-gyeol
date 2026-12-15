@@ -30,7 +30,7 @@
 .spec code {color:var(--muted);font:13px ui-monospace,monospace;letter-spacing:normal}
 .spec p {font-size:14px;margin-top:4px}
 .spec-sources {display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-weight:650;font-size:13px}
-.spec-view {order:-1;display:grid;align-items:center;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.spec-view {order:-1;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper)}
 .spec-view>* {min-width:0}
 .spec:target .spec-view {border-color:var(--ink)}
 .special {grid-column:1/-1}
@@ -46,10 +46,18 @@
 @media(max-width:760px){
   .manual {display:flex;flex-direction:column;gap:20px;padding-top:18px}
   .manual aside {border:0;position:static;align-self:stretch;padding:0}
-  #choose-service {width:auto}
-  .manual aside nav {display:flex;white-space:nowrap;overflow-x:auto;gap:6px;padding:0 0 6px;scrollbar-width:thin}
+  #choose-service {width:100%;min-height:44px}
+  .manual aside nav {display:flex;white-space:nowrap;overflow-x:auto;gap:16px;padding:0;border-bottom:1px solid var(--line);scrollbar-width:none}
   .manual aside strong {display:none}
-  .manual aside a {background:var(--wash)}
+  .manual aside a {flex:none;min-height:42px;border-radius:0;padding:8px 0}
+  .manual aside a[aria-current] {background:none;border-bottom:2px solid var(--accent)}
+  .docs h1 {font-size:28px}
+  .doc-controls {padding:14px 0;gap:12px 18px}
   .doc-controls input {flex-basis:100%;max-width:none}
-  .spec-view {padding:12px}
+  .doc-body h2 {margin-top:26px;font-size:20px}
+  .spec h3 {margin:8px 0 0;gap:4px 10px}
+  .spec-grid {grid-template-columns:minmax(0,1fr);gap:24px}
+  .spec-view {padding:12px;min-height:132px}
+  .special .spec-view:not(:has(iframe)){max-height:none}
+  #service-picker a {align-items:start;flex-direction:column;gap:2px}
 }

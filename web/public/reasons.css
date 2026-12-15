@@ -38,6 +38,12 @@
 .reasons .focus-example div+div strong {outline:3px solid #1658bd;background:var(--paper);color:var(--ink)}
 .reasons .focus-example span,.reasons figcaption {font-size:14px}
 .reasons figcaption {grid-column:1/-1;color:var(--muted)}
+.reasons .measurements {overflow-x:auto}
+@container (max-width:620px) {
+  .reasons .measurements td,.reasons .measurements thead th:not(:first-child){white-space:normal;width:33%;text-align:left}
+  .reasons .measurements th,.reasons .measurements td {padding:12px 6px;vertical-align:top}
+  .reasons .measurements td:last-child {font-size:1em}
+}
 @container (max-width:360px) {
   .reasons th,.reasons td {padding:10px 4px}
   .reasons .measurements td:last-child {font-size:1em}

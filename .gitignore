@@ -11,6 +11,9 @@ node_modules/
 /build/
 /dist/
 /web/public/*.js
+/web/cases/*/*-data.json
+/web/public/og/*.jpg
+/web/cases/assets.json.tmp
 /web/dist/
 .wrangler/
 .dev.vars*

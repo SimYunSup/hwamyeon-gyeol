@@ -29,7 +29,6 @@ function swatch(value: string) {
 export function reportView({ roles, colors, scales, targets, viewport }: Study): string {
   return `<div class="study">
     <p>분석 화면 ${esc(viewport[0])} × ${esc(viewport[1])} px · 요소와 색상은 사용 횟수가 많은 순으로 최대 16개씩 표시합니다.</p>
-    <a href="/components">공통 컴포넌트 보기 ↗</a>
     <div class="study-columns">
       <table><caption>화면 요소</caption><thead><tr><th>역할</th><th>개수</th><th>스타일 수</th></tr></thead>
         <tbody>${roles.map(({ role, count, styles }) => `<tr><th scope="row">${label(role)}</th><td>${esc(count)}</td><td>${esc(styles)}</td></tr>`).join('')}</tbody>
@@ -45,9 +44,11 @@ export function reportView({ roles, colors, scales, targets, viewport }: Study):
   </div>`;
 }
 
-export function publishedStudy(id: string, host: string, updated: number, study: Study) {
+export function publishedStudy(id: string, host: string, updated: number, study: Study, catalog?:string) {
+  const heading=`<strong>${esc(host)}</strong><span class="study-palette">${study.colors.slice(0, 6).map(color => swatch(color.value)).join('')}</span>${dateStamp(updated)}`;
+  if(catalog)return `<a class="published-study" data-study="${esc(id)}" href="${esc(catalog)}">${heading}<span>컴포넌트 탐방 ↗</span></a>`;
   return `<details class="published-study" data-study="${esc(id)}">
-    <summary><strong>${esc(host)}</strong><span class="study-palette">${study.colors.slice(0, 6).map(color => swatch(color.value)).join('')}</span>${dateStamp(updated)}</summary>
+    <summary>${heading}</summary>
     ${reportView(study)}
   </details>`;
 }
@@ -65,7 +66,7 @@ export function requestStarter() {
 }
 
 export function application() {
-  return `<dialog id="request" aria-labelledby="request-heading">
+  return `<gyol-request-center><dialog id="request" aria-labelledby="request-heading">
     ${dialogHead('request-heading', '화면 분석 신청')}
     <p>운영자가 승인하면 공개 페이지의 화면 요소와 스타일을 분석합니다.</p>
     <form id="request-form" method="post" action="/api/requests">
@@ -78,7 +79,7 @@ export function application() {
       <p class="request-error" role="alert"></p>
       <button type="submit" class="primary">신청하기</button>
     </form>
-  </dialog>${receipt()}`;
+  </dialog>${receipt()}</gyol-request-center>`;
 }
 
 function receipt() {
@@ -105,6 +106,10 @@ function ownerPanel() {
     <div class="request-actions" id="owner-pages" hidden>
       <button id="owner-prev">이전</button><span id="owner-page"></span><button id="owner-next">다음</button>
     </div>
+    <section aria-labelledby="feedback-heading">
+      <div class="head"><h2 id="feedback-heading">사례 피드백</h2><button id="feedback-refresh">의견 새로고침</button></div>
+      <div id="feedback-list"></div><button id="feedback-more" hidden>이전 의견 더 보기</button>
+    </section>
     <dialog id="review" aria-labelledby="review-heading">
       ${dialogHead('review-heading', '분석 결과 검토')}
       <div id="review-content"></div>
@@ -114,13 +119,12 @@ function ownerPanel() {
   </section>`;
 }
 
-export function requests(records: { id: string; host: string; updated: number; report: string }[]): string {
+export function requests(records: { id: string; host: string; updated: number; report: string }[], catalogForHost:(host:string)=>string|undefined): string {
   return `<section id="reports" aria-labelledby="reports-heading">
     <div class="head"><h2 id="reports-heading">공개 분석 기록</h2>
       <div class="request-actions"><button id="lookup">신청 내역 조회</button><button id="reports-apply" class="primary">분석 신청</button></div>
     </div>
-    <p>운영자가 검토한 자동 분석 결과입니다. 도메인을 선택하면 화면 요소와 색상, 치수를 볼 수 있습니다.</p>
-    <div id="studies">${records.map(({ id, host, updated, report }) => publishedStudy(id, host, updated, JSON.parse(report))).join('')}</div>
+    <div id="studies">${records.map(({ id, host, updated, report }) => publishedStudy(id, host, updated, JSON.parse(report),catalogForHost(host))).join('')}</div>
     <p class="request-empty">아직 공개한 분석이 없습니다.</p>
   </section>${ownerPanel()}`;
 }
