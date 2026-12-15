@@ -20,7 +20,7 @@ test('봇은 지정한 소유자만 멘션하고 웹훅은 멘션하지 않는�
     const [req]=requests;
     assert.equal(req.url,target===bot?`https://discord.com/api/v10/channels/${channelId}/messages`:webhook);
     assert.equal(req.headers.get('Authorization'),target===bot?`Bot ${token}`:null);
-    assert.equal(req.redirect,'error');
+    assert.equal(req.redirect,'manual');
     assert.equal(req.method,'POST');
     const payload=await req.json() as {content:string;allowed_mentions:{parse:string[];users:string[]};nonce?:string;enforce_nonce?:boolean};
     assert.deepEqual(payload.allowed_mentions,{parse:[],users:target===bot?[bot.ownerId]:[]});
@@ -42,6 +42,7 @@ test('잘못된 목적지로 전송하지 않고 실패 시 인증 정보와 응
     await notifyRequest(invalid,'example.org',id,send);
   assert.equal(calls,0);
   assert.equal(await notifyRequest(bot,'example.org',id,send),'http-429');
+  assert.equal(await notifyRequest(bot,'example.org',id,async()=>Response.redirect('https://example.org')),'http-302');
   assert.equal(await notifyRequest(webhook,'example.org',id,async()=>{throw Error(webhook)}),'network');
   assert.equal(calls,1);
   const log=JSON.stringify(errors.mock.calls.map(call=>call.arguments));

@@ -21,7 +21,8 @@ export async function notifyRequest(target:Destination, host:string, id:string, 
   const owner=typeof target==='string'?undefined:target.ownerId;
   try {
     const response=await send(endpoint,{
-      method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(8000),
+      // Workers reject redirect:'error' at this compatibility date. Never follow a Location with bot credentials.
+      method:'POST',headers,redirect:'manual',signal:AbortSignal.timeout(8000),
       body:JSON.stringify({
         content:`${owner?`<@${owner}> `:''}화면결 · 새 분석 신청\n도메인: ${host}\n접수 번호: ${id}`,
         allowed_mentions:{parse:[],users:owner?[owner]:[]},

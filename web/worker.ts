@@ -17,6 +17,12 @@ function destination(env:Env) {
  const {DISCORD_BOT_TOKEN:token,DISCORD_CHANNEL_ID:channelId,DISCORD_OWNER_ID:ownerId}=env;
  return token&&channelId?{token,channelId,ownerId}:env.DISCORD_WEBHOOK_URL;
 }
+async function sendDue(env:Env){
+ const due=await env.DB.prepare('SELECT request_id FROM discord_delivery WHERE due<=unixepoch() ORDER BY due LIMIT 5').all<{request_id:string}>();
+ const target=destination(env);
+ for(const row of due.results)await deliver(env.DB,target,row.request_id);
+ return due.results.length;
+}
 function json(data:unknown,status=200){
  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }
@@ -94,6 +100,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  }
  if(!pathname.startsWith('/api/admin'))return missing();
  if(!await owner(request,db))return json({error:'관리자 인증이 필요합니다.'},401);
+ if(method==='POST'&&pathname==='/api/admin/notifications/flush')return json({due:await sendDue(env)});
  if(method==='GET'&&pathname==='/api/admin'){
    const cursor=new URL(request.url).searchParams.get('before')??'';
    const rows=await db.prepare('SELECT rowid AS seq,id,url,host,note,state,created,updated FROM requests WHERE rowid<? ORDER BY rowid DESC LIMIT 50').bind(Number(cursor)||Number.MAX_SAFE_INTEGER).all();
@@ -131,8 +138,7 @@ export default {
  },
  async scheduled(event:ScheduledEvent,env:Env){
    if(event.cron==='*/2 * * * *'){
-     const due=await env.DB.prepare('SELECT request_id FROM discord_delivery WHERE due<=unixepoch() ORDER BY due LIMIT 5').all<{request_id:string}>();
-     for(const row of due.results)await deliver(env.DB,destination(env),row.request_id);
+     await sendDue(env);
      return;
    }
    await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE expires<=unixepoch()'),env.DB.prepare("DELETE FROM requests WHERE state!='published' AND updated<unixepoch()-2592000"),env.DB.prepare("UPDATE requests SET note='',url='' WHERE state='published' AND updated<unixepoch()-2592000")]);
