@@ -1,9 +1,12 @@
+export {};
 const cases = document.querySelector<HTMLElement>('#cases')!;
 const comparison = cases.querySelector<HTMLElement>('#comparison')!;
 const slider = cases.querySelector<HTMLInputElement>('#case-split')!;
 const resetLabel = comparison.querySelector('[data-split="50"] span')!;
 const views = cases.querySelectorAll<HTMLAnchorElement>('[data-view]');
 const sheet = cases.querySelector<HTMLButtonElement>('#case-sheet')!;
+const playground = cases.querySelector<HTMLElement>('#playground')!;
+const zoomButton = cases.querySelector<HTMLButtonElement>('#open-zoom')!;
 const detail = new Image();
 sheet.appendChild(detail);
 
@@ -34,8 +37,15 @@ for (const view of views) {
     view.setAttribute('aria-current', 'true');
     const compare = view.dataset.view === 'compare';
     comparison.hidden = !compare;
-    sheet.hidden = compare;
-    if (!compare) {
+    const live = view.dataset.view === 'live';
+    playground.hidden = !live;
+    zoomButton.hidden = live;
+    sheet.hidden = compare || live;
+    const url = new URL(location.href);
+    if (compare) url.searchParams.delete('view');
+    else url.searchParams.set('view', view.dataset.view!);
+    history.replaceState(history.state, '', url);
+    if (!sheet.hidden) {
       detail.alt = view.textContent!;
       detail.src = view.href;
       sheet.setAttribute('aria-label', `${detail.alt} 확대 보기`);
@@ -101,7 +111,7 @@ function openZoom() {
   showImage(source);
 }
 sheet.onclick = openZoom;
-cases.querySelector('#open-zoom')!.addEventListener('click', openZoom);
+zoomButton.addEventListener('click', openZoom);
 zoom.querySelector('.close')!.addEventListener('click', () => zoom.close());
 zoom.onclose = () => {
   image.onload = null;
@@ -134,10 +144,50 @@ pan.onpointerdown = event => {
 };
 pan.onlostpointercapture = () => { pan.onpointermove = null; };
 
+const initialView = new URL(location.href).searchParams.get('view');
+for (const view of views) if (view.dataset.view === initialView) view.click();
+
+const demo = playground.querySelector<HTMLElement>('#demo')!;
+const tag = demo.firstElementChild!.localName;
+const status = playground.querySelector<HTMLElement>('#demo-status')!;
+playground.querySelector('#reset-demo')!.addEventListener('click', () => {
+  demo.replaceChildren(document.createElement(tag));
+  status.textContent = '';
+});
+playground.querySelector('#copy-demo')!.addEventListener('click', async () => {
+  const code = playground.querySelector('code')!;
+  try {
+    await navigator.clipboard.writeText(code.textContent!);
+    status.textContent = '코드를 복사했습니다.';
+  } catch {
+    window.getSelection()?.selectAllChildren(code);
+    status.textContent = '선택된 코드를 복사하세요.';
+  }
+});
+playground.querySelector('#save-demo')!.addEventListener('click', async () => {
+  try {
+    const bundle = await fetch('/elements.js');
+    if (!bundle.ok) throw Error();
+    const script = (await bundle.text()).replace(/<\/script/gi, '<\\/script');
+    const file = new Blob([
+      '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+      `<title>${tag}</title><body><${tag}></${tag}><script>`, script, '</script></body></html>',
+    ], { type:'text/html;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = `${tag}.html`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    status.textContent = '저장한 HTML 파일을 브라우저에서 열어 보세요.';
+  } catch {
+    status.textContent = '실행 파일을 만들지 못했습니다. 연결을 확인하세요.';
+  }
+});
+
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.target !== document.body && !(event.target instanceof Element &&
-      cases.contains(event.target) && !event.target.closest('input,dialog'))) return;
+      cases.contains(event.target) && !event.target.closest('input,dialog,#playground'))) return;
   const direction = event.key === 'ArrowLeft' ? 'prev' : event.key === 'ArrowRight' ? 'next' : null;
   if (direction) {
     event.preventDefault();

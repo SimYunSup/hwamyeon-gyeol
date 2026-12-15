@@ -11,6 +11,8 @@ node_modules/
 /build/
 /dist/
 /web/public/site.js
+/web/public/elements.js
+/web/public/gallery-client.js
 /web/dist/
 .wrangler/
 .dev.vars*

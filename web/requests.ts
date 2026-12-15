@@ -25,9 +25,23 @@ function swatch(value: string) {
   return `<svg aria-hidden="true" width="20" height="20"><rect width="20" height="20" fill="${esc(value)}"/></svg>`;
 }
 
+function kit(colors: Study['colors']) {
+  const palette = colors.flatMap(({value}) => {
+    const rgb = /^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/.exec(value);
+    return rgb ? [rgb.slice(1).map(Number)] : [];
+  });
+  const accent = palette.find(channels => Math.max(...channels) - Math.min(...channels) > 24) ?? palette[0];
+  const brand = accent ? '#' + accent.map(channel => channel.toString(16).padStart(2,'0')).join('') : '';
+  return `<details class="kit"><summary>공통 컴포넌트 실행</summary>
+    <p>${brand ? '관찰한 색상을' : '기본 색상을'} 적용한 화면결 예시입니다. 원본 사이트의 기능을 복제하지 않습니다.</p>
+    <gyol-kit brand="${brand}"></gyol-kit><a href="/elements.js" download="elements.js">Web Components JS 다운로드 ↓</a>
+  </details>`;
+}
+
 export function reportView({ roles, colors, scales, targets, viewport }: Study): string {
   return `<div class="study">
     <p>분석 화면 ${esc(viewport[0])} × ${esc(viewport[1])} px · 요소와 색상은 사용 횟수가 많은 순으로 최대 16개씩 표시합니다.</p>
+    ${kit(colors)}
     <div class="study-columns">
       <table><caption>화면 요소</caption><thead><tr><th>역할</th><th>개수</th><th>스타일 수</th></tr></thead>
         <tbody>${roles.map(({ role, count, styles }) => `<tr><th scope="row">${label(role)}</th><td>${esc(count)}</td><td>${esc(styles)}</td></tr>`).join('')}</tbody>
@@ -54,21 +68,25 @@ function dialogHead(id: string, title: string) {
   return `<div class="head"><h2 id="${id}">${title}</h2><button class="close" type="button" aria-label="닫기">×</button></div>`;
 }
 
-function application() {
-  return `<dialog id="request" aria-labelledby="request-heading">
-    ${dialogHead('request-heading', '화면 분석 신청')}
-    <p>운영자가 승인하면 화면 요소와 스타일을 자동으로 분석합니다. 로그인이 필요하거나 스크립트로 불러오는 내용은 빠질 수 있습니다. 수정 시안은 만들지 않습니다.</p>
-    <form id="request-form" method="dialog">
-      <label for="request-url">공개 페이지 주소</label>
-      <input id="request-url" name="url" type="url" maxlength="2048" required placeholder="https://example.org/" aria-describedby="request-hint" autofocus>
-      <small id="request-hint">개인정보나 로그인 정보, ? 또는 #이 없는 HTTPS 주소만 입력하세요.</small>
-      <label for="request-note">살펴볼 부분 <small>선택 · 350자 이내</small></label>
-      <textarea id="request-note" name="note" rows="3" maxlength="350" placeholder="예: 표에서 금액을 비교하기가 어려워요."></textarea>
-      <label class="request-consent"><input type="checkbox" name="agree" required><span>분석 권한이 있는 공개 페이지입니다. 신청 내용 보관과 검토 후 도메인·분석 결과 공개에 동의합니다.</span></label>
-      <small>주소와 메모는 운영자만 보며 마지막 처리 후 30일이 지나면 삭제합니다. 공개한 결과는 게시를 철회할 때까지 남습니다.</small>
-      <p class="request-error" role="alert"></p><button class="primary" type="submit">신청하기</button>
-    </form>
-  </dialog>`;
+export function application(inline: boolean) {
+  const form = `<form id="request-form" method="post" action="/api/requests">
+    <div class="address">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.4.5l3-3A5 5 0 0 0 13.3 3.4l-1.8 1.8M14 11a5 5 0 0 0-7.4-.5l-3 3a5 5 0 0 0 7.1 7.1l1.8-1.8"/></svg>
+      <input id="request-url" name="url" type="url" maxlength="2048" required aria-label="분석할 공개 페이지 주소" placeholder="분석할 웹사이트 URL" aria-describedby="request-hint" ${inline ? '' : 'autofocus'}>
+      <button class="primary" type="submit">분석 신청 <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="request-options">
+      <small id="request-hint">개인정보·로그인 정보·?·#이 없는 공개 HTTPS 주소만 신청할 수 있습니다.</small>
+      <details><summary>살펴볼 부분 남기기 (선택)</summary>
+        <textarea aria-label="살펴볼 부분" id="request-note" name="note" rows="2" maxlength="350" placeholder="예: 표에서 금액을 비교하기가 어려워요."></textarea>
+      </details>
+      <label class="request-consent"><input type="checkbox" name="agree" required><span>분석 권한이 있는 페이지이며, 신청 내용 보관과 검토 후 도메인·분석 결과 공개에 동의합니다.</span></label>
+      <small>승인 후 화면 요소와 스타일을 자동 분석합니다. 수정 시안은 자동 제작하지 않습니다. 주소와 메모는 운영자만 보며 마지막 처리 30일 후 삭제합니다. 공개 결과는 철회할 때까지 남습니다.</small>
+    </div>
+    <p class="request-error" role="alert"></p>
+  </form>`;
+  return inline ? `<div id="request">${form}</div>` : `<dialog id="request" aria-labelledby="request-heading">
+    ${dialogHead('request-heading', '화면 분석 신청')}${form}</dialog>`;
 }
 
 function receipt() {
@@ -112,5 +130,5 @@ export function requests(records: { id: string; host: string; updated: number; r
     <p>운영자가 검토한 자동 분석 결과입니다. 도메인을 선택하면 화면 요소와 색상, 치수를 볼 수 있습니다.</p>
     <div id="studies">${records.map(({ id, host, updated, report }) => publishedStudy(id, host, updated, JSON.parse(report))).join('')}</div>
     <p class="request-empty">아직 공개한 분석이 없습니다.</p>
-  </section>${application()}${receipt()}${ownerPanel()}`;
+  </section>${receipt()}${ownerPanel()}`;
 }

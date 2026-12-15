@@ -3,13 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare:cases": "node build.ts",
+    "prepare:cases": "node build.ts && node capture-ballpark.ts",
     "upload:cases": "node upload.ts",
-    "build": "bun build client.ts --target=browser --outfile=public/site.js",
-    "typecheck": "tsc --noEmit",
+    "build": "bun build site.ts gallery-client.ts elements.ts --target=browser --format=iife --loader .css:text --outdir=public",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.elements.json",
     "test": "node --test *.test.ts",
     "admin": "node admin.ts"
   },
-  "dependencies": {"@cloudflare/puppeteer":"latest"},
-  "devDependencies": {"wrangler":"4.173.1", "@cloudflare/workers-types":"latest", "typescript":"5.9.3", "@types/node":"22"}
+  "dependencies": {
+    "@cloudflare/puppeteer": "latest",
+    "lit": "^3"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1",
+    "@cloudflare/workers-types": "latest",
+    "typescript": "5.9.3",
+    "@types/node": "22"
+  }
 }

@@ -43,13 +43,19 @@ function message(error: unknown) {
   return error instanceof RequestError ? error.message : '요청을 처리하지 못했습니다. 연결을 확인하고 다시 시도하세요.';
 }
 
-const application = element<HTMLDialogElement>('request');
+const application = element('request');
 const receipt = element<HTMLDialogElement>('receipt');
 const review = element<HTMLDialogElement>('review');
 for (const dialog of [application, receipt, review]) {
-  dialog.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close();
+  if (dialog instanceof HTMLDialogElement) dialog.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close();
 }
-for (const id of ['apply', 'reports-apply']) element(id).onclick = () => application.showModal();
+for (const id of ['apply', 'reports-apply']) element(id).onclick = () => {
+  if (application instanceof HTMLDialogElement) application.showModal();
+  else {
+    element('request-url').focus({preventScroll:true});
+    application.scrollIntoView({block:'center'});
+  }
+};
 element('lookup').onclick = () => receipt.showModal();
 
 const receiptId = element<HTMLInputElement>('receipt-id');
@@ -69,7 +75,8 @@ form.onsubmit = async event => {
     });
     form.reset();
     error.textContent = '';
-    application.close();
+    if (application instanceof HTMLDialogElement) application.close();
+    form.querySelector('details')!.open = false;
     receiptId.value = id;
     receiptError.textContent = '';
     result.innerHTML = `<strong>신청을 접수했습니다.</strong><p>나중에 진행 상황을 확인하려면 위 접수 번호를 따로 보관하세요. 이 페이지를 닫으면 번호가 사라집니다.</p><button id="copy-receipt">접수 번호 복사</button>`;

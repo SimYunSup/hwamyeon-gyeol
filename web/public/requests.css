@@ -15,7 +15,8 @@
 #reports .request-empty { background: var(--wash); text-align: center; padding: 28px 12px; }
 .published-study { border-block-start: 1px solid var(--line); }
 .published-study:last-child { border-block-end: 1px solid var(--line); }
-.published-study summary {
+.kit summary { font-weight:650; cursor:pointer; margin-block:14px; }
+.published-study > summary {
   display: grid;
   grid-template-columns: 1fr auto auto auto;
   align-items: center;
@@ -24,8 +25,8 @@
   cursor: pointer;
   list-style: none;
 }
-.published-study summary::-webkit-details-marker { display: none; }
-.published-study summary::after {
+.published-study > summary::-webkit-details-marker { display: none; }
+.published-study > summary::after {
   content: '';
   width: 8px;
   height: 8px;
@@ -34,8 +35,8 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
-.published-study[open] summary::after { transform: rotate(225deg); margin-block: 4px 0; }
-.published-study summary:is(:hover, :focus-visible) { background: var(--wash); }
+.published-study[open] > summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+.published-study > summary:is(:hover, :focus-visible) { background: var(--wash); }
 .published-study summary strong { font-size: 19px; }
 .published-study time, .study > p { color: var(--muted); font-size: 14px; }
 .study-palette, .study-color { display: flex; align-items: center; gap: 4px; }
@@ -64,13 +65,23 @@
 .study dt { flex: 0 0 72px; font-weight: 650; }
 .study dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .study dd code { background: var(--wash); border-radius: var(--radius); padding: 3px 7px; }
-#request { width: min(540px, 94vw); }
+dialog#request { width: min(580px, 94vw); }
+.intro #request { max-width: 570px; margin: auto; text-align: left; }
+.address { display: flex; align-items: center; gap: 12px; padding: 7px 7px 7px 20px; border-radius: var(--pill); border: 1px solid var(--line); box-shadow: 0 4px 16px #0000000b,0 1px 3px #00000008; }
+.address:focus-within { border-color: var(--ink); }
+.address svg { flex: none; color: var(--muted); }
+.address button { flex: none; }
+#request-url { min-width: 0; flex: 1; border: 0; padding: 8px 0; outline: none; background: transparent; }
+.request-options { margin: 14px 8px 0; }
+.request-options details { margin: 10px 0; font-size: 14px; }
+.request-options summary { cursor: pointer; font-weight: 600; }
+.intro #request-form:not(:focus-within):not(:has(#request-url:not(:placeholder-shown), details[open], :checked)) .request-options { display: none; }
 #receipt, #review { width: min(760px, 94vw); }
 :is(#request, #receipt, #review) .head { margin-bottom: 16px; }
 :is(#request, #receipt, #review) p { color: var(--muted); font-size: 14px; }
 :is(#request, #receipt) label { display: block; margin-block: 18px 6px; font-weight: 700; }
 #request small, .request-entry small { color: var(--muted); font-weight: 400; }
-#request-url, #request-note, #receipt-id {
+#request-note, #receipt-id {
   display: block;
   width: 100%;
   color: var(--ink);
@@ -82,7 +93,7 @@
 #request-note { resize: vertical; }
 #request .request-consent { display: flex; gap: 10px; align-items: start; font-size: 15px; }
 .request-consent input { flex: none; width: 18px; height: 18px; accent-color: var(--ink); }
-#request-form .primary, #publish { width: 100%; margin-top: 20px; }
+#publish { width: 100%; margin-top: 20px; }
 :is(#request, #receipt, #review) .request-error:not(:empty), #private #owner-status { color: var(--accent); margin-top: 12px; }
 #receipt-id { flex: 1; min-width: 0; }
 #receipt-result:not(:empty), #copy-receipt { margin-top: 18px; }
@@ -93,11 +104,16 @@
 .request-entry .request-actions:not(:empty) { margin-top: 14px; }
 #owner-pages { justify-content: center; padding-top: 20px; gap: 18px; }
 @media (max-width: 640px) {
-  .published-study summary { grid-template-columns: 1fr auto auto; padding-inline: 0; }
+  .published-study > summary { grid-template-columns: 1fr auto auto; padding-inline: 0; }
   .study-palette { display: none; }
   .published-study summary strong { font-size: 16px; }
   .study th, .study td { padding-inline: 2px; }
   .study { font-size: 13px; }
+  .address { padding: 5px 5px 5px 14px; gap: 7px; }
+  .address button { font-size: 14px; }
+  .address button span { margin-left: 0; }
+  .address svg { width: 16px; }
+  #request-url::placeholder { font-size: 14px; }
   #receipt-id { flex-basis: 100%; }
   #receipt-form .primary { width: 100%; }
 }

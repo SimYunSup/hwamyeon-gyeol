@@ -1,6 +1,6 @@
 import {generate,publicUrl} from './generate.ts';
 import {page} from './page.ts';
-import cases from './cases.json' with {type:'json'};
+import {cases} from './library.ts';
 
 interface Env {
  DB:D1Database;
@@ -37,7 +37,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
      return new Response(method==='HEAD'?null:page(selected,records.results),{headers:{
        'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-       'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+       'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
      }});
    }
    const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp|(?:proof|system|tokens)\.png)$/);

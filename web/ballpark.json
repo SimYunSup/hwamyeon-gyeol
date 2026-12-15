@@ -1,0 +1,9 @@
+{
+  "id": "ballpark",
+  "name": "KBO",
+  "title": "홈 구단으로 예매처 찾기",
+  "category": "티켓 안내",
+  "url": "https://www.koreabaseball.com/Kbo/League/Map.aspx",
+  "desc": "구단 로고와 예매처 목록을 따로 대조할 필요 없이, 홈 구단을 고르면 구장과 예매처가 한 장의 티켓에 모입니다. 구단 안내와 예매 사이트로 바로 이동하고, 문의 번호가 있으면 눌러 전화할 수 있습니다.",
+  "metrics": ["홈 구단 10개 · 예매처 5곳", "예매처 링크 높이 14 → 48px"]
+}

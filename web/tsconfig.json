@@ -18,6 +18,10 @@
   ],
   "exclude": [
     "node_modules",
-    "dist"
+    "dist",
+    "elements.ts",
+    "kit.ts",
+    "ballpark.ts",
+    "studies.ts"
   ]
 }
