@@ -129,6 +129,10 @@
   height: var(--ds-xl);
 }
 .ds-button > [aria-hidden='true'] {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+  letter-spacing: 0;
   width: 1.25em;
   height: 1.25em;
   flex: none;
@@ -593,6 +597,15 @@
   padding: 0;
   background: var(--ds-surface);
   color: var(--ds-ink);
+}
+dialog.ds-dialog:modal {
+  inset-block: var(--frame-top, 0px) var(--frame-bottom, 0px);
+  max-height: calc(var(--frame-height, 100dvh) * .92);
+  overflow: auto;
+}
+dialog.ds-dialog[data-presentation='media'] img {
+  max-height: min(75dvh, calc(var(--frame-height, 100dvh) * .92 - 76px));
+  object-fit: contain;
 }
 .ds-dialog[data-presentation='media']::backdrop {
   background: rgb(12 15 20 / 76%);

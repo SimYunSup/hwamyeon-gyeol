@@ -210,7 +210,7 @@ class GyolCoffee extends LitElement {
     .gallery gyol-coffee-offers {grid-column:1/-1}
     .empty {text-align:center;padding:50px 8px}.empty button{margin-top:14px}
     .ds-pagination {justify-content:center;margin:20px auto;gap:3px}.ds-pagination .ds-button{min-width:30px;padding:5px 8px}
-    .compare {position:sticky;bottom:4px;padding:10px;justify-content:center;border-radius:12px;border:1px solid var(--ds-line);box-shadow:var(--ds-shadow-2);background:white;z-index:1}
+    .compare {position:sticky;bottom:calc(var(--frame-bottom,0px) + 4px);padding:10px;justify-content:center;border-radius:12px;border:1px solid var(--ds-line);box-shadow:var(--ds-shadow-2);background:white;z-index:1}
     .ds-dialog {width:min(820px,95vw);max-width:none}
     .ds-table .ds-row-heading {white-space:normal;min-width:130px;font-size:14px;text-align:left;padding-block:8px}
     footer {margin-top:18px}

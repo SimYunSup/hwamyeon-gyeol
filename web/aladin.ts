@@ -30,7 +30,7 @@ const styles=css`
   .price small{font-size:15px}
   .note{font-size:13px;color:#505961}
   .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-  dialog{zoom:calc(1 / var(--zoom,1));color:inherit;background:#fff;border:none;border-radius:12px;width:min(430px,94vw);max-height:90dvh;padding:20px;box-shadow:0 12px 60px #08172933}
+  dialog{zoom:calc(1 / var(--zoom,1));inset-block:var(--frame-top,0px) var(--frame-bottom,0px);color:inherit;background:#fff;border:none;border-radius:12px;width:min(430px,94vw);max-height:calc(var(--frame-height,100dvh) * .9);padding:20px;box-shadow:0 12px 60px #08172933}
   dialog::backdrop{background:#0b142880}
   dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px solid var(--sky);padding-bottom:12px;margin-bottom:15px}
   dialog header button{flex:none;min-height:38px}
@@ -245,7 +245,7 @@ class Aladin extends LitElement {
     footer{font-size:14px;margin-top:14px}
     footer a{padding:5px 0}
     dialog{width:min(548px,94vw)}
-    dialog img{max-height:70dvh;object-fit:contain}
+    dialog img{max-height:calc(var(--frame-height,100dvh) * .7);object-fit:contain}
     @container(max-width:745px){
       .product{display:block}.heading{margin-bottom:18px;padding-bottom:12px}
       figure{display:flex;align-items:center;gap:20px;margin:0 0 18px;max-width:none}

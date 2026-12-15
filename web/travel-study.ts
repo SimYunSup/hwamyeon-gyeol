@@ -10,16 +10,15 @@ export const screens=[
     metrics:['첫 사진 시작 위치 549 → 457px','유형 버튼 높이 33 → 42px · 명소 이름 17 → 19px']},
   {id:'place',name:'비짓부산',category:'관광 명소 상세',title:'북항친수공원 사진과 이용 정보 살펴보기',url:'https://www.visitbusan.net/index.do?menuCd=DOM_000000201001001000&uc_seq=2857&lang_cd=ko',
     desc:'대표 사진 아래에 소개 글을 먼저 배치하고 상세정보 탭의 선택 영역을 넓혔습니다. 여행사진 11장을 넘겨 보거나 확대할 수 있습니다. 찜과 좋아요는 미리보기에서만 바뀝니다.',
-    metrics:['소개 글 시작 위치 1,978 → 1,017px','상세정보 버튼 66 × 26 → 234 × 52px']},
+    metrics:['소개 글 시작 위치 1,978 → 981px','상세정보 버튼 66 × 26 → 234 × 52px']},
 ];
 export const usage={
-  places:['button','link','field','inputGroup','chips','cardLink','modal'],
+  places:['button','link','field','inputGroup','selection','cardLink','modal'],
   place:['button','link','field','tabs','modal','carousel'],
 } as const;
 export const parts:string[][]=[
   ['travel-header','비짓부산 상단 메뉴','청록색 로고와 여행 메뉴, 명소 이름 검색을 한 줄에 배치합니다.'],
   ['travel-card','명소 사진과 반응','사진 아래에서 명소 이름과 조회·리뷰·좋아요 수를 확인하고 원문을 엽니다.'],
-  ['travel-slide','북항친수공원 여행사진','전체 사진 중 현재 순서를 표시합니다. 사진을 눌러 크게 볼 수 있습니다.'],
 ];
 export const proofs:Record<string,string>={
   places:`<h2>유형 버튼을 키우면서 첫 사진을 92px 올렸습니다</h2>
@@ -37,7 +36,7 @@ export const proofs:Record<string,string>={
     <tr><th scope="row">대표 사진 높이</th><td>658px</td><td>490px</td></tr>
     <tr><th scope="row">찜하기 높이</th><td>25px</td><td>44px</td></tr>
     <tr><th scope="row">상세정보 버튼</th><td>66 × 26px</td><td>234 × 52px</td></tr>
-    <tr><th scope="row">첫 문단 시작 위치</th><td>1,978px</td><td>1,017px</td></tr>
+    <tr><th scope="row">첫 문단 시작 위치</th><td>1,978px</td><td>981px</td></tr>
     <tr><th scope="row">소개 글자</th><td>16.32px</td><td>18px</td></tr>
     </tbody></table></div><p class="context">PC 1440 × 1480px · 북항친수공원 상세정보 탭</p>
     <h3>글자 주변까지 누를 수 있게</h3><p>다섯 탭을 같은 폭으로 유지하면서 글자에만 맞춰져 있던 버튼을 칸 전체로 넓혔습니다. 선택한 탭은 파란 바탕과 흰 글자로 구분합니다.</p>`,

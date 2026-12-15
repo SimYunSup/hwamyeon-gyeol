@@ -20,7 +20,7 @@ const common=css`
   a:hover{text-decoration:underline}
   button,input{font:inherit;letter-spacing:inherit;color:inherit}
   button{background:none;border:0;cursor:pointer}
-  .ds-dialog{zoom:calc(1 / var(--zoom,1));max-width:94vw;max-height:92dvh;overflow:auto}
+  .ds-dialog{zoom:calc(1 / var(--zoom,1));max-width:94vw;max-height:calc(var(--frame-height,100dvh) * .92);overflow:auto}
 `;
 
 class BookCover extends LitElement {
@@ -33,7 +33,7 @@ class BookCover extends LitElement {
     button.preview{padding:0;font-size:13px;width:100%}
     button.preview:hover{color:#105b94;text-decoration:underline}
     .preview span{display:block;padding:6px 0}
-    .ds-dialog img{max-height:65dvh;object-fit:contain;width:min(320px,100%)}
+    .ds-dialog img{max-height:calc(var(--frame-height,100dvh) * .65);object-fit:contain;width:min(320px,100%)}
   `];
   private expand(){
     const img=new Image();

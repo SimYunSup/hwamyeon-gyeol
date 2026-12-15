@@ -32,6 +32,7 @@ function picker(index: number) {
 function stage(item: Example, view: string) {
   const screens = serviceFor(item).screens;
   const base = media(item);
+  const after = `${base}/after.webp?v=3`;
   const preview = `<section id="playground" ${view==='live'?'':'hidden'} aria-label="미리보기">
     <div class="run-bar"><strong>${esc(item.name)} · ${esc(screenName(item))}</strong><button type="button" id="reset-demo">초기화</button></div>
     <div id="demo">${frame(item)}</div>
@@ -50,10 +51,10 @@ function stage(item: Example, view: string) {
       <div class="case-sides">
         <a href="${base}/before.webp" data-split="100">기존 화면</a>
         <button type="button" data-split="50" title="반씩 보기">${icon('M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5')}<span>좌우로 끌어 비교</span></button>
-        <a href="${base}/after.webp?v=2" data-split="0">수정 제안</a>
+        <a href="${after}" data-split="0">수정 제안</a>
       </div>
       <div class="case-frame">
-        <img id="after" src="${base}/after.webp?v=2" loading="lazy" alt="${esc(item.name)} 수정 제안">
+        <img id="after" src="${after}" loading="lazy" alt="${esc(item.name)} 수정 제안">
         <img id="before" src="${base}/before.webp" loading="lazy" alt="${esc(item.name)} 기존 화면">
         <div class="case-divider" aria-hidden="true">${icon('m9 7-5 5 5 5m6-10 5 5-5 5')}</div>
         <input id="case-split" type="range" min="0" max="100" value="50" aria-label="기존 화면 비율" aria-valuetext="기존 화면 50%, 수정 제안 50%">

@@ -25,11 +25,10 @@ const common=[unsafeCSS(styles),css`
   .ds-dialog{zoom:calc(1 / var(--zoom,1));max-width:94vw;max-height:90dvh;overflow:auto;text-align:left}
   .ds-dialog a{color:#503396;text-decoration:underline}
   .ds-dialog img{margin:auto;max-height:50dvh}
-  .nav{display:flex;margin:0 auto 32px}
-  .nav>*{flex:1;display:grid;place-items:center;min-height:44px;color:#404040;text-align:center;border:1px solid #ddd;border-bottom-color:var(--ds-brand);font-size:16px}
-  .nav>*+*{margin-left:-1px}
-  .nav [aria-current]{border-color:var(--ds-brand);color:var(--ds-brand);border-bottom-color:transparent;position:relative;font-weight:600}
-  @container(max-width:660px){.nav>*{font-size:13px}.nav{margin-bottom:16px}}
+  .nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 auto 22px;border-bottom:1px solid #dedbe7}
+  .nav>*{display:grid;place-items:center;min-height:44px;color:#605d6c;text-align:center;border-bottom:3px solid transparent;font-size:16px}
+  .nav [aria-current]{border-color:var(--ds-brand);color:var(--ds-brand);font-weight:750}
+  @container(max-width:660px){.nav>*{font-size:13px}.nav{gap:4px 12px;margin-bottom:16px}}
 `];
 function popup(event:Event,title:string,body:TemplateResult){
   const content=document.createElement('div');render(body,content);
@@ -50,55 +49,56 @@ class CinemaHeader extends LitElement{
     ${link(site+'/event','이벤트')}${link(site+'/store','스토어')}${link(site+'/benefit/membership','혜택')}
   </nav></header>`}
 }
-class CinemaActions extends LitElement{
-  static properties={movie:{attribute:false},liked:{state:true},hero:{type:Boolean}};
-  declare movie:Film;declare liked:boolean;declare hero:boolean;
-  constructor(){super();this.movie=film;this.liked=false;this.hero=false}
-  static styles=[common,css`
-    .actions{display:flex;gap:4px;font-size:14px}
-    button{flex:1;display:flex;justify-content:center;align-items:center;min-height:44px;border-radius:4px;color:white;background:var(--ds-brand)}
-    .like{flex:0 0 31%;color:#503396;border:1px solid #ccc;background:white;gap:4px;min-width:64px}
-    .like span{font-size:20px}.like[aria-pressed=true]{color:#c51256;border-color:currentColor}
-    .hero{gap:0}.hero button{background:#329eb1;font-size:18px;border-radius:4px 0 0 4px}.hero button+button{background:#046477;border-radius:0 4px 4px 0}
-    img{max-width:80%;max-height:25px}
-  `];
-  render(){
-    const m=this.movie;
-    const reserve=(e:Event,dolby=false)=>popup(e,dolby?'Dolby Cinema 예매':'영화 예매',html`<strong>${m.title}</strong><p>개봉일 ${m.date}</p>
-      <p>상영관과 예매 가능 시간은 메가박스에서 확인하세요. 이 화면에서는 좌석을 예약하지 않습니다.</p>${link(detailUrl(m),'메가박스에서 영화 보기 ↗')}`);
-    return html`<div class="ds-root actions ${this.hero?'hero':''}">
-      ${this.hero?nothing:html`<button class="like" aria-pressed=${this.liked} aria-label="${m.title} 보고싶어 ${m.likes}" @click=${()=>this.liked=!this.liked}><span>${this.liked?'♥':'♡'}</span>${m.likes}</button>`}
-      <button @click=${(e:Event)=>reserve(e)}>예매</button>${m.dolby?html`<button @click=${(e:Event)=>reserve(e,true)}><img src=${art[data.dolby]} alt="Dolby Cinema 예매"></button>`:nothing}
-    </div>`;
-  }
+function booking(movie:Film,dolby=false){
+  const show=(event:Event)=>popup(event,dolby?'Dolby Cinema 예매':'영화 예매',html`<strong>${movie.title}</strong><p>개봉일 ${movie.date}</p>
+    <p>상영관과 예매 가능 시간은 메가박스에서 확인하세요. 이 화면에서는 좌석을 예약하지 않습니다.</p>${link(detailUrl(movie),'메가박스에서 영화 보기 ↗')}`);
+  return html`<button class="book" @click=${show}>${dolby?html`<img src=${art[data.dolby]} alt="Dolby Cinema 예매">`:'예매'}</button>`;
 }
 class CinemaCard extends LitElement{
-  static properties={movie:{attribute:false}};
+  static properties={movie:{attribute:false},liked:{state:true}};
   declare movie:Film;
-  constructor(){super();this.movie=film}
+  declare liked:boolean;
+  constructor(){super();this.movie=film;this.liked=false}
   static styles=[common,css`
-    :host{width:100%;max-width:290px}
-    article{height:100%;display:flex;flex-direction:column}
-    .poster{display:block;position:relative;width:100%;border-radius:8px;overflow:hidden;color:white;text-align:left}
+    :host{width:100%;max-width:580px}
+    article{height:100%;display:grid;grid-template-columns:32% minmax(0,1fr);gap:clamp(12px,4cqw,22px);border:1px solid #dedbe7;border-radius:16px;padding:14px;background:white}
+    .poster{position:relative;align-self:start;border-radius:9px;overflow:hidden;background:#201639;color:white}
     .poster>img:first-child{width:100%;aspect-ratio:230/331;object-fit:cover}
-    .rank{position:absolute;inset:0;padding:4px 12px;font:italic 34px/1.35 Georgia;text-shadow:1px 1px 4px black;background:linear-gradient(#0004,transparent 32%)}
-    .only{position:absolute;top:0;right:0;width:18%}
-    .summary{position:absolute;inset:0;background:#000d;padding:16px;opacity:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
-    .summary span{overflow:hidden;white-space:pre-line}.summary b{border-top:1px solid #fff6;padding-top:10px;color:#9aedfc}
-    .poster:is(:hover,:focus-visible) .summary{opacity:1}
-    h3{display:flex;align-items:start;gap:7px;font-size:18px;line-height:24px;min-height:52px;flex:1;margin:14px 0 8px;font-weight:600}
-    h3 img{width:23px}
-    .rate{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;font-size:14px;margin-bottom:9px}
-    .rate b{font-size:16px;color:#503396}
-    @container(max-width:210px){h3{font-size:15px;line-height:21px;gap:4px}h3 img{width:18px}.rate{font-size:13px;display:grid}.summary{padding:8px;font-size:13px}}
+    .rank{position:absolute;top:0;left:0;min-width:36px;background:#351f67;border-radius:0 0 10px 0;padding:3px 10px;font:bold italic 24px/1.3 Georgia}
+    .only{position:absolute;top:0;right:0;width:24%}
+    .summary{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#0b061bf2);padding:30px 0 10px;font-size:13px}
+    .poster:is(:hover,:focus-visible) .summary{background:#351f67;padding:10px 0}
+    section{display:flex;flex-direction:column;align-items:start}
+    .status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#503396}
+    .status span{background:#f1edfd;border-radius:5px;padding:3px 8px}
+    .status .open{background:#ddf7f3;color:#07635b}
+    .status img{width:22px}
+    h3{font-size:clamp(17px,4cqw,22px);line-height:1.32;letter-spacing:-.04em;margin:9px 0 14px}
+    dl{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 14px;margin:auto 0 16px;font-size:15px;font-variant-numeric:tabular-nums}
+    dt{color:#676373;font-size:14px}dd{margin:0;font-weight:650}dd:first-of-type{font-size:21px;color:#503396}
+    .actions{width:100%;display:flex;gap:4px;font-size:14px}
+    .actions button{flex:1;display:flex;justify-content:center;align-items:center;min-height:44px;border-radius:6px;color:white;background:var(--ds-brand)}
+    .actions .like{flex:0 0 31%;color:#503396;border:1px solid #ccc;background:white;gap:4px;min-width:64px}
+    .like span{font-size:20px}.actions .like[aria-pressed=true]{color:#c51256;border-color:currentColor}
+    .book img{max-width:80%;max-height:25px}
+    @container(max-width:430px){article{padding:10px}dl{gap:2px 8px;font-size:14px}.status{gap:4px}.status span{padding:2px 4px}h3{margin:6px 0 8px}}
+    @container(max-width:340px){article{display:flex;flex-direction:column}.poster{width:100%}.poster>img:first-child{aspect-ratio:1;object-fit:contain}}
   `];
   render(){
     const m=this.movie;
     return html`<article class="ds-root"><button class="poster" aria-label="${m.title} 줄거리 보기" @click=${(e:Event)=>popup(e,m.title,html`<p style="white-space:pre-line">${m.summary}</p>${link(detailUrl(m),'메가박스 상세정보 ↗')}`)}>
       <img src=${art[m.poster]} alt=""><span class="rank">${m.rank}</span>${m.only?html`<img class="only" src=${art[data.only]} alt="MEGA ONLY">`:nothing}
-      <span class="summary"><span>${m.summary}</span><b>${m.score?'관람평 '+m.score+'점':'줄거리 보기'}</b></span>
-    </button><h3><img src=${art[m.badge]} alt=${m.age==='ALL'?'전체 관람가':m.age+'세 이상 관람가'}>${link(detailUrl(m),m.title)}</h3>
-    <div class="rate"><b>${m.rate}</b>개봉일 ${m.date}</div><gyol-cinema-actions .movie=${m}></gyol-cinema-actions></article>`;
+      <span class="summary">줄거리 보기 ＋</span>
+    </button><section>
+      <div class="status"><img src=${art[m.badge]} alt=${m.age==='ALL'?'전체 관람가':m.age+'세 이상 관람가'}>
+        ${m.date<=data.date?html`<span class="open">개봉작</span>`:html`<span>개봉 예정</span>`}
+        ${m.score?`관람평 ${m.score}점`:nothing}</div>
+      <h3>${link(detailUrl(m),m.title)}</h3>
+      <dl><dt>예매율</dt><dd>${m.rate.replace('예매율 ','')}</dd><dt>개봉일</dt><dd>${m.date}</dd></dl>
+      <div class="actions">
+        <button class="like" aria-pressed=${this.liked} aria-label="${m.title} 보고싶어 ${m.likes}" @click=${()=>this.liked=!this.liked}><span>${this.liked?'♥':'♡'}</span>${m.likes}</button>
+        ${booking(m)}${m.dolby?booking(m,true):nothing}
+      </div></section></article>`;
   }
 }
 class Movies extends LitElement{
@@ -107,21 +107,21 @@ class Movies extends LitElement{
   private filter=toggleSwitch('개봉작만',false,checked=>this.released=checked);
   constructor(){super();this.released=false;this.query=''}
   static styles=[common,css`
-    h2{font-size:28px;font-weight:500;margin:30px 0 20px}
-    .tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
-    input{border:1px solid #bbb;border-radius:4px;height:40px;width:min(230px,100%);margin-left:auto;padding:0 12px}
-    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:38px clamp(14px,4cqw,60px)}
+    h2{font-size:32px;letter-spacing:-.05em;margin:24px 0 8px}
+    .tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 20px;background:#f6f4fb;padding:14px 18px;border-radius:12px}
+    .tools span{font-weight:700;color:#503396}
+    input{border:1px solid #bbb5cb;border-radius:8px;height:40px;width:min(260px,100%);margin-left:auto;padding:0 12px;background:white}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
     footer{margin:24px 0;font-size:13px;color:#666}
-    @container(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    @container(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tools{gap:6px;font-size:13px}input{width:100%}h2{margin:16px 0;font-size:24px}.nav{display:grid;grid-template-columns:repeat(3,1fr)}}
-    @container(max-width:380px){.grid{grid-template-columns:1fr;justify-items:center}}
+    @container(max-width:760px){.grid{grid-template-columns:1fr;justify-items:center}}
+    @container(max-width:560px){.tools{gap:8px;font-size:14px}input{width:100%}h2{font-size:24px}}
   `];
   render(){
     const query=this.query.trim().toLowerCase();
     const matches=movies.filter(m=>(!this.released||m.date<=data.date)&&m.title.toLowerCase().includes(query));
-    return html`<gyol-cinema-header></gyol-cinema-header><section class="ds-root inner"><h2>전체영화</h2>
+    return html`<gyol-cinema-header></gyol-cinema-header><section class="ds-root inner"><h2>박스오피스</h2>
       <nav class="nav" aria-label="영화 분류">${data.tabs.map((tab,i)=>i?link(tab.url,tab.text):html`<span aria-current="page">${tab.text}</span>`)}</nav>
-      <div class="tools">${this.filter}<span role="status">${matches.length}개의 영화가 검색되었습니다.</span>
+      <div class="tools">${this.filter}<span role="status">${matches.length}편</span><small>${data.date} 기준</small>
       <input type="search" placeholder="영화명 검색" aria-label="영화명 검색" @input=${(e:Event)=>this.query=(e.target as HTMLInputElement).value}></div>
       <div class="grid">${repeat(matches,m=>m.no,m=>html`<gyol-cinema-card .movie=${m}></gyol-cinema-card>`)}</div>
       ${matches.length?nothing:html`<p>상위 ${movies.length}편에 해당하는 영화가 없습니다. 영화명이나 개봉 조건을 바꿔 보세요.</p>`}
@@ -158,32 +158,44 @@ class CinemaStills extends LitElement{
     <figcaption aria-live="polite">${this.index+1} / ${stills.length}</figcaption></figure>
     <div class="thumbnails">${stills.map((src,i)=>html`<button aria-current=${this.index===i?'true':nothing} @click=${()=>this.index=i}><img src=${art[src]} alt="스틸컷 ${i+1} 보기"></button>`)}</div></section>`}
 }
+const [genre,duration]=info.credits[2].split(':')[1].trim().split(' / ');
+class CinemaFacts extends LitElement{
+  static styles=[common,css`
+    dl{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0;background:#f4f1ff;padding:16px 22px;border-radius:12px}
+    dl div{flex:auto}dt{color:#635c76;font-size:13px}dd{margin:3px 0 0;font-size:clamp(16px,3.4cqw,21px);font-weight:750;color:#2f214f}
+  `];
+  render(){return html`<dl class="ds-root">
+    <div><dt>상영 시간</dt><dd>${duration.replace(' ','')}</dd></div>
+    <div><dt>관람 등급</dt><dd>${film.age}세 이상</dd></div>
+    <div><dt>개봉일</dt><dd>${film.date}</dd></div>
+  </dl>`}
+}
 class Movie extends LitElement{
   static properties={tab:{state:true},expanded:{state:true},liked:{state:true}};
   declare tab:number;declare expanded:boolean;declare liked:boolean;
   constructor(){super();this.tab=0;this.expanded=false;this.liked=false}
   static styles=[common,css`
-    .hero{background:#111 center/cover no-repeat;color:white;margin-bottom:40px}
-    .hero .inner{display:grid;grid-template-columns:1fr 260px;gap:24px;padding:44px 0}
-    .hero main{display:flex;align-items:start;flex-direction:column;padding:10px 0}
-    .day{font-size:16px;line-height:30px;padding:0 12px;background:#503396}
-    h2{font-size:clamp(24px,4cqw,44px);font-weight:500;letter-spacing:-.04em;margin:10px 0 0}
-    .english{font-size:20px}
-    .buttons,.formats,.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-    .buttons button{height:44px;border:1px solid #aaa;border-radius:4px;min-width:96px;background:#0004}
+    .hero{background:#160f26 center/cover no-repeat;color:white;margin-bottom:22px}
+    .hero .inner{display:grid;grid-template-columns:30% minmax(0,1fr);gap:5%;align-items:center;padding:40px 0}
+    .cover{width:100%;border-radius:14px;box-shadow:0 12px 30px #08031488}
+    .day{display:inline-block;font-size:14px;line-height:28px;font-weight:750;border-radius:6px;padding:0 10px;background:#8cf0e4;color:#132f39;margin-right:12px}
+    h2{font-size:clamp(26px,4cqw,46px);font-weight:750;letter-spacing:-.055em;margin:12px 0 0;line-height:1.2}
+    .english{font-size:17px;color:#d4cce1}
+    .buttons,.formats,.stats{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+    .buttons button{height:50px;border:1px solid #a9a1bd;border-radius:8px;min-width:82px;background:#150c2980}
+    .buttons .book{flex:1;border:0;background:#8cf0e4;color:#132f39;font-weight:750;font-size:18px}
+    .buttons .book+.book{background:#046477}.book img{max-width:80%;max-height:25px;margin:auto}
     .buttons [aria-pressed=true]{background:#7e2749}
     .formats img{height:24px}
-    .stats{margin-top:auto;padding-top:28px;gap:32px}.stats b{display:block;font-size:23px;font-weight:500}
-    .cover{position:relative;margin-bottom:10px}.cover img:first-child{width:100%;border-radius:8px}.cover img+img{position:absolute;bottom:12px;right:12px;width:28px}
+    .stats{gap:12px 26px;margin-bottom:18px;color:#ddd6ef}.stats b{margin-left:8px;font-size:18px;color:white}
     h3{font-size:clamp(20px,2.5cqw,28px);font-weight:500;margin:0 0 14px}
     .story{white-space:pre-line}.short{max-height:90px;overflow:hidden}
     .more{width:100%;height:44px;background:#f5f3fa;color:#503396;font-weight:600;margin:24px 0 18px}
-    .credits{font-size:16px;line-height:26px}.facts{display:flex;flex-wrap:wrap;gap:8px 22px;background:#f5f3fa;border-left:4px solid #503396;padding:8px 12px;margin:12px 0}
+    .credits{font-size:16px;line-height:1.7}.credits p{margin:8px 0}.credits summary{cursor:pointer;font-weight:700;color:#503396;padding:12px 0}
     .trailer{display:flex;align-items:center;gap:16px;margin:0 0 24px;color:#503396}.trailer img{width:38%;max-width:240px}
     footer{font-size:13px;color:#666;margin:24px 0}
     @container(max-width:1140px){.hero .inner{padding:32px 4%}}
-    @container(max-width:740px){.hero .inner{grid-template-columns:1fr 36%;gap:12px;padding:22px 3%}.stats{gap:14px;font-size:13px}.stats b,.english{font-size:16px}.formats{gap:4px}.formats img{height:18px}.buttons button{min-width:74px;font-size:13px}.hero{margin-bottom:18px}.hero main{padding:0}}
-    @container(max-width:490px){.hero .inner{grid-template-columns:1fr}.hero aside{width:190px;margin:auto}.stats{padding-top:16px}.credits{font-size:15px}}
+    @container(max-width:740px){.hero .inner{grid-template-columns:1fr;gap:20px}.cover{width:170px;margin:auto}.formats{gap:4px}.formats img{height:18px}.buttons button{min-width:70px}.buttons .book{flex-basis:42%}}
   `];
   private panel(){
     if(this.tab===1)return html`<h3>아직 남겨진 관람평이 없어요.</h3><p>${data.date} 기준 전체 0건 · ${link(detailUrl(film),'메가박스에서 최신 관람평 확인 ↗')}</p>`;
@@ -191,24 +203,27 @@ class Movie extends LitElement{
     const [headline,...story]=info.summary.split('\n');
     return html`<h3>${headline}</h3><div class="story ${this.expanded?'':'short'}">${story.join('\n')}</div>
       <button class="more" aria-expanded=${this.expanded} @click=${()=>this.expanded=!this.expanded}>${this.expanded?'접기 ∧':'더보기 ∨'}</button>
-      <section class="credits">${info.credits[0]}<div class="facts">${info.credits.slice(1,-1).map(text=>html`<span>${text}</span>`)}</div>${info.credits.at(-1)}</section>`;
+      <section class="credits"><p>${info.credits[1]}</p><p>${info.credits.at(-1)}</p>
+        <details><summary>상영 방식 전체 보기</summary>${info.credits[0]}</details></section>`;
   }
   render(){return html`<gyol-cinema-header></gyol-cinema-header><article class="ds-root">
-    <div class="hero" style="background-image:linear-gradient(90deg,#101010 0%,#10101099 45%,#10101099 60%,#101010 95%),url(${art[info.background]})">
-      <div class="inner"><main><span class="day">${info.dday}</span><h2>${film.title}</h2><span class="english">${info.english}</span>
-        <div class="buttons"><button aria-label="보고싶어 ${film.likes}" aria-pressed=${this.liked} @click=${()=>this.liked=!this.liked}>${this.liked?'♥':'♡'} ${film.likes}</button>
+    <div class="hero" style="background-image:linear-gradient(105deg,#130d29a8,#1a1232ea 47%,#140c26),url(${art[info.background]})">
+      <div class="inner"><img class="cover" src=${art[film.poster]} alt="${film.title} 포스터">
+      <main><span class="day">${info.dday}</span>${genre}<h2>${film.title}</h2><span class="english">${info.english}</span>
+        <div class="stats"><div>예매율<b>${info.rate}</b></div><div>누적관객수<b>${info.audience}</b></div></div>
+        <gyol-cinema-facts></gyol-cinema-facts>
+        <div class="buttons">${booking(film)}${film.dolby?booking(film,true):nothing}<button aria-label="보고싶어 ${film.likes}" aria-pressed=${this.liked} @click=${()=>this.liked=!this.liked}>${this.liked?'♥':'♡'} ${film.likes}</button>
         <button @click=${(e:Event)=>popup(e,'영화 공유하기',html`<p>${film.title}</p><label>영화 주소 <input readonly style="width:100%" .value=${detailUrl(film)} @focus=${(ev:Event)=>(ev.target as HTMLInputElement).select()}></label><p>주소를 복사해 공유하세요.</p>`)}>공유하기</button></div>
         <div class="formats">${info.formats.map(f=>html`<img src=${art[f.src]} alt=${f.name}>`)}</div>
-        <div class="stats"><div>예매율<b>${info.rate}</b></div><div>누적관객수<b>${info.audience}</b></div></div>
-      </main><aside><div class="cover"><img src=${art[film.poster]} alt="${film.title} 포스터"><img src=${art[film.badge]} alt="${film.age}세 이상 관람가"></div><gyol-cinema-actions hero></gyol-cinema-actions></aside></div>
+      </main></div>
     </div><div class="inner"><nav class="nav" aria-label="영화 상세">${['주요정보','실관람평','예고편/스틸컷'].map((name,i)=>html`<button aria-current=${this.tab===i?'page':nothing} @click=${()=>this.tab=i}>${name}</button>`)}</nav>
     ${this.panel()}<footer>${data.date} 기준 · 보고싶어는 미리보기에만 표시됩니다. ${link(detailUrl(film),'메가박스에서 보기 ↗')}</footer></div>
   </article>`}
 }
 customElements.define('gyol-cinema-header',CinemaHeader);
-customElements.define('gyol-cinema-actions',CinemaActions);
 customElements.define('gyol-cinema-card',CinemaCard);
 customElements.define('gyol-cinema-slide',CinemaSlide);
 customElements.define('gyol-cinema-stills',CinemaStills);
+customElements.define('gyol-cinema-facts',CinemaFacts);
 customElements.define('gyol-movies',Movies);
 customElements.define('gyol-movie',Movie);

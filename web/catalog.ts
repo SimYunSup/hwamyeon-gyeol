@@ -74,9 +74,15 @@ export function catalog(service:Service) {
     ...screens.map(item=>({source:item.id,components:usage[item.id as ScreenId]})),
     ...(reference?[{source:reference.label,components:reference.components}]:[]),
   ]);
+  const carouselExamples:Partial<Record<ProfileId,[string,string]>>={
+    kbo:['구단 캐러셀','홈 배너의 넘김 동작을 구단 카드에 적용한 예시입니다.'],
+    aladin:['도서 캐러셀','카드리뷰의 넘김 동작을 도서 표지에 적용한 예시입니다.'],
+    museum:['작품 자료 캐러셀','«읽기의 기술» 전시 자료 11장을 넘겨 보고 이미지를 눌러 확대합니다.'],
+    travel:['여행 사진 캐러셀','북항친수공원 여행 사진 11장을 넘겨 보고 확대합니다.'],
+  };
+  const [carouselName,description]=carouselExamples[slug]??[`${noun} 캐러셀`,`화살표나 아래 점으로 ${noun} 목록을 넘겨 봅니다.`];
   const featured:Spec[]=[
-    ...(evidence.carousel ? [{...carousel,name:`${noun} 캐러셀`,group:'주요 컴포넌트',
-      description:slug==='kbo'?'홈 배너의 넘김 동작을 구단 카드에 적용한 예시입니다.':slug==='aladin'?'카드리뷰의 넘김 동작을 도서 표지에 적용한 예시입니다.':`화살표나 아래 점으로 ${noun} 목록을 넘겨 봅니다.`}] : []),
+    ...(evidence.carousel ? [{...carousel,name:carouselName,group:'주요 컴포넌트',description}] : []),
     ...parts[slug].map(([tag,label,description])=>({id:`gyol-${tag}`,name:label,description,group:'주요 컴포넌트'})),
   ];
   const full=screens.map(item=>({id:`gyol-${item.id}`,name:screenName(item),description:item.desc,group:'화면 미리보기'}));

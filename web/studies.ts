@@ -423,14 +423,14 @@ class GardenBranches extends LitElement {
     @container(max-width:820px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}nav>*{min-height:46px}}
     @container(max-width:420px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav>*{font-size:13px}}
     :host([original]) nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 9px;padding:3px 0;border:0}
-    :host([original]) nav>*{position:relative;width:min(180px,100%);min-height:52px;padding:4px 0 4px 7px;
-      color:#ccc;font-weight:400;border:1px solid #ccc;font-size:19px}
-    :host([original]) nav img{position:absolute;left:14px;width:25px}
+    :host([original]) nav>*{width:min(180px,100%);min-height:52px;padding:4px;
+      color:#494942;font-weight:400;border:1px solid #ccc;font-size:19px}
+    :host([original]) nav img{width:25px;flex:none}
     :host([original]) nav>[aria-pressed=true]{border-color:#ed1a4d;background:#ed1a4d;color:white}
-    :host([original]) nav>:is(:hover,:focus-visible):not([aria-pressed=true]){color:#494942}
+    :host([original]) nav>:is(:hover,:focus-visible):not([aria-pressed=true]){color:var(--rose);border-color:currentColor}
     @container(max-width:570px){
-      :host([original]) nav>*{width:calc(50% - 5px);padding:4px;font-size:14px}
-      :host([original]) nav img{position:static;width:20px}
+      :host([original]) nav>*{width:calc(50% - 5px);font-size:14px}
+      :host([original]) nav img{width:20px}
     }
   `]
   private choose(branch:string){

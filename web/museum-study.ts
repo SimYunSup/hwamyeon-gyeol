@@ -22,7 +22,6 @@ export const usage={
 export const parts:string[][]=[
   ['museum-header','미술관 상단 메뉴','국립현대미술관의 한글·영문 로고와 관람, 전시, 소장품 등 여섯 메뉴를 한데 모았습니다.'],
   ['museum-card','전시 포스터 카드','포스터와 기간, 미술관, 전시 이름을 차례로 읽고 오디오가이드는 별도 링크로 엽니다.'],
-  ['museum-gallery','전시 이미지와 작품 설명','«읽기의 기술» 포스터와 자료를 화면 너비에 따라 한 장에서 세 장씩 넘깁니다. 이미지를 누르면 크게 보입니다.'],
 ];
 export const proofs:Record<string,string>={
   exhibits:`<h2>전시마다 달랐던 기간의 위치를 맞췄습니다</h2>

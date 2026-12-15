@@ -193,6 +193,9 @@ class Artwork extends LitElement {
 customElements.define('gyol-museum-slide',Artwork);
 
 class ArtworkGallery extends LitElement {
+  static properties={artworksOnly:{type:Boolean,attribute:'artworks-only'}};
+  declare artworksOnly:boolean;
+  constructor(){super();this.artworksOnly=false}
   static styles=[...base,css`
     .ds-carousel-track{gap:clamp(18px,3.2cqw,44px);align-items:start}
     .ds-carousel-controls{margin:14px auto 0}
@@ -208,9 +211,12 @@ class ArtworkGallery extends LitElement {
   disconnectedCallback(){this.observer.disconnect();super.disconnectedCallback()}
   render(){
     if(!this.count)return nothing;
-    const works=detail.slides.map((_,index)=>{
-      const slide=document.createElement('gyol-museum-slide');slide.setAttribute('index',String(index));return slide;
-    });
+    const works:HTMLElement[]=[];
+    for(let index=this.artworksOnly?1:0;index<detail.slides.length;index++){
+      const slide=document.createElement('gyol-museum-slide');
+      slide.setAttribute('index',String(index));
+      works.push(slide);
+    }
     return html`<div class="ds-root">${carousel('읽기의 기술 전시 이미지',works,this.count)}</div>`;
   }
 }

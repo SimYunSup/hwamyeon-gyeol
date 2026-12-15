@@ -32,17 +32,6 @@ function cover(title:string, index:number) {
   return el;
 }
 
-function stylePicker(target:HTMLElement, key:'chipStyle'|'badgeStyle', options:Record<string,string>) {
-  const select = node('select');
-  select.className = 'ds-input';
-  for (const [value,label] of Object.entries(options)) select.add(new Option(label, value));
-  select.onchange = () => {
-    if (select.value) target.dataset[key] = select.value;
-    else delete target.dataset[key];
-  };
-  return html`<label class="row">모양 ${select}</label>${target}`;
-}
-
 function choices(type:'radio'|'checkbox', label:string, items:string[]) {
   return html`<fieldset class="ds-choices"><legend>${label}</legend>
     ${items.map((item,i) => html`<label class="choice"><input type=${type} name="choice" value=${item}
@@ -64,26 +53,13 @@ function sortedList() {
 
 const examples = {
   button() {
-    const total = node('output');
-    let count = 0;
-    function update(n:number) {
-      count = Math.max(0, n);
-      total.value = `선택한 ${noun} ${count}개`;
-      remove.disabled = clear.disabled = count === 0;
-    }
-    const remove = ds.button('하나 빼기',{variant:'ghost', onClick:() => update(count - 1)});
-    const clear = ds.button('비우기',{variant:'danger',type:'reset'});
-    update(1);
-    return html`<form @submit=${(e:SubmitEvent) => {e.preventDefault(); update(count + 1);}}
-      @reset=${() => update(0)}>
-      ${row(ds.button(`${noun} 추가`,{type:'submit',icon:node('span','＋')}),
-        ds.button('2개 추가',{variant:'outline',onClick:() => update(count + 2)}),
-        ds.button('3개 추가',{variant:'soft',onClick:() => update(count + 3)}),remove,clear)}
-      ${row(...(['sm','md','lg','xl'] as const).map(size => ds.button(`${noun} 추가`,{
-        size, icon:node('span','＋'), iconOnly:true, type:'submit',
-      })),ds.button('선택 불가',{disabled:true}))}
-      ${total}
-    </form>`;
+    const labels:Record<ProfileId,string>={
+      kbo:'구단 정보',aladin:'도서 정보',danawa:'상품 정보',boardlife:'게임 정보',
+      garden:'테마 안내',cinema:'예매',museum:'전시 정보',travel:'상세정보',
+    };
+    const label=labels[service];
+    const dialog=ds.modal({id:'button-info',title:items[0],content:node('p',info)});
+    return html`${row(ds.button(label,{onClick:()=>dialog.showModal()}))}${dialog}`;
   },
   toggleSwitch() {
     const preview = node('div');
@@ -92,27 +68,22 @@ const examples = {
     return html`${row(ds.toggleSwitch('상세 정보 표시',true,set))}${preview}`;
   },
   selection() {
+    if(service==='travel'){
+      const labels=['전체',...filters];
+      const result=node('output',items.join(' · '));
+      const selection=ds.selection('명소 유형',labels,index=>{
+        result.value=items.filter((_,i)=>!index||details[i]===labels[index]).join(' · ');
+      });
+      selection.classList.add('place-types');
+      return html`${selection}${result}`;
+    }
     const {list,sort} = sortedList();
     return html`${ds.selection(`${noun} 순서`,['기본 순','역순'],sort)}${list}`;
   },
   field() {
-    const name = ds.field({id:'name',label:'이름',placeholder:'이름을 입력하세요'});
-    const date = ds.field({id:'date',type:'date',label:'방문일'});
-    const email = ds.field({id:'email',type:'email',label:'이메일',required:true,hint:'예: reader@example.org'});
-    const branch = ds.field({id:'branch',label:subject,disabled:true});
-    branch.input.value = items[0];
-    const result = node('output');
-    function check(e:SubmitEvent) {
-      e.preventDefault();
-      const error = !email.input.value ? '이메일을 입력하세요.' : email.input.validity.typeMismatch ? '이메일 형식을 확인하세요.' : '';
-      email.setError(error);
-      if (error) email.input.focus();
-      result.value = error ? '' : '올바른 이메일 형식입니다.';
-    }
-    return html`<form novalidate @submit=${check} @input=${() => {result.value = '';}}>
-      <div class="fields">${name.root}${branch.root}</div>${date.root}${email.root}
-      ${row(ds.button('형식 확인',{type:'submit',variant:'outline'}),result)}
-    </form>`;
+    const date=service==='garden';
+    const input=ds.field({id:'field',label:date?'방문일':subject,type:date?'date':'search',placeholder:date?'':items[0]});
+    return input.root;
   },
   inputGroup() {
     const search = ds.field({id:'query',type:'search',label:`${subject} 검색`,placeholder:`예: ${items[0]}`,borderless:true});
@@ -141,11 +112,7 @@ const examples = {
     </select></label>${list}`;
   },
   chips() {
-    const group = node('div',
-      ds.chips('format','한 가지 선택',options.map((label,i)=>({label,value:label,checked:i===0}))),
-      ds.chips('topics','여러 가지 선택',filters.map((label,i)=>({label,value:label,checked:i===0})),true));
-    group.className = 'stack';
-    return stylePicker(group,'chipStyle',{'':'기본',underline:'밑줄',check:'체크',solid:'채움',box:'상자'});
+    return ds.chips('topics','조건 선택',filters.map((label,i)=>({label,value:label,checked:i===0})),true);
   },
   removableChip() {
     const group = row();
@@ -217,15 +184,15 @@ const examples = {
   },
   carousel() {
     if(service==='kbo') return html`<gyol-clubs carousel></gyol-clubs>`;
+    if(service==='museum') return html`<gyol-museum-gallery artworks-only></gyol-museum-gallery>`;
+    if(service==='travel') return html`<gyol-travel-gallery></gyol-travel-gallery>`;
     const display = (size:number) => ds.carousel(`${noun} 둘러보기`,items.map(cover),size);
     if(items.length===2) return display(1);
     const area = node('div',display(2));
     return html`${row(ds.toggleSwitch('두 장씩 보기',true,on => area.replaceChildren(display(on ? 2 : 1))))}${area}`;
   },
   badge() {
-    const badges = row(ds.badge(noun),ds.badge('완료','success'),ds.badge('확인 필요','attention'),
-      ds.badge('중단','danger'),ds.badge('종료','neutral'));
-    return stylePicker(badges,'badgeStyle',{'':'기본',outline:'외곽선',status:'상태 점',index:'색인',plain:'글자'});
+    return row(ds.badge(details[0].split(' · ')[0]));
   },
   dataTable() {
     return ds.dataTable(`${noun} 정보`,[subject,'상세 정보'],items.slice(0,4).map((title,i)=>[title,details[i]]),{emphasis:1});
@@ -323,10 +290,11 @@ class GyolExample extends LitElement {
     *, *::before, *::after { box-sizing:border-box; }
     [hidden] { display:none !important; }
     :focus-visible { outline:3px solid var(--ds-accent-ink); outline-offset:3px; }
-    .stack, form, .fields { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ds-space-3); }
-    .fields { grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr)); }
+    .stack, form { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ds-space-3); }
     .row, .choice { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-space-2); }
-    .row select { width:auto; }
+    .place-types {display:flex;flex-wrap:wrap;gap:8px}
+    .place-types .ds-tab {border:1px solid #7b919e;background:white;color:#242b31;min-height:42px;border-radius:99px}
+    .place-types .ds-tab[aria-pressed=true] {background:var(--ds-brand);color:var(--ds-on-brand);border-color:var(--ds-brand)}
     .choice, summary { cursor:pointer; min-height:var(--ds-md); font:var(--ds-label); }
     .choice:has(:disabled) { color:var(--ds-muted); cursor:not-allowed; }
     .choice input { width:18px; height:18px; margin:0; accent-color:var(--ds-brand); }
