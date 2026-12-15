@@ -10,6 +10,10 @@ node_modules/
 *.bundle
 /build/
 /dist/
+/web/public/site.js
+/web/dist/
+.wrangler/
+.dev.vars*
 /coverage/
 /out/
 /comparison.json

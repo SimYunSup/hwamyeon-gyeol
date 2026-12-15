@@ -10,5 +10,5 @@
     "types": ["node"]
   },
   "include": ["**/*.ts"],
-  "exclude": ["out", "dist", "node_modules"]
+  "exclude": ["out", "dist", "node_modules", "web"]
 }

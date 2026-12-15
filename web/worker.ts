@@ -1,0 +1,115 @@
+import {generate,publicUrl} from './generate.ts';
+import {page} from './page.ts';
+import cases from './cases.json' with {type:'json'};
+
+interface Env {
+ DB:D1Database;
+ STUDIES:R2Bucket;
+ BROWSER:Parameters<typeof generate>[0];
+ SUBMIT:RateLimit;
+}
+function json(data:unknown,status=200){
+ return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+}
+async function owner(request:Request,db:D1Database){
+ const token=request.headers.get('Authorization')?.match(/^Bearer ([\da-f]{64})$/)?.[1];
+ if(!token)return false;
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)));
+ const digest=Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');
+ return !!await db.prepare('SELECT 1 FROM admins WHERE digest=? AND expires>unixepoch()').bind(digest).first();
+}
+const idPattern='([a-f0-9-]{36})';
+const item=new RegExp(`^/api/requests/${idPattern}$`);
+const action=new RegExp(`^/api/admin/${idPattern}/(approve|reject|publish|withdraw)$`);
+const missing=()=>json({error:'요청을 찾을 수 없습니다.'},404);
+const conflict=()=>json({error:'이미 처리 중이거나 상태가 바뀌었습니다. 다시 확인하세요.'},409);
+
+async function handle(request:Request,env:Env,ctx:ExecutionContext){
+ const {pathname,origin}=new URL(request.url);
+ const {method}=request;
+ const db=env.DB;
+ if(method==='POST'&&(request.headers.get('origin')!==origin||request.headers.get('content-type')?.split(';')[0]!=='application/json'))return json({error:'같은 사이트에서 신청해 주세요.'},403);
+ if(method==='GET'||method==='HEAD'){
+   if(pathname==='/'){
+     const records=await db.prepare("SELECT id,host,updated,report FROM requests WHERE state='published' ORDER BY updated DESC LIMIT 100")
+       .all<{id:string;host:string;updated:number;report:string}>();
+     const selected=new URL(request.url).searchParams.get('case')??'';
+     return new Response(method==='HEAD'?null:page(selected,records.results),{headers:{
+       'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+       'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+       'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+     }});
+   }
+   const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp|(?:proof|system|tokens)\.png)$/);
+   if(media&&cases.some(c=>c.id===media[1])){
+     const key=media[1]+'/'+media[2];
+     const file=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
+     if(!file)return missing();
+     const headers={'Content-Type':key.endsWith('.png')?'image/png':'image/webp',
+       'Cache-Control':'public, max-age=3600',ETag:file.httpEtag,'X-Content-Type-Options':'nosniff'};
+     if('body' in file)return new Response(file.body as ReadableStream,{headers});
+     return new Response(null,{headers,status:method==='HEAD'?200:304});
+   }
+ }
+ if(pathname==='/api/requests'&&method==='POST'){
+   const quota=await env.SUBMIT.limit({key:request.headers.get('cf-connecting-ip')??'local'});
+   if(!quota.success)return json({error:'신청이 많습니다. 1분 뒤 다시 시도하세요.'},429);
+   const length=Number(request.headers.get('content-length'));
+   if(!length||length>4096)return json({error:'주소와 설명을 짧게 입력하세요.'},413);
+   let url:string,note:string;
+   try{
+    const input=await request.json<{url:string;note:string;agree:boolean}>();
+    if(input.agree!==true||typeof input.note!=='string'||input.note.length>350)throw Error();
+    url=publicUrl(input.url.trim()); note=input.note.trim();
+   }catch{return json({error:'로그인 정보·검색 매개변수·#이 없는 공개 HTTPS 주소와 동의 여부를 확인하세요.'},400)}
+   const id=crypto.randomUUID();
+   await db.prepare('INSERT INTO requests(id,url,host,note) VALUES(?,?,?,?)').bind(id,url,new URL(url).hostname,note).run();
+   return json({id,state:'pending'},201);
+ }
+ const receipt=pathname.match(item);
+ if(receipt&&method==='GET'){
+   const row=await db.prepare('SELECT state,host,created,updated,CASE WHEN state=\'published\' THEN report END AS report FROM requests WHERE id=?').bind(receipt[1]).first<{state:string;host:string;report:string|null}>();
+   if(!row)return missing();
+   return json({...row,report:row.report?JSON.parse(row.report):null});
+ }
+ if(!pathname.startsWith('/api/admin'))return missing();
+ if(!await owner(request,db))return json({error:'관리자 인증이 필요합니다.'},401);
+ if(method==='GET'&&pathname==='/api/admin'){
+   const cursor=new URL(request.url).searchParams.get('before')??'';
+   const rows=await db.prepare('SELECT rowid AS seq,id,url,host,note,state,created,updated FROM requests WHERE rowid<? ORDER BY rowid DESC LIMIT 50').bind(Number(cursor)||Number.MAX_SAFE_INTEGER).all();
+   return json(rows.results);
+ }
+ const inspect=pathname.match(new RegExp(`^/api/admin/${idPattern}$`));
+ if(inspect&&method==='GET'){
+   const row=await db.prepare('SELECT report FROM requests WHERE id=?').bind(inspect[1]).first<{report:string|null}>();
+   return row?.report?json(JSON.parse(row.report)):missing();
+ }
+ const decision=pathname.match(action);
+ if(!decision||method!=='POST')return missing();
+ const [,id,op]=decision;
+ if(op==='approve'){
+   const locked=await db.prepare(`UPDATE requests SET state='running',updated=unixepoch() WHERE id=? AND (state IN ('pending','failed') OR (state='running' AND updated<unixepoch()-120)) RETURNING url,updated`).bind(id).first<{url:string;updated:number}>();
+   if(!locked)return conflict();
+   const finish=async()=>{
+     try{
+       const report=await generate(env.BROWSER,locked.url);
+       await db.prepare("UPDATE requests SET state='ready',report=?,updated=unixepoch() WHERE id=? AND state='running' AND updated=?").bind(JSON.stringify(report),id,locked.updated).run();
+     }catch{
+       await db.prepare("UPDATE requests SET state='failed',updated=unixepoch() WHERE id=? AND state='running' AND updated=?").bind(id,locked.updated).run();
+     }
+   };
+   ctx.waitUntil(finish());
+   return json({state:'running'},202);
+ }
+ const query=op==='publish'?"UPDATE requests SET state='published',updated=unixepoch() WHERE id=? AND state='ready' AND report IS NOT NULL":op==='withdraw'?"UPDATE requests SET state='ready',updated=unixepoch() WHERE id=? AND state='published'":"UPDATE requests SET state='rejected',url='',note='',report=NULL,updated=unixepoch() WHERE id=? AND state IN ('pending','failed','ready')";
+ const result=await db.prepare(query+' RETURNING state').bind(id).first();
+ return result?json(result):conflict();
+}
+export default {
+ async fetch(request:Request,env:Env,ctx:ExecutionContext){
+   try{return await handle(request,env,ctx)}catch{return json({error:'요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.'},500)}
+ },
+ async scheduled(_event:ScheduledEvent,env:Env){
+   await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE expires<=unixepoch()'),env.DB.prepare("DELETE FROM requests WHERE state!='published' AND updated<unixepoch()-2592000"),env.DB.prepare("UPDATE requests SET note='',url='' WHERE state='published' AND updated<unixepoch()-2592000")]);
+ }
+};

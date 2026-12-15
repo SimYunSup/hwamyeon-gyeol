@@ -1,0 +1,54 @@
+{
+  "name": "gyol",
+  "account_id": "a61fe00dffdec70abc8eb6573f6e1a70",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "keep_names": false,
+  "minify": false,
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "gyol.ethansup.net",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "r2_buckets": [
+    {"binding":"STUDIES","bucket_name":"gyol-studies"}
+  ],
+  "browser": {
+    "binding": "BROWSER"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gyol-requests",
+      "database_id": "d88f2ac3-473a-4fc8-955e-0fbc7d746b66"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "SUBMIT",
+      "namespace_id": "3421",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "14 17 * * *"
+    ]
+  }
+}
