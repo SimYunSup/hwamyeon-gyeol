@@ -19,9 +19,10 @@ export interface Example {
   previewOnly?:boolean;
 }
 export const additional = {
-  books:{id:'books',name:'알라딘',category:'도서 목록',title:'베스트셀러와 신간 둘러보기',
+  books:{id:'books',name:'알라딘',category:'도서 목록',title:'베스트셀러에서 책 고르기',
     url:'https://www.aladin.co.kr/shop/common/wbest.aspx?BranchType=1',
-    desc:'국내 도서 목록에서 책을 검색하고 정렬하거나 표지를 확대해 보세요. 선택한 책은 이 미리보기 안에서만 보관됩니다.',metrics:[],previewOnly:true},
+    desc:'주간 베스트의 제목과 판매가를 키우고, 책 사이의 간격을 줄였습니다. 같은 화면에서 세 번째 책이 더 많이 보입니다. 미리보기에서는 신간 목록도 살펴볼 수 있습니다.',
+    metrics:['제목 17 → 18px · 판매가 14 → 16px','3위 도서 시작 위치 1,211 → 1,139px']},
   coffee:{id:'coffee',name:'다나와',category:'상품 목록',title:'커피믹스 상품 비교',
     url:'https://prod.danawa.com/list/?cate=1623162',
     desc:'커피믹스 목록에서 조건을 바꾸고 상품별 포장 단위와 가격을 비교해 보세요.',metrics:[],previewOnly:true},

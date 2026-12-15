@@ -84,9 +84,15 @@ export function catalog(service:Service) {
   const groups=Array.from(Map.groupBy([...featured,...common,...full],c=>c.group));
   const list=groups.map(([label,items])=>`<strong>${esc(label)}</strong>${items.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join('')}`).join('');
   const body=groups.map(([label,items])=>`<section><h2>${esc(label)} <small>${items.length}</small></h2><div class="spec-grid">${items.map(c=>example(c,service,evidence)).join('')}</div></section>`).join('');
-  return `<nav class="service-nav" aria-label="서비스별 카탈로그">${services.map(s=>`<a href="/components/${s.slug}" ${slug===s.slug?'aria-current="page"':''}>${esc(s.screens[0].name)}</a>`).join('')}</nav>
-    <div class="manual" style="${theme};--ds-button-radius:${button}px;--ds-field-radius:${field}px;--ds-badge-radius:${badge}px;--ds-group-radius:${group}px">
-    <aside><nav aria-label="컴포넌트 목록"><a href="#overview" aria-current="page">전체 보기</a>${list}</nav></aside>
+  return `<dialog id="service-picker" aria-labelledby="picker-title">
+    <div class="head"><h2 id="picker-title">서비스 선택</h2><button type="button" class="close" aria-label="닫기">×</button></div>
+    <input type="search" id="find-service" aria-label="서비스 검색" placeholder="서비스 이름 또는 주소 검색" autofocus>
+    <nav aria-label="서비스별 카탈로그">${services.map(s=>`<a href="/components/${s.slug}" ${slug===s.slug?'aria-current="page"':''}><strong>${esc(s.screens[0].name)}</strong><small>${esc(new URL(s.screens[0].url).hostname)}</small></a>`).join('')}</nav>
+    <p id="no-service" role="status" hidden>일치하는 서비스가 없습니다.</p>
+  </dialog>
+  <div class="manual" style="${theme};--ds-button-radius:${button}px;--ds-field-radius:${field}px;--ds-badge-radius:${badge}px;--ds-group-radius:${group}px">
+    <aside><button id="choose-service" type="button" aria-haspopup="dialog" aria-controls="service-picker" aria-label="${esc(name)} · 서비스 변경">${esc(name)}<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+      <nav aria-label="컴포넌트 목록"><a href="#overview" aria-current="page">전체 보기</a>${list}</nav></aside>
     <div class="docs"><h1 id="overview">${esc(name)} 컴포넌트</h1>
       <div class="doc-controls"><input id="find-spec" type="search" placeholder="컴포넌트 검색" aria-label="컴포넌트 검색">
       ${screens.map(item=>`<a data-screen-link href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} 보기 ↗</a>`).join('')}</div>

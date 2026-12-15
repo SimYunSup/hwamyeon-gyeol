@@ -1,4 +1,5 @@
 import {generate,publicUrl} from './generate.ts';
+import {notifyRequest} from './notify.ts';
 import {page} from './page.ts';
 import {cases,services,preview,catalogUrl} from './library.ts';
 
@@ -7,6 +8,9 @@ interface Env {
  STUDIES:R2Bucket;
  BROWSER:Parameters<typeof generate>[0];
  SUBMIT:RateLimit;
+ DISCORD_WEBHOOK_URL?:string;
+ DISCORD_BOT_TOKEN?:string;
+ DISCORD_CHANNEL_ID?:string;
 }
 function json(data:unknown,status=200){
  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -69,7 +73,12 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
     url=publicUrl(input.url.trim()); note=input.note.trim();
    }catch{return json({error:'로그인 정보·검색 매개변수·#이 없는 공개 HTTPS 주소와 동의 여부를 확인하세요.'},400)}
    const id=crypto.randomUUID();
-   await db.prepare('INSERT INTO requests(id,url,host,note) VALUES(?,?,?,?)').bind(id,url,new URL(url).hostname,note).run();
+   const host=new URL(url).hostname;
+   await db.prepare('INSERT INTO requests(id,url,host,note) VALUES(?,?,?,?)').bind(id,url,host,note).run();
+   const {DISCORD_BOT_TOKEN:token,DISCORD_CHANNEL_ID:channelId,DISCORD_WEBHOOK_URL:webhook}=env;
+   // Send once; a failed bot post must not forward the receipt to another destination.
+   if (token && channelId) ctx.waitUntil(notifyRequest({token,channelId},host,id));
+   else if (webhook) ctx.waitUntil(notifyRequest(webhook,host,id));
    return json({id,state:'pending'},201);
  }
  const receipt=pathname.match(item);

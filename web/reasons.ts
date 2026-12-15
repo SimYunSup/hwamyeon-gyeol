@@ -1,4 +1,5 @@
 import {proof as aladin} from './aladin-proof.ts';
+import {proof as books} from './books-proof.ts';
 import {proof as danawa} from './danawa-proof.ts';
 
 type Comparison = [label: string, before: string, after: string];
@@ -15,7 +16,7 @@ function comparison(rows: Comparison[]) {
 }
 
 const sheets: Record<string, string> = {
-  aladin, danawa,
+  aladin, books, danawa,
   baseball: `
     <h2>조회 조건을 한 줄에 모아 순위표를 101px 올렸습니다</h2>
     <p>일자별·연도별 전환, 날짜 이동, 시즌 선택이 세 줄에 흩어져 있었습니다. 위쪽 여백을 줄이고 팀명과 경기 수를 더 크게 표시했습니다.</p>

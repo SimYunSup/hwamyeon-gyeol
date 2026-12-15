@@ -4,11 +4,11 @@ import {badge,button,modal,rating,selection} from '../system/index.ts';
 import styles from '../system/styles.css';
 import data from './books-data.json' with {type:'json'};
 
-// Domestic books shown on 2026-12-14; ranks refer to the original listings, not the excerpt.
+// Ranks refer to the original listings, not the excerpt.
 type Book = (typeof data.best[number] | typeof data.recent[number]) & {
   promo?:string; promoUrl?:string; credit?:string; subtitle?:string; choice?:boolean;
   points?:number; score?:number; reviews?:number; dispatch?:number; note?:string;
-  ebook?:number; ebookUrl?:string;
+  ebook?:number; ebookUrl?:string; mileage?:number; delivery?:string;
 };
 const currency=new Intl.NumberFormat('ko-KR');
 const money=(amount:number)=>currency.format(amount)+'원';
@@ -58,6 +58,7 @@ class Books extends LitElement {
   static styles=[unsafeCSS(styles),common,css`
     :host{container-type:inline-size;background:white;text-align:left}
     .ds-root{max-width:960px;margin:auto;padding:12px clamp(10px,3cqw,28px) 24px}
+    :host([rows-only]) .ds-root{padding:0}
     h1,h2,p,ul{margin:0}
     h1{font-size:24px;line-height:1.4}
     h2{font-size:18px;color:#101010;display:inline}
@@ -186,6 +187,12 @@ class Books extends LitElement {
     this.renderRoot.querySelector('.ds-root')!.append(dialog);
     dialog.showModal();
   }
+  private delivery(book:Book){
+    const text=book.delivery??(book.dispatch?`지금 택배로 주문하면 12월 ${book.dispatch}일 출고`:'양탄자배송 내일 아침 7시 출근전 배송');
+    if(text.startsWith('지금 택배로 주문하면 '))return html`지금 <b>택배</b>로 주문하면 <b>${text.slice('지금 택배로 주문하면 '.length)}</b>`;
+    if(text.startsWith('양탄자배송'))return html`${badge('양탄자배송')} ${text.slice('양탄자배송'.length).trim()}`;
+    return text;
+  }
   private row(book:Book){
     const promo=book.promoUrl?html`<a href=${book.promoUrl} target="_blank" rel="noopener noreferrer">${book.promo}</a>`:book.promo;
     const prefix=book.reserved?'예약\n':'';
@@ -200,9 +207,9 @@ class Books extends LitElement {
         ${book.subtitle?html`<span class="subtitle"> - ${book.subtitle}</span>`:nothing}
         ${book.choice?badge('Choice','success'):nothing}
         <p>${book.author} (지은이)${book.credit?', '+book.credit:''} | ${book.publisher} | ${book.date}</p>
-        <p class="price">${money(book.list)} → <strong class="sale">${money(book.sale)}</strong> (<span class="discount">${Math.round(100*(1-book.sale/book.list))}%</span>할인), 마일리지 <span class="discount">${money(book.list*.05)}</span></p>
+        <p class="price">${money(book.list)} → <strong class="sale">${money(book.sale)}</strong> (<span class="discount">${Math.round(100*(1-book.sale/book.list))}%</span>할인), 마일리지 <span class="discount">${money(book.mileage??book.list*.05)}</span></p>
         ${book.points?html`<p class="rating">${book.score?html`${rating('평점',book.score)} (${book.reviews}) | `:nothing}세일즈포인트 : <b>${currency.format(book.points)}</b></p>`:nothing}
-        <p class="delivery">${book.dispatch?html`지금 <b>택배</b>로 주문하면 <b>12월 ${book.dispatch}일 출고</b>`:html`${badge('양탄자배송')} 내일 아침 7시 <b>출근전 배송</b>`}</p>
+        <p class="delivery">${this.delivery(book)}</p>
         ${book.note?html`<p class="note">${book.note}</p>`:nothing}
         ${book.ebook?html`<p class="ebook">이 책의 전자책 : <b>${money(book.ebook)}</b> ${book.ebookUrl?html`<a href=${book.ebookUrl} target="_blank" rel="noopener noreferrer">보러 가기</a>`:nothing}</p>`:nothing}
       </div>
@@ -215,6 +222,8 @@ class Books extends LitElement {
   }
   render(){
     const rows=this.rows();
+    const items=repeat(rows,b=>b.url,b=>this.row(b));
+    if(this.hasAttribute('rows-only'))return html`<div class="ds-root">${items}</div>`;
     const count=rows.reduce((n,book)=>n+Number(this.chosen.has(book)),0);
     this.all.disabled=!rows.length;
     this.all.textContent=count&&count===rows.length?'전체 해제':'전체선택';
@@ -224,11 +233,11 @@ class Books extends LitElement {
         <label class="search"><span>국내도서</span><input type="search" aria-label="현재 목록 검색" placeholder="목록에서 제목, 저자, 출판사 검색" @input=${(e:Event)=>{this.query=(e.target as HTMLInputElement).value.trim().toLowerCase();this.requestUpdate()}}><img src=${data.search} alt=""></label>
       </header>
       <nav class="saved" aria-label="이 화면에 담은 도서">${lists.map(name=>html`<button aria-haspopup="dialog" @click=${()=>this.review(name)}>${name} (${this.saved[name].size})</button>`)}</nav>
-      <div class="heading"><h1>${this.shelf?'새로 나온 책':'베스트셀러'}</h1><span>국내도서 · 종합 ㅣ 2026.12.14 발췌</span></div>
+      <div class="heading"><h1>${this.shelf?'새로 나온 책':'베스트셀러'}</h1><span>국내도서 · 종합 ㅣ ${this.shelf?'2026.12.14':data.bestDate} 발췌</span></div>
       ${this.switcher}
       <div class="tools"><span role="status">${this.shelf?'주목할만한 새 책':'주간 베스트'} <b>${rows.length}</b>종</span>${this.shelf?this.sorting:nothing}</div>
       <div class="batch"><output>${count} / ${rows.length}종 선택</output>${this.all}${this.batch}</div>
-      ${rows.length?repeat(rows,b=>b.url,b=>this.row(b)):html`<p class="empty">현재 목록에 검색 결과가 없습니다.</p>`}
+      ${rows.length?items:html`<p class="empty">현재 목록에 검색 결과가 없습니다.</p>`}
     </main>`;
   }
 }

@@ -1,9 +1,16 @@
-.service-nav {display:flex;gap:24px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid var(--line)}
-.service-nav a {padding:16px 0 13px;color:var(--muted);font-weight:650}
-.service-nav [aria-current] {color:var(--ink);border-bottom:3px solid var(--ink)}
+#choose-service {display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+#service-picker {width:min(92vw,480px);padding:20px}
+#service-picker h2 {font-size:20px}
+#find-service {width:100%;background:var(--wash);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:12px 0}
+#service-picker nav {display:grid;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain}
+#service-picker a {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-radius:6px;padding:12px}
+#service-picker a:hover,#service-picker a:focus-visible {background:var(--wash);text-decoration:none;outline-offset:-2px}
+#service-picker [aria-current] strong::after {content:'현재';margin-left:8px;font-size:12px;color:var(--accent)}
+#service-picker small,#no-service {color:var(--muted)}
+#no-service {padding:16px 0;text-align:center}
 .manual {display:grid;grid-template-columns:210px minmax(0,1fr);gap:clamp(28px,4vw,76px);padding-block:36px 80px}
-.manual aside {min-width:0;border-right:1px solid var(--line)}
-.manual aside nav {display:grid;position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto;padding-right:20px;scrollbar-width:thin;font-size:14px}
+.manual aside {min-width:0;position:sticky;top:16px;align-self:start;border-right:1px solid var(--line);padding-right:18px}
+.manual aside nav {display:grid;margin-top:16px;max-height:calc(100dvh - 104px);overflow:auto;scrollbar-width:thin;font-size:14px}
 .manual aside strong {margin:21px 0 6px 10px;color:var(--ink)}
 .manual aside a {padding:6px 10px;border-radius:6px;color:var(--muted)}
 .manual aside a:hover,.manual aside a[aria-current] {background:var(--wash);color:var(--ink);text-decoration:none}
@@ -38,7 +45,8 @@
 #carousel gyol-example {width:min(640px,100%);margin:auto}
 @media(max-width:760px){
   .manual {display:flex;flex-direction:column;gap:20px;padding-top:18px}
-  .manual aside {border:0}
+  .manual aside {border:0;position:static;align-self:stretch;padding:0}
+  #choose-service {width:auto}
   .manual aside nav {display:flex;white-space:nowrap;overflow-x:auto;gap:6px;padding:0 0 6px;scrollbar-width:thin}
   .manual aside strong {display:none}
   .manual aside a {background:var(--wash)}
