@@ -12,10 +12,7 @@ const references:Partial<Record<ProfileId,{label:string;url:string;components:st
   kbo:{label:'KBO 홈 · 하이라이트와 배너',url:'https://www.koreabaseball.com/Default.aspx',components:['carousel']},
   aladin:{label:'도서 상세 · 카드리뷰와 관련 행사',url:'https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=403216369',components:['carousel']},
 };
-const parts:Record<ProfileId,string[][]> = {
-  museum:studies.museum.parts,
-  cinema:studies.cinema.parts,
-  travel:studies.travel.parts,
+const parts:Record<Exclude<ProfileId,keyof typeof studies>,string[][]> = {
   kbo:[],
   boardlife:[
     ['choice-group','추천 인원','인원별 체크박스로 여러 조건을 고릅니다.'],
@@ -49,16 +46,35 @@ const parts:Record<ProfileId,string[][]> = {
     ['danawa-related','관련 상품 캐러셀','함께 둘러본 상품을 세 개씩 넘겨 봅니다.'],
   ],
 };
+// Reuse the control from the preview when its content or interaction differs from the generic demo.
+const controls:Partial<Record<ProfileId,Record<string,[tag:string,name:string,description:string]>>> = {
+  pytorchkr:{
+    field:['search','게시글 제목 검색','게시판 7곳의 공개 제목 37건에서 찾습니다. Esc를 누르면 검색 결과가 닫힙니다.'],
+  },
+  indie:{
+    cardLink:['card','도서 표지 링크','표지와 제목, 작가, 가격을 한 링크로 묶어 유어마인드 상품 페이지를 엽니다.'],
+    stepper:['quantity','도서 수량','한 권씩 더하거나 수량을 직접 입력합니다.'],
+    modal:['size','A4 판형 비교','책과 A4 용지를 같은 축척으로 비교합니다.'],
+  },
+  kongjak:{
+    button:['theme','테마 전환 버튼','달과 해 아이콘으로 밝은 테마와 어두운 테마를 전환합니다.'],
+    badge:['tech','기술 이름','프로젝트에 사용한 기술을 표시합니다. 선택하거나 삭제하는 필터가 아닙니다.'],
+    card:['card','프로젝트 카드','Local Balance Trip의 역할, 작업 내용과 사용 기술을 함께 읽습니다.'],
+    carousel:['gallery','앱 화면 캐러셀','화살표로 KOIN의 앱 화면 세 장을 넘겨 봅니다.'],
+  },
+};
 function example({id,name,description}:Spec, service:Service, evidence:Record<string,string[]>) {
   const screen=service.screens.find(item=>'gyol-'+item.id===id);
   const special=id.startsWith('gyol-');
-  const common = `<gyol-example component="${id}"></gyol-example>`;
+  const control=controls[service.slug]?.[id];
+  const tag=control?`gyol-${service.slug}-${control[0]}`:'gyol-example';
+  const common = control?`<${tag}></${tag}>`:`<gyol-example component="${id}"></gyol-example>`;
   const compare = service.slug==='garden' && special && !screen && !['gyol-garden-header','gyol-garden-logo'].includes(id);
   const demo = screen ? frame(screen) : special ? `<${id}></${id}>` : common;
   const sources = service.screens.filter(item=>evidence[id]?.includes(item.id));
   const reference=references[service.slug];
-  return `<article class="spec${special?' special':''}" id="${id}" data-search="${esc(`${name} ${id} ${description}`)}">
-    <h3><a href="#${id}">${esc(name)}</a> <code>${id}</code></h3><p>${esc(description)}</p>
+  return `<article class="spec${special?' special':''}" id="${id}" data-search="${esc(`${name} ${id} ${control?tag:''} ${description}`)}">
+    <h3><a href="#${id}">${esc(name)}</a> <code>${control?tag:id}</code></h3><p>${esc(description)}</p>
     ${sources.length?`<div class="spec-sources">${sources.map(item=>`<a href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} ↗</a>`).join('')}</div>`:''}
     ${reference?.components.includes(id)?`<div class="spec-sources"><a href="${reference.url}" target="_blank" rel="noopener noreferrer">${esc(reference.label)} ↗</a></div>`:''}
     <div class="spec-view">${compare?'<label class="original-choice"><input type="checkbox"> 기존 화면 스타일</label>':''}${demo}</div>
@@ -81,16 +97,21 @@ export function catalog(service:Service) {
     travel:['여행 사진 캐러셀','북항친수공원 여행 사진 11장을 넘겨 보고 확대합니다.'],
   };
   const [carouselName,description]=carouselExamples[slug]??[`${noun} 캐러셀`,`화살표나 아래 점으로 ${noun} 목록을 넘겨 봅니다.`];
+  const serviceParts = slug in studies ? studies[slug as keyof typeof studies].parts : parts[slug as keyof typeof parts];
   const featured:Spec[]=[
     ...(evidence.carousel ? [{...carousel,name:carouselName,group:'주요 컴포넌트',description}] : []),
-    ...parts[slug].map(([tag,label,description])=>({id:`gyol-${tag}`,name:label,description,group:'주요 컴포넌트'})),
+    ...serviceParts.map(([tag,label,description])=>({id:`gyol-${tag}`,name:label,description,group:'주요 컴포넌트'})),
   ];
   const full=screens.map(item=>({id:`gyol-${item.id}`,name:screenName(item),description:item.desc,group:'화면 미리보기'}));
   const common = components.filter(c=>c!==carousel && evidence[c.id]).map(c=>{
     if(slug==='garden'&&c.id==='rating') return {...c,name:'난이도 척도',description:'장미의 채움 상태로 난이도를 표시하는 읽기 전용 척도입니다.'};
     return c;
   });
-  const groups=Array.from(Map.groupBy([...featured,...common,...full],c=>c.group));
+  const specs=[...featured,...common,...full].map(spec=>{
+    const control=controls[slug]?.[spec.id];
+    return control?{...spec,name:control[1],description:control[2]}:spec;
+  });
+  const groups=Array.from(Map.groupBy(specs,c=>c.group));
   const list=groups.map(([label,items])=>`<strong>${esc(label)}</strong>${items.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join('')}`).join('');
   const body=groups.map(([label,items])=>`<section><h2>${esc(label)} <small>${items.length}</small></h2><div class="spec-grid">${items.map(c=>example(c,service,evidence)).join('')}</div></section>`).join('');
   return `<dialog id="service-picker" aria-labelledby="picker-title">

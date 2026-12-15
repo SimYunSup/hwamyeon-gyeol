@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare:cases": "node build.ts && node capture-clubs.ts && node capture-aladin.ts && node capture-books.ts && node capture-danawa.ts && node capture-museum.ts && node capture-cinema.ts && node capture-travel.ts",
+    "prepare:cases": "node build.ts && node capture-clubs.ts && node capture-aladin.ts && node capture-books.ts && node capture-danawa.ts && node capture-museum.ts && node capture-cinema.ts && node capture-travel.ts && node capture-kongjak.ts && node capture-pytorchkr.ts && node capture-indie.ts",
     "upload:cases": "node upload.ts",
     "prepare:og": "node share.ts",
-    "build": "bun build site.ts gallery-client.ts catalog-client.ts elements.ts aladin.ts danawa.ts game.ts books.ts coffee.ts museum.ts cinema.ts travel.ts --target=browser --format=iife --loader .css:text --outdir=public",
+    "build": "bun build site.ts gallery-client.ts catalog-client.ts elements.ts aladin.ts danawa.ts game.ts books.ts coffee.ts museum.ts cinema.ts travel.ts kongjak.ts pytorchkr.ts indie.ts --target=browser --format=iife --loader .css:text --outdir=public",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.elements.json",
     "test": "node --test *.test.ts",
     "admin": "node admin.ts"

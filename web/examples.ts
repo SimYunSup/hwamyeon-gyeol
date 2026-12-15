@@ -3,6 +3,7 @@ import * as ds from '../system/index.ts';
 import styles from '../system/styles.css';
 
 import {profiles,type ProfileId} from './profile.ts';
+import {offlineUrl,screens as indieScreens} from './indie-study.ts';
 
 const service=document.body.dataset.service as ProfileId;
 const screens=Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-screen-link]'),link=>({name:link.textContent!.replace(' 보기 ↗',''),href:link.href}));
@@ -53,11 +54,18 @@ function sortedList() {
 
 const examples = {
   button() {
-    const labels:Record<ProfileId,string>={
+    if(service==='indie'){
+      const status=node('output');
+      let count=0;
+      return row(ds.button('장바구니 담기',{variant:'outline',onClick:()=>{
+        status.value=`미리보기 장바구니 · ${items[0]} ${++count}권`;
+      }}),status);
+    }
+    const labels:Partial<Record<ProfileId,string>>={
       kbo:'구단 정보',aladin:'도서 정보',danawa:'상품 정보',boardlife:'게임 정보',
       garden:'테마 안내',cinema:'예매',museum:'전시 정보',travel:'상세정보',
     };
-    const label=labels[service];
+    const label=labels[service]??`${noun} 정보`;
     const dialog=ds.modal({id:'button-info',title:items[0],content:node('p',info)});
     return html`${row(ds.button(label,{onClick:()=>dialog.showModal()}))}${dialog}`;
   },
@@ -90,7 +98,9 @@ const examples = {
     const result = node('output',items.join(' · '));
     function filter(e:SubmitEvent) {
       e.preventDefault();
-      result.value = items.filter(title => title.toLowerCase().includes(search.input.value.trim().toLowerCase())).join(' · ') || '일치하는 항목이 없습니다.';
+      const term=search.input.value.trim().toLowerCase();
+      result.value = items.filter((title,i) => title.toLowerCase().includes(term) ||
+        (service==='indie'&&details[i].split(' · ')[0].toLowerCase().includes(term))).join(' · ') || '일치하는 항목이 없습니다.';
     }
     return html`<form @submit=${filter}>${search.root.querySelector('label')}
       <div class="ds-input-group">${search.root}${ds.button('검색',{type:'submit',variant:'ghost'})}</div>
@@ -147,6 +157,11 @@ const examples = {
   },
   ratingInput() { return ds.ratingInput(`${noun}에 별점 주기`,0,undefined,service==='boardlife'?{count:10,max:10}:{}); },
   link() {
+    if(service==='pytorchkr')return html`<nav class="row">
+      <a href="https://discuss.pytorch.kr/c/news/14" target="_blank" rel="noopener noreferrer">게시판 전체 보기</a>
+      <a href="https://discuss.pytorch.kr/t/pixel-agents-claude-code/12855" target="_blank" rel="noopener noreferrer">게시글 전문 읽기</a>
+    </nav>`;
+    if(service==='indie')return html`<nav class="row"><a href=${offlineUrl} target="_blank" rel="noopener noreferrer">오프라인 책방</a></nav>`;
     return html`<nav class="row" aria-label="화면 예시">${screens.map(s=>html`<a href=${s.href}>${s.name}</a>`)}</nav>`;
   },
   cardLink() {
@@ -159,6 +174,11 @@ const examples = {
     return ds.tabs(`${noun} 정보`,items.slice(0,3).map((label,i)=>({label,panel:node('div',details[i])})));
   },
   pagination() {
+    if(service==='indie')return html`<nav class="row" aria-label="책 목록 페이지">
+      <strong aria-current="page">1</strong>
+      ${[2,3,4,5].map(n=>html`<a href=${`${indieScreens[0].url}&page=${n}`} target="_blank" rel="noopener noreferrer">${n}</a>`)}
+      <a href=${`${indieScreens[0].url}&page=2`} target="_blank" rel="noopener noreferrer">다음</a>
+    </nav>`;
     const result = node('output');
     const size=items.length>2?2:1;
     const pages=Math.ceil(items.length/size);
@@ -208,6 +228,7 @@ const examples = {
     return ds.card(row(node('strong',items[0]),ds.badge(noun)),node('p',details[0]),save);
   },
   disclosure() {
+    if(service==='indie')return html`<details><summary>BOOKS</summary><ul>${filters.map(label=>html`<li>${label}</li>`)}</ul></details>`;
     return html`<details><summary>${noun} 안내</summary><p>${info}</p></details>`;
   },
   rating() {

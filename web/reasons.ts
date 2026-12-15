@@ -18,7 +18,6 @@ function comparison(rows: Comparison[]) {
 
 const sheets: Record<string, string> = {
   aladin, books, danawa,
-  ...studies.museum.proofs, ...studies.cinema.proofs, ...studies.travel.proofs,
   baseball: `
     <h2>조회 조건을 한 줄에 모아 순위표를 101px 올렸습니다</h2>
     <p>일자별·연도별 전환, 날짜 이동, 시즌 선택이 세 줄에 흩어져 있었습니다. 위쪽 여백을 줄이고 팀명과 경기 수를 더 크게 표시했습니다.</p>
@@ -93,6 +92,8 @@ const sheets: Record<string, string> = {
     <p>구단을 선택하면 사무실 주소, 홈페이지와 구단 관계자 정보가 대화상자로 열립니다. 닫기 버튼이나 <kbd>Esc</kbd>로 닫으면 선택했던 구단으로 돌아옵니다.</p>
     <p class="source">출처 · <a href="https://www.koreabaseball.com/Kbo/League/TeamInfo.aspx">KBO 리그 / 구단 소개</a></p>`,
 };
+
+for (const study of Object.values(studies)) Object.assign(sheets, study.proofs);
 
 export function reasons(id: string): string {
   return Object.hasOwn(sheets, id) ? `<article class="reasons">${sheets[id]}</article>` : '';
