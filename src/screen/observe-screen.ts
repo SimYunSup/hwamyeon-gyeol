@@ -551,7 +551,6 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
   const families = new Map<Element, Map<string, number>>();
   let serial = 0;
   const claimed = new Set<Element>();
-  const groupedParts = new Set<Element>();
   const semantic: Record<string, string> = {
     header: 'navigation',
     footer: 'navigation',
@@ -652,6 +651,17 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       partNodes.push(child);
     }
     if (parts.length < 2) continue;
+    // Repeating a row of unrelated commands does not give it a shared state.
+    // Keep individual button/link variants; retain coordinated controls and actual content cards.
+    if ((!kind || kind === 'toolbar' || kind === 'card') && rolesHere.has('button') &&
+        partNodes.every(part=>part.closest(controlSelector))) {
+      const buttons=partNodes.filter(part=>part.matches('button,[role=button]'));
+      const target=buttons[0]?.getAttribute('aria-controls');
+      const sharedTarget=target && buttons.every(button=>button.getAttribute('aria-controls')===target);
+      const selection=node.matches('[role=group],[role=toolbar]') &&
+        buttons.every(button=>button.hasAttribute('aria-pressed'));
+      if (buttons.length<2 || (!sharedTarget && !selection)) continue;
+    }
     if (kind === 'form' && !fields && !rolesHere.has('checkbox') && !rolesHere.has('radio')) kind = undefined;
     if (!kind && fields && !tree.pictures) {
       // One incidental field is not evidence that a whole content area is a form.
@@ -726,65 +736,6 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     if (geometry && !group.box) geometry.captureGroup(group, node, partNodes, regions);
     groups.set(key, group);
     for (const child of node.querySelectorAll(boundaries)) claimed.add(child);
-    for (const part of partNodes) groupedParts.add(part);
-  }
-  // Some pages put each action in a separate wrapper next to unrelated information.
-  // Recover only unclaimed neighbors of equal height on the same visual line.
-  const rows = new Map<Element, Element[]>();
-  for (const [el, id] of seen) {
-    if (groupedParts.has(el) || !['button', 'link'].includes(variants[id].role)) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.height < 32 || rect.width < 32) continue;
-    let wrapper = el;
-    while (
-      wrapper.parentElement &&
-      subtrees.get(wrapper.parentElement)?.size === 1 &&
-      wrapper.parentElement !== document.body
-    )
-      wrapper = wrapper.parentElement;
-    const parent = wrapper.parentElement;
-    if (!parent || parent === document.body) continue;
-    const list = rows.get(parent) ?? [];
-    list.push(el);
-    rows.set(parent, list);
-  }
-  for (const [parent, elements] of rows) {
-    if (elements.length < 2) continue;
-    elements.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-    let run: Element[] = [];
-    let previous: DOMRect | undefined;
-    function finish() {
-      if (run.length < 2 || run.length > 12) return;
-      const parts = run.map((e) => seen.get(e)!);
-      const group: Snapshot['groups'][number] = {
-        family: ++serial,
-        kind: 'toolbar',
-        align: getComputedStyle(parent).textAlign,
-        parts,
-        count: 1,
-      };
-      const links = linksFor(run, parts);
-      if (links) group.links = links;
-      // Start with the first action rather than its page-sized common parent.
-      geometry?.captureGroup(group, run[0], run);
-      groups.set(`actions:${serial}`, group);
-    }
-    for (const el of elements) {
-      const box = el.getBoundingClientRect();
-      if (
-        previous &&
-        (Math.abs(box.top - previous.top) > 4 ||
-          Math.abs(box.height - previous.height) > 6 ||
-          box.left < previous.right - 1 ||
-          box.left - previous.right > 24)
-      ) {
-        finish();
-        run = [];
-      }
-      run.push(el);
-      previous = box;
-    }
-    finish();
   }
   return {
     schema: 'screen-styles/1',

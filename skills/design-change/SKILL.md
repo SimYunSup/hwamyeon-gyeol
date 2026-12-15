@@ -3,6 +3,17 @@ name: design-change
 description: Discover reusable UI patterns from product evidence, prioritize by user task impact, and verify region-scoped changes.
 ---
 
+### Preserve the source inventory
+
+**Include a common component in a service's design system only when a concrete use case is observed in that service.** One example is sufficient for inclusion, not proof of shared implementation. Without an example, omit the component: don't build a demo or require a check for it. A requested experiment belongs in a separately labeled proposal, never in the observed inventory.
+
+**One responsibility per catalog entry.** Independently triggered actions such as save, book, and share are button or link uses, not a new component just because they share a row or recur on every card. Compose them in the consuming screen. Only group controls with a single interaction contract (e.g. tabs, a selection group, or a carousel). Do not repeat a card as a separate carousel example when the source has a distinct gallery.
+
+- Build each service catalog from its observed screens, not a fixed list of examples with different colors. Trace every visible source component to a live example and its source screen. Include one-off and non-interactive parts; distinguish them from verified shared implementations.
+- Limit each example to observed shapes, sizes, icons and states. Never offer a style picker for unobserved variants. Rounded category buttons that change a single active view are a selection group, not evidence for tags, chips or removable filters. Check icon centering at the rendered size.
+- Record the original logo, rating glyph, scale, empty state, units, labels, and artwork. A generic star is not interchangeable with another symbol. Keep the original accessible meaning and use a configurable shared primitive for differences in assets or scale. Never substitute an invented mark when an asset is missing; identify the gap.
+- Exercise at least two distinct tasks per service when available. Render each task with the same components as its catalog. A different item or viewport in the same template does not count as a second task. Before delivery reconcile missing and extra examples, visual identity, navigation and data against the source. Keep unobserved proposals out of the existing-component list.
+
 ## Discover before specifying
 
 Start with a user task, not a component name or a prewritten spec. Discovery does not require a design contract.
