@@ -46,6 +46,16 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  const db=env.DB;
  if(method==='POST'&&(request.headers.get('origin')!==origin||request.headers.get('content-type')?.split(';')[0]!=='application/json'))return json({error:'같은 사이트에서 신청해 주세요.'},403);
  if(method==='GET'||method==='HEAD'){
+   // Only public, content-addressed study inputs live under this prefix.
+   if(/^\/examples\/[a-f0-9]{64}\.(json|jpg)$/.test(pathname)){
+     const key=pathname.slice(1);
+     const object=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
+     if(!object)return missing();
+     const headers={'Content-Type':key.endsWith('.json')?'application/json':'image/jpeg',
+       'Cache-Control':'public, max-age=31536000, immutable',ETag:object.httpEtag,'X-Content-Type-Options':'nosniff'};
+     if('body' in object)return new Response(object.body as ReadableStream,{headers});
+     return new Response(null,{headers,status:method==='HEAD'?200:304});
+   }
    if(pathname==='/components'){
      const item=cases.find(c=>c.id===url.searchParams.get('case'))??cases[0];
      return Response.redirect(origin+catalogUrl(item),302);
