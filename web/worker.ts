@@ -1,5 +1,5 @@
 import {generate,publicUrl} from './generate.ts';
-import {notifyRequest} from './notify.ts';
+import {deliver} from './notify.ts';
 import {page} from './page.ts';
 import {cases,services,preview,catalogUrl} from './library.ts';
 
@@ -11,6 +11,11 @@ interface Env {
  DISCORD_WEBHOOK_URL?:string;
  DISCORD_BOT_TOKEN?:string;
  DISCORD_CHANNEL_ID?:string;
+ DISCORD_OWNER_ID?:string;
+}
+function destination(env:Env) {
+ const {DISCORD_BOT_TOKEN:token,DISCORD_CHANNEL_ID:channelId,DISCORD_OWNER_ID:ownerId}=env;
+ return token&&channelId?{token,channelId,ownerId}:env.DISCORD_WEBHOOK_URL;
 }
 function json(data:unknown,status=200){
  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -74,11 +79,11 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
    }catch{return json({error:'로그인 정보·검색 매개변수·#이 없는 공개 HTTPS 주소와 350자 이내의 메모를 입력하세요.'},400)}
    const id=crypto.randomUUID();
    const host=new URL(url).hostname;
-   await db.prepare('INSERT INTO requests(id,url,host,note) VALUES(?,?,?,?)').bind(id,url,host,note).run();
-   const {DISCORD_BOT_TOKEN:token,DISCORD_CHANNEL_ID:channelId,DISCORD_WEBHOOK_URL:webhook}=env;
-   // Send once; a failed bot post must not forward the receipt to another destination.
-   if (token && channelId) ctx.waitUntil(notifyRequest({token,channelId},host,id));
-   else if (webhook) ctx.waitUntil(notifyRequest(webhook,host,id));
+   await db.batch([
+     db.prepare('INSERT INTO requests(id,url,host,note) VALUES(?,?,?,?)').bind(id,url,host,note),
+     db.prepare('INSERT INTO discord_delivery(request_id) VALUES(?)').bind(id),
+   ]);
+   ctx.waitUntil(deliver(db,destination(env),id));
    return json({id,state:'pending'},201);
  }
  const receipt=pathname.match(item);
@@ -124,7 +129,12 @@ export default {
  async fetch(request:Request,env:Env,ctx:ExecutionContext){
    try{return await handle(request,env,ctx)}catch{return json({error:'요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.'},500)}
  },
- async scheduled(_event:ScheduledEvent,env:Env){
+ async scheduled(event:ScheduledEvent,env:Env){
+   if(event.cron==='*/2 * * * *'){
+     const due=await env.DB.prepare('SELECT request_id FROM discord_delivery WHERE due<=unixepoch() ORDER BY due LIMIT 5').all<{request_id:string}>();
+     for(const row of due.results)await deliver(env.DB,destination(env),row.request_id);
+     return;
+   }
    await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE expires<=unixepoch()'),env.DB.prepare("DELETE FROM requests WHERE state!='published' AND updated<unixepoch()-2592000"),env.DB.prepare("UPDATE requests SET note='',url='' WHERE state='published' AND updated<unixepoch()-2592000")]);
  }
 };
