@@ -1,5 +1,6 @@
 import './examples.ts';
 import './frames.ts';
+import './requests-client.ts';
 import styles from '../system/styles.css';
 
 const css = new CSSStyleSheet();

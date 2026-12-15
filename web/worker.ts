@@ -68,10 +68,10 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
    if(!length||length>4096)return json({error:'주소와 설명을 짧게 입력하세요.'},413);
    let url:string,note:string;
    try{
-    const input=await request.json<{url:string;note:string;agree:boolean}>();
-    if(input.agree!==true||typeof input.note!=='string'||input.note.length>350)throw Error();
+    const input=await request.json<{url:string;note:string}>();
+    if(typeof input.note!=='string'||input.note.length>350)throw Error();
     url=publicUrl(input.url.trim()); note=input.note.trim();
-   }catch{return json({error:'로그인 정보·검색 매개변수·#이 없는 공개 HTTPS 주소와 동의 여부를 확인하세요.'},400)}
+   }catch{return json({error:'로그인 정보·검색 매개변수·#이 없는 공개 HTTPS 주소와 350자 이내의 메모를 입력하세요.'},400)}
    const id=crypto.randomUUID();
    const host=new URL(url).hostname;
    await db.prepare('INSERT INTO requests(id,url,host,note) VALUES(?,?,?,?)').bind(id,url,host,note).run();

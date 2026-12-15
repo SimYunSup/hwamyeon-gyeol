@@ -65,23 +65,22 @@
 .study dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .study dd code { background: var(--wash); border-radius: var(--radius); padding: 3px 7px; }
 dialog#request { width: min(580px, 94vw); }
-.intro #request { width:min(45%,520px); min-width:0; }
-@media(max-width:850px){.intro #request {width:100%}}
+.intro #request-starter { width:min(45%,520px); min-width:0; }
+@media(max-width:850px){.intro #request-starter {width:100%}}
 .address { display: flex; align-items: center; gap: 12px; padding: 7px 7px 7px 20px; border-radius: var(--pill); border: 1px solid var(--line); box-shadow: 0 4px 16px #0000000b,0 1px 3px #00000008; }
 .address:focus-within { border-color: var(--ink); }
 .address svg { flex: none; color: var(--muted); }
 .address button { flex: none; }
-#request-url { min-width: 0; flex: 1; border: 0; padding: 8px 0; outline: none; background: transparent; }
-.request-options { margin: 14px 8px 0; }
-.request-options details { margin: 10px 0; font-size: 14px; }
-.request-options summary { cursor: pointer; font-weight: 600; }
-.intro #request-form:not(:focus-within):not(:has(#request-url:not(:placeholder-shown), details[open], :checked)) .request-options { display: none; }
+#quick-url { min-width:0;flex:1;border:0;padding:8px 0;outline:none;background:transparent }
+#request-hint {display:block;margin-top:7px;line-height:1.5}
+.request-notice {margin-top:16px;padding:14px;background:var(--wash);border-radius:var(--radius)}
+#request-form .primary {display:block;margin-top:20px;width:100%;min-height:46px}
 #receipt, #review { width: min(760px, 94vw); }
 :is(#request, #receipt, #review) .head { margin-bottom: 16px; }
 :is(#request, #receipt, #review) p { color: var(--muted); font-size: 14px; }
 :is(#request, #receipt) label { display: block; margin-block: 18px 6px; font-weight: 700; }
 #request small, .request-entry small { color: var(--muted); font-weight: 400; }
-#request-note, #receipt-id {
+#request-url, #request-note, #receipt-id {
   display: block;
   width: 100%;
   color: var(--ink);
@@ -91,8 +90,6 @@ dialog#request { width: min(580px, 94vw); }
   padding: 10px;
 }
 #request-note { resize: vertical; }
-#request .request-consent { display: flex; gap: 10px; align-items: start; font-size: 15px; }
-.request-consent input { flex: none; width: 18px; height: 18px; accent-color: var(--ink); }
 #publish { width: 100%; margin-top: 20px; }
 :is(#request, #receipt, #review) .request-error:not(:empty), #private #owner-status { color: var(--accent); margin-top: 12px; }
 #receipt-id { flex: 1; min-width: 0; }
@@ -113,7 +110,7 @@ dialog#request { width: min(580px, 94vw); }
   .address button { font-size: 14px; }
   .address button span { margin-left: 0; }
   .address svg { width: 16px; }
-  #request-url::placeholder { font-size: 14px; }
+  #quick-url::placeholder { font-size: 14px; }
   #receipt-id { flex-basis: 100%; }
   #receipt-form .primary { width: 100%; }
 }

@@ -3,7 +3,7 @@ type Send = (url:string, init:RequestInit)=>Promise<Response>;
 
 // Discord failures must never undo an accepted request or expose the secret URL in logs.
 export async function notifyRequest(target:Destination, host:string, id:string, send:Send=fetch):Promise<void> {
-  const headers:Record<string,string>={'Content-Type':'application/json'};
+  const headers:Record<string,string>={'Content-Type':'application/json','User-Agent':'DiscordBot (https://gyol.ethansup.net, 1.0)'};
   let endpoint:string;
   if (typeof target==='string') {
     if (!/^https:\/\/discord\.com\/api\/(?:v10\/)?webhooks\/\d{17,20}\/[\w.-]+$/.test(target)) {

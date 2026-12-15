@@ -43,20 +43,25 @@ function message(error: unknown) {
   return error instanceof RequestError ? error.message : '요청을 처리하지 못했습니다. 연결을 확인하고 다시 시도하세요.';
 }
 
-const application = element('request');
+const application = element<HTMLDialogElement>('request');
 const receipt = element<HTMLDialogElement>('receipt');
-const review = element<HTMLDialogElement>('review');
-for (const dialog of [application, receipt, review]) {
-  if (dialog instanceof HTMLDialogElement) dialog.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close();
+const starter = document.querySelector<HTMLFormElement>('#request-starter');
+const quickUrl = document.querySelector<HTMLInputElement>('#quick-url');
+const requestUrl = element<HTMLInputElement>('request-url');
+for (const dialog of document.querySelectorAll<HTMLDialogElement>('#request, #receipt, #review')) {
+  dialog.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close();
 }
-for (const id of ['apply', 'reports-apply']) element(id).onclick = () => {
-  if (application instanceof HTMLDialogElement) application.showModal();
-  else {
-    element('request-url').focus({preventScroll:true});
-    application.scrollIntoView({block:'center'});
-  }
-};
-element('lookup').onclick = () => receipt.showModal();
+function openRequest() {
+  if (quickUrl) requestUrl.value = quickUrl.value.trim();
+  application.querySelector('.request-error')!.textContent = '';
+  application.showModal();
+}
+if (starter && quickUrl) {
+  starter.onsubmit = event => {event.preventDefault(); openRequest();};
+  requestUrl.oninput = () => {quickUrl.value = requestUrl.value;};
+}
+for (const trigger of document.querySelectorAll('#apply, #reports-apply')) trigger.addEventListener('click',openRequest);
+document.querySelector('#lookup')?.addEventListener('click',()=>receipt.showModal());
 
 const receiptId = element<HTMLInputElement>('receipt-id');
 const result = element('receipt-result');
@@ -71,12 +76,12 @@ form.onsubmit = async event => {
   error.textContent = '신청을 보내고 있습니다.';
   try {
     const { id } = await api<{ id: string }>('requests', {
-      url: fields.get('url'), note: fields.get('note'), agree: fields.has('agree'),
+      url: fields.get('url'), note: fields.get('note'),
     });
     form.reset();
     error.textContent = '';
-    if (application instanceof HTMLDialogElement) application.close();
-    form.querySelector('details')!.open = false;
+    starter?.reset();
+    application.close();
     receiptId.value = id;
     receiptError.textContent = '';
     result.innerHTML = `<strong>신청을 접수했습니다.</strong><p>나중에 진행 상황을 확인하려면 위 접수 번호를 따로 보관하세요. 이 페이지를 닫으면 번호가 사라집니다.</p><button id="copy-receipt">접수 번호 복사</button>`;
@@ -130,7 +135,11 @@ lookup.onsubmit = async event => {
   }
 };
 
-const panel = element('private');
+const panel = document.getElementById('private');
+if (panel) initOwner(panel);
+
+function initOwner(panel: HTMLElement) {
+const review = element<HTMLDialogElement>('review');
 const queue = element('queue');
 const notice = element('owner-status');
 const reviewContent = element('review-content');
@@ -310,3 +319,4 @@ function openOwner() {
 window.addEventListener('hashchange', openOwner);
 window.addEventListener('pagehide', endSession);
 openOwner();
+}

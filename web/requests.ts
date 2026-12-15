@@ -56,25 +56,29 @@ function dialogHead(id: string, title: string) {
   return `<div class="head"><h2 id="${id}">${title}</h2><button class="close" type="button" aria-label="닫기">×</button></div>`;
 }
 
-export function application(inline: boolean) {
-  const form = `<form id="request-form" method="post" action="/api/requests">
-    <div class="address">
+export function requestStarter() {
+  return `<form id="request-starter" class="address">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.4.5l3-3A5 5 0 0 0 13.3 3.4l-1.8 1.8M14 11a5 5 0 0 0-7.4-.5l-3 3a5 5 0 0 0 7.1 7.1l1.8-1.8"/></svg>
-      <input id="request-url" name="url" type="url" maxlength="2048" required aria-label="분석할 공개 페이지 주소" placeholder="분석할 웹사이트 URL" aria-describedby="request-hint" ${inline ? '' : 'autofocus'}>
-      <button class="primary" type="submit">분석 신청 <span aria-hidden="true">→</span></button>
-    </div>
-    <div class="request-options">
-      <small id="request-hint">개인정보·로그인 정보·?·#이 없는 공개 HTTPS 주소만 신청할 수 있습니다.</small>
-      <details><summary>살펴볼 부분 남기기 (선택)</summary>
-        <textarea aria-label="살펴볼 부분" id="request-note" name="note" rows="2" maxlength="350" placeholder="예: 표에서 금액을 비교하기가 어려워요."></textarea>
-      </details>
-      <label class="request-consent"><input type="checkbox" name="agree" required><span>분석 권한이 있는 페이지이며, 신청 내용 보관과 검토 후 도메인·분석 결과 공개에 동의합니다.</span></label>
-      <small>승인 후 화면 요소와 스타일을 자동 분석합니다. 수정 시안은 자동 제작하지 않습니다. 주소와 메모는 운영자만 보며 마지막 처리 30일 후 삭제합니다. 공개 결과는 철회할 때까지 남습니다.</small>
-    </div>
-    <p class="request-error" role="alert"></p>
-  </form>`;
-  return inline ? `<div id="request">${form}</div>` : `<dialog id="request" aria-labelledby="request-heading">
-    ${dialogHead('request-heading', '화면 분석 신청')}${form}</dialog>`;
+      <input id="quick-url" type="text" inputmode="url" maxlength="2048" aria-label="분석할 웹사이트 URL" placeholder="분석할 웹사이트 URL">
+      <button class="primary" type="submit" aria-haspopup="dialog">분석 신청 <span aria-hidden="true">→</span></button>
+    </form>`;
+}
+
+export function application() {
+  return `<dialog id="request" aria-labelledby="request-heading">
+    ${dialogHead('request-heading', '화면 분석 신청')}
+    <p>운영자가 승인하면 공개 페이지의 화면 요소와 스타일을 분석합니다.</p>
+    <form id="request-form" method="post" action="/api/requests">
+      <label for="request-url">웹사이트 URL</label>
+      <input id="request-url" name="url" type="url" maxlength="2048" required placeholder="https://example.org" aria-describedby="request-hint" autofocus>
+      <small id="request-hint">로그인 없이 열리는 HTTPS 주소를 입력하세요. 개인정보와 ?, #은 제외해 주세요.</small>
+      <label for="request-note">살펴볼 부분 <small>선택</small></label>
+      <textarea id="request-note" name="note" rows="3" maxlength="350" placeholder="예: 표에서 금액을 비교하기가 어려워요."></textarea>
+      <p class="request-notice">주소와 메모는 운영자만 확인하며 마지막 처리 후 30일이 지나면 삭제합니다. 검토 후 도메인과 분석 결과가 공개될 수 있습니다.</p>
+      <p class="request-error" role="alert"></p>
+      <button type="submit" class="primary">신청하기</button>
+    </form>
+  </dialog>${receipt()}`;
 }
 
 function receipt() {
@@ -118,5 +122,5 @@ export function requests(records: { id: string; host: string; updated: number; r
     <p>운영자가 검토한 자동 분석 결과입니다. 도메인을 선택하면 화면 요소와 색상, 치수를 볼 수 있습니다.</p>
     <div id="studies">${records.map(({ id, host, updated, report }) => publishedStudy(id, host, updated, JSON.parse(report))).join('')}</div>
     <p class="request-empty">아직 공개한 분석이 없습니다.</p>
-  </section>${receipt()}${ownerPanel()}`;
+  </section>${ownerPanel()}`;
 }

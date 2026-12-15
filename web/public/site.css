@@ -52,7 +52,7 @@ body:has(dialog[open]) {overflow:hidden}
 .caption a:first-child {margin-right:auto;color:var(--ink)}
 .caption a:hover {color:var(--ink)}
 @media(max-width:1120px){.tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.preview {height:385px}}
-@media(max-width:850px){.intro {display:grid;gap:22px}.intro #request {width:100%}.tiles {grid-template-columns:1fr}.preview {height:clamp(375px,60vw,540px)}}
+@media(max-width:850px){.intro {display:grid;gap:22px}.tiles {grid-template-columns:1fr}.preview {height:clamp(375px,60vw,540px)}}
 @media(max-width:680px) {
   .mast .bar {min-height:64px}
   .mast nav a[href="/#reports"],.mast nav .primary span {display:none}
