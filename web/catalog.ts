@@ -48,9 +48,6 @@ const parts:Record<Exclude<ProfileId,keyof typeof studies>,string[][]> = {
 };
 // Reuse the control from the preview when its content or interaction differs from the generic demo.
 const controls:Partial<Record<ProfileId,Record<string,[tag:string,name:string,description:string]>>> = {
-  pytorchkr:{
-    field:['search','게시글 제목 검색','게시판 7곳의 공개 제목 37건에서 찾습니다. Esc를 누르면 검색 결과가 닫힙니다.'],
-  },
   indie:{
     cardLink:['card','도서 표지 링크','표지와 제목, 작가, 가격을 한 링크로 묶어 유어마인드 상품 페이지를 엽니다.'],
     stepper:['quantity','도서 수량','한 권씩 더하거나 수량을 직접 입력합니다.'],

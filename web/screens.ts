@@ -1,16 +1,15 @@
 import * as kongjak from './kongjak-study.ts';
-import * as pytorchkr from './pytorchkr-study.ts';
 import * as indie from './indie-study.ts';
 import * as museum from './museum-study.ts';
 import * as cinema from './cinema-study.ts';
 import * as travel from './travel-study.ts';
 
-export const studies = {kongjak, pytorchkr, indie, museum, cinema, travel};
+export const studies = {kongjak, indie, museum, cinema, travel};
 
 // Each list is scoped to a reviewed screen. A component being available in the library
 // does not mean it was present in every product. Preserve the service's display units.
 export const usage = {
-  ...kongjak.usage, ...pytorchkr.usage, ...indie.usage,
+  ...kongjak.usage, ...indie.usage,
   ...museum.usage, ...cinema.usage, ...travel.usage,
   clubs: ['button','card','modal','link','dataTable'],
   baseball: ['button','selection','select','link','dataTable'],

@@ -6,6 +6,6 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["elements.ts", "aladin.ts", "danawa.ts", "catalog-client.ts", "books.ts", "coffee.ts", "game.ts", "museum.ts", "cinema.ts", "travel.ts", "kongjak.ts", "pytorchkr.ts", "indie.ts", "styles.d.ts"],
+  "include": ["elements.ts", "aladin.ts", "danawa.ts", "catalog-client.ts", "books.ts", "coffee.ts", "game.ts", "museum.ts", "cinema.ts", "travel.ts", "kongjak.ts", "indie.ts", "styles.d.ts"],
   "exclude": ["dist", "node_modules"]
 }

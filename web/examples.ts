@@ -157,10 +157,6 @@ const examples = {
   },
   ratingInput() { return ds.ratingInput(`${noun}에 별점 주기`,0,undefined,service==='boardlife'?{count:10,max:10}:{}); },
   link() {
-    if(service==='pytorchkr')return html`<nav class="row">
-      <a href="https://discuss.pytorch.kr/c/news/14" target="_blank" rel="noopener noreferrer">게시판 전체 보기</a>
-      <a href="https://discuss.pytorch.kr/t/pixel-agents-claude-code/12855" target="_blank" rel="noopener noreferrer">게시글 전문 읽기</a>
-    </nav>`;
     if(service==='indie')return html`<nav class="row"><a href=${offlineUrl} target="_blank" rel="noopener noreferrer">오프라인 책방</a></nav>`;
     return html`<nav class="row" aria-label="화면 예시">${screens.map(s=>html`<a href=${s.href}>${s.name}</a>`)}</nav>`;
   },
