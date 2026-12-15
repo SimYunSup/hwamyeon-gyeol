@@ -48,6 +48,8 @@ const parts:Record<Exclude<ProfileId,keyof typeof studies>,string[][]> = {
 };
 // Reuse the control from the preview when its content or interaction differs from the generic demo.
 const controls:Partial<Record<ProfileId,Record<string,[tag:string,name:string,description:string]>>> = {
+  poclanos:studies.poclanos.controls,
+  siff:studies.siff.controls,
   fonts:studies.fonts.controls,
   events:studies.events.controls,
   outdoors:studies.outdoors.controls,
@@ -124,6 +126,7 @@ export function catalog(service:Service) {
     <aside><button id="choose-service" type="button" aria-haspopup="dialog" aria-controls="service-picker" aria-label="${esc(name)} · 서비스 변경">${esc(name)}<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
       <nav aria-label="컴포넌트 목록"><a href="#overview" aria-current="page">전체 보기</a>${list}</nav></aside>
     <div class="docs"><h1 id="overview">${esc(name)} 컴포넌트</h1>
+      <gyol-desktop-catalog></gyol-desktop-catalog>
       <div class="doc-controls"><input id="find-spec" type="search" placeholder="컴포넌트 검색" aria-label="컴포넌트 검색">
       ${screens.map(item=>`<a data-screen-link href="/?case=${item.id}&amp;view=live">${esc(screenName(item))} 보기 ↗</a>`).join('')}
       <gyol-feedback catalog data-screen="${screens[0].id}" data-label="${esc(name)}"></gyol-feedback></div>

@@ -1,6 +1,8 @@
 import * as coffee from './danawa/danawa-coffee-proof.ts';
 import * as game from './boardlife/boardlife-game-proof.ts';
 import * as branches from './secret-garden/secret-garden-branches-proof.ts';
+import * as poclanos from './poclanos/poclanos-study.ts';
+import * as siff from './siff/siff-study.ts';
 import * as fonts from './noonnu/noonnu-study.ts';
 import * as events from './dev-event/dev-event-study.ts';
 import * as outdoors from './jeju-olle/jeju-olle-study.ts';
@@ -10,11 +12,12 @@ import * as museum from './mmca/mmca-study.ts';
 import * as cinema from './megabox/megabox-study.ts';
 import * as travel from './visit-busan/visit-busan-study.ts';
 
-export const studies = {indie, fonts, events, outdoors, kongjak, museum, cinema, travel};
+export const studies = {poclanos, siff, fonts, indie, events, outdoors, kongjak, museum, cinema, travel};
 
 // Each list is scoped to a reviewed screen. A component being available in the library
 // does not mean it was present in every product. Preserve the service's display units.
 export const usage = {
+  ...poclanos.usage, ...siff.usage,
   ...fonts.usage, ...events.usage, ...outdoors.usage,
   ...kongjak.usage, ...indie.usage,
   ...museum.usage, ...cinema.usage, ...travel.usage,

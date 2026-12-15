@@ -69,7 +69,7 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
      return new Response(method==='HEAD'?null:screen?preview(screen):page(url,records,service),{headers:{
        'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen?"'self'":"'none'"}; form-action 'self'`
+       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen||(service&&url.searchParams.get('desktop')==='1')?"'self'":"'none'"}; form-action 'self'`
      }});
    }
    const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp)$/);

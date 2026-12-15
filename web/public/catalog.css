@@ -1,3 +1,4 @@
+.desktop-catalog :is(.mast,footer.bar,gyol-desktop-catalog){display:none}
 #choose-service {display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #service-picker {width:min(92vw,480px);padding:20px}
 #service-picker h2 {font-size:20px}

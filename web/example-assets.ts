@@ -44,7 +44,8 @@ async function sync(path:string){
   files[path]=hash;
   console.log(command,path);
 }
-await Promise.all(Array.from({length:4},async()=>{
+// Concurrent Wrangler processes can race when refreshing the same OAuth session.
+await Promise.all(Array.from({length:command==='push'?1:4},async()=>{
   for(let path=queue.shift();path;path=queue.shift())await sync(path);
 }));
 if(command==='push'){

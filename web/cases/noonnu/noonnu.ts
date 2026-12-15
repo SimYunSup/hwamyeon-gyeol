@@ -1,6 +1,7 @@
 import {LitElement,html,css,nothing} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import data from './noonnu-data.json' with {type:'json'};
+import related from './noonnu-related-data.json' with {type:'json'};
 
 const {cards,phrases,rows}=data;
 const example=phrases[0].replace('\n',' ');
@@ -131,10 +132,65 @@ class FontsLicense extends Control{
   `];
   render(){return html`<table><caption>라이선스 요약표</caption><thead><tr><th scope="col">카테고리</th><th scope="col">사용 범위</th><th scope="col">허용 여부</th></tr></thead><tbody>${rows.map(([type,use,allowed])=>html`<tr><th scope="row">${type}</th><td>${use}</td><td>${allowed}</td></tr>`)}</tbody></table>`}
 }
+const noonLink=(path:string,label:string)=>html`<a href=${new URL(path,'https://noonnu.cc').href} target="_blank" rel="noopener noreferrer">${label}</a>`;
+class SimilarFonts extends Control{
+  static styles=[style,css`
+    section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 20px}
+    a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
+    a:hover{background:#fff9dc}img{max-width:78%;max-height:31px;object-fit:contain}small{border:1px solid var(--line);padding:2px 6px}
+  `];
+  render(){return html`<h2>비슷한 폰트</h2><section>${related.related.map(([href,name,src])=>html`<a href=${href} target="_blank" rel="noopener noreferrer"><img alt=${name} src=${src}>${href.includes('/market/')?html`<small>마켓</small>`:nothing}</a>`)}</section>`}
+}
+class WebFontCode extends Control{
+  static styles=[style,css`
+    textarea{display:block;resize:vertical;min-height:200px;margin-top:10px;white-space:pre;width:100%;padding:16px;font:13px/1.6 Consolas,monospace;color:#172238;background:#f6f7f9;border:1px solid var(--line)}
+    output{font-size:13px}
+  `];
+  private async copy(){
+    const status=this.renderRoot.querySelector('output')!;
+    try{await navigator.clipboard.writeText(related.code);status.value='복사했습니다.'}
+    catch{this.renderRoot.querySelector('textarea')!.select();status.value='선택된 코드를 복사해 주세요.'}
+  }
+  render(){return html`<div class="row apart"><h2>웹폰트로 사용</h2><output aria-live="polite"></output><button class="box" @click=${this.copy}>코드 복사</button></div>
+    <textarea readonly aria-label="프리텐다드 웹폰트 CSS" .value=${related.code}></textarea>`}
+}
+class FontQuestions extends Control{
+  static styles=[style,css`
+    section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:22px;margin-top:18px}
+    img{width:100%;height:132px;object-fit:cover;margin-bottom:10px}
+    small{display:block;color:var(--sub);margin-bottom:6px}p{margin-top:10px}
+    p a{text-decoration:underline;text-underline-offset:3px}
+  `];
+  render(){return html`<div class="row apart"><h2>무슨 폰트?</h2>${noonLink('/search/프리텐다드/posts','더보기 →')}</div>
+    <p>용도별 가이드　${noonLink('/guides/video-subtitle-fonts','영상 자막')} · ${noonLink('/guides/app-web-ui-fonts','앱·웹사이트 화면')}</p>
+    <section>${related.questions.map(([id,src,title],i)=>html`<a href=${`https://noonnu.cc/posts/${id}`} target="_blank" rel="noopener noreferrer">
+      <img src=${src} alt=""><small>${['영상 자막','앱·웹 화면','온라인 이미지'][i]} · 답변 1개</small>${title}</a>`)}</section>`}
+}
+const serviceLinks=[
+  ['눈누',['무료 폰트 제보','/font_candidates/new'],['눈누 소개','/about'],['공지사항','/notices']],
+  ['눈누마켓',['입점 신청','/market/designer_requests/new#apply'],['폰트 둘러보기','/market'],['디자이너 둘러보기','/market/designers']],
+  ['서비스',['무슨 폰트?','/posts'],['손글씨 폰트 만들기','/studio/intro'],['폰트 도구','/tools'],['눈누 iOS 앱','https://apps.apple.com/kr/app/id6816680204']],
+  ['도움말',['자주 묻는 질문','/questions'],['폰트 가이드','/guides'],['이용약관','/user_agreement'],['개인정보처리방침','/privacy_agreement']],
+  ['소식·제휴',['눈누레터','https://maily.so/noonnu'],['Instagram','https://www.instagram.com/noonnu_official/'],['Facebook','https://www.facebook.com/projectnoonnu/'],['기업 광고 문의','/business_inquiries/new']],
+] as const;
 class Typeface extends Control{
-  static properties={text:{state:true},size:{state:true},weight:{state:true}};
-  declare text:string;declare size:number;declare weight:number;
-  constructor(){super();this.text='';this.size=24;this.weight=400}
+  static properties={text:{state:true},size:{state:true},weight:{state:true},playing:{state:true},dark:{type:Boolean,reflect:true}};
+  declare text:string;declare size:number;declare weight:number;declare playing:boolean;declare dark:boolean;
+  private animation=0;
+  constructor(){super();this.text='';this.size=24;this.weight=400;this.playing=false;this.dark=false}
+  private stop(){cancelAnimationFrame(this.animation);this.playing=false}
+  disconnectedCallback(){super.disconnectedCallback();this.stop()}
+  private play(){
+    if(this.playing){this.stop();return}
+    this.playing=true;
+    const start=performance.now();
+    const phase=Math.acos(1-2*(this.weight-45)/885);
+    const tick=(now:number)=>{
+      this.weight=Math.round(45+442.5*(1-Math.cos(phase+(now-start)*Math.PI/1800)));
+      this.animation=requestAnimationFrame(tick);
+    };
+    this.animation=requestAnimationFrame(tick);
+  }
   static styles=[style,layout,css`
     h1{font-weight:500;font-size:52px}.meta{margin:14px 0 28px;font-size:15px;gap:8px 24px;color:#424c5a}.meta b{color:#141925;margin-right:8px}
     .columns{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:4%}.tools{margin:14px 0}.tools gyol-fonts-phrase{flex:1 1 230px}.reset{color:#474f5c;text-decoration:underline;text-underline-offset:4px}
@@ -144,20 +200,51 @@ class Typeface extends Control{
     @container(max-width:1030px){.columns{gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}h1{font-size:42px}.meta{gap:8px 16px}.tools{gap:8px}.tools gyol-fonts-phrase{flex-basis:100%}}
     @container(max-width:940px){.sample{word-break:keep-all;text-wrap:balance}}
     @container(max-width:740px){.columns{grid-template-columns:1fr}.meta{margin-bottom:18px}}
+    .meta a{text-decoration:underline;text-underline-offset:4px}
+    .jump{display:flex;gap:8px 20px;flex-wrap:wrap;border-block:1px solid var(--line);margin:-6px 0 20px;padding:10px 0}
+    .jump button{font-weight:600}.jump button:hover{text-decoration:underline}
+    .resources>* ,gyol-fonts-questions{scroll-margin-top:72px}
+    .utilities{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:16px;padding:10px 14px;background:#f5f6f8;font-size:14px}
+    .utilities a:first-child{margin-right:auto}.utilities button{background:transparent}
+    .axis .row{margin:0 0 10px}.axis .box{font-size:14px;height:32px}
+    .resources{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:4%;border-top:1px solid var(--line);margin:32px 0;padding:24px 0}
+    footer{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:22px;margin-top:42px;padding:28px 0;border-top:1px solid var(--line)}
+    footer a{display:block;margin-top:9px;color:var(--sub);font-size:14px}
+    :host([dark]){background:#19191d;color:#fafafa;--sub:#ccc;--line:#484850}
+    :host([dark]) :is(.utilities,.axis,pre){background:#26262c}
+    :host([dark]) :is(.meta,.meta b,.reset,.utilities button){color:#eee}
+    :host([dark]) :is(.box,gyol-fonts-nav,gyol-fonts-axis,gyol-fonts-search,gyol-fonts-license,gyol-fonts-stepper,gyol-fonts-phrase,gyol-fonts-favorite,gyol-fonts-similar,gyol-fonts-webfont,gyol-fonts-questions){color:#111827;background:#fff}
+    :host([dark]) :is(gyol-fonts-license,gyol-fonts-similar,gyol-fonts-webfont,gyol-fonts-questions){padding:12px}
+    :host([dark]) .top{background:#fff}
+    @container(max-width:900px){.resources{grid-template-columns:minmax(0,1fr);gap:24px}.utilities{gap:12px}.utilities a:first-child{width:100%}}
   `];
   render(){const sample=(w:number)=>html`<p class="sample" style=${`--weight:${w}`}>${this.text||example}</p>`;
-    return html`<div class="row apart top"><gyol-fonts-nav></gyol-fonts-nav><gyol-fonts-search></gyol-fonts-search></div><main>
+    return html`<div class="utilities">${noonLink('/notices','아이폰·아이패드용 눈누 앱이 출시되었습니다')}
+      <button @click=${()=>this.dark=!this.dark}>${this.dark?'밝은 화면':'어두운 화면'}</button>
+      ${noonLink('/en/font_page/694','English')}${noonLink('/ja/font_page/694','日本語')}${noonLink('/users/sign_in','로그인')}
+      <button @click=${()=>this.renderRoot.querySelector('footer')!.focus()}>전체 서비스 ↓</button></div>
+    <div class="row apart top"><gyol-fonts-nav></gyol-fonts-nav><gyol-fonts-search></gyol-fonts-search></div><main>
     <div class="row apart"><h1>${main.name}</h1><div class="row"><a class="box primary" href=${main.url+'/go'} target="_blank" rel="noopener noreferrer">다운로드 페이지로 이동</a><gyol-fonts-favorite></gyol-fonts-favorite></div></div>
-    <div class="row meta"><span><b>제작</b>${main.creator}</span><span><b>형태</b>고딕</span><span><b>굵기</b>9가지</span><span><b>폰트 옵션</b>가변</span></div>
-    <div class="columns"><section style=${`--size:${this.size}px`}><div class="row apart"><h2>미리 써보기</h2><button class="reset" @click=${()=>{this.text='';this.size=24;this.weight=400}}>처음으로</button></div>
+    <div class="row meta"><span><b>제작</b>${main.creator}</span><span><b>조회수</b>5.35M</span><span><b>형태</b>고딕</span><span><b>굵기</b>9가지</span><span><b>폰트 옵션</b>가변</span>
+      ${noonLink('/index?search=기본+고딕','기본 고딕')}${noonLink('/index?search=문서용','문서용')}</div>
+    <nav class="jump" aria-label="상세 바로가기">${[['similar','비슷한 폰트'],['webfont','웹폰트로 사용'],['questions','무슨 폰트?']].map(([key,label])=>html`
+      <button @click=${()=>{const section=this.renderRoot.querySelector<HTMLElement>(`gyol-fonts-${key}`)!;section.focus({preventScroll:true});section.scrollIntoView({block:'start'})}}>${label} ↓</button>`)}</nav>
+    <div class="columns"><section style=${`--size:${this.size}px`}><div class="row apart"><h2>미리 써보기</h2><button class="reset" @click=${()=>{this.stop();this.text='';this.size=24;this.weight=400}}>처음으로</button></div>
     <div class="row tools"><gyol-fonts-phrase .value=${this.text} @pick=${(e:CustomEvent)=>this.text=e.detail}></gyol-fonts-phrase><gyol-fonts-stepper .value=${this.size} @pick=${(e:CustomEvent)=>this.size=e.detail}></gyol-fonts-stepper></div>
-    <div class="axis">${sample(this.weight)}<gyol-fonts-axis .value=${this.weight} @pick=${(e:CustomEvent)=>this.weight=e.detail}></gyol-fonts-axis></div>
+    <div class="axis"><div class="row apart"><strong>가변 축</strong><button class="box" @click=${this.play}>${this.playing?'멈추기':'움직여 보기'}</button></div>
+      ${sample(this.weight)}<gyol-fonts-axis .value=${this.weight} @pick=${(e:CustomEvent)=>{this.stop();this.weight=e.detail}}></gyol-fonts-axis></div>
     ${weights.map(w=>html`<div class=${this.weight===w?'weight picked':'weight'}>${sample(w)}<span>${w}</span></div>`)}</section>
     <aside><gyol-fonts-license></gyol-fonts-license><p class="hint">요약표는 참고용입니다. 이용 전에 저작권자에게 정확한 사용 범위를 확인하세요.</p>
     <h2>SIL 오픈 폰트 라이선스</h2><p>글꼴 단독 판매를 제외한 모든 상업적 행위 및 수정, 재배포가 가능합니다.</p>
     <a href="https://github.com/orioncactus/pretendard/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">제작자의 라이선스 원문</a>
-    <details><summary>미리보기에 사용한 폰트의 저작권 및 라이선스</summary><pre>${data.license}</pre></details></aside></div></main>`}
+    <details><summary>미리보기에 사용한 폰트의 저작권 및 라이선스</summary><pre>${data.license}</pre></details></aside></div>
+    <div class="resources"><gyol-fonts-similar tabindex="-1"></gyol-fonts-similar><gyol-fonts-webfont tabindex="-1"></gyol-fonts-webfont></div>
+    <gyol-fonts-questions tabindex="-1"></gyol-fonts-questions>
+    <footer tabindex="-1">${serviceLinks.map(([title,...links])=>html`<div><strong>${title}</strong>${links.map(([name,path])=>noonLink(path,name))}</div>`)}</footer></main>`}
 }
+customElements.define('gyol-fonts-similar',SimilarFonts);
+customElements.define('gyol-fonts-webfont',WebFontCode);
+customElements.define('gyol-fonts-questions',FontQuestions);
 customElements.define('gyol-fonts-nav',FontsNav);
 customElements.define('gyol-fonts-search',FontsSearch);
 customElements.define('gyol-fonts-stepper',FontsStepper);

@@ -32,7 +32,8 @@ function picker(index: number) {
 function stage(item: Example, view: string) {
   const screens = serviceFor(item).screens;
   const base = media(item);
-  const after = `${base}/after.webp?v=4`;
+  const before = `${base}/before.webp?v=5`;
+  const after = `${base}/after.webp?v=5`;
   const preview = `<gyol-playground id="playground" ${view==='live'?'':'hidden'} role="region" aria-label="미리보기">
     <div class="run-bar"><strong>${esc(item.name)} · ${esc(screenName(item))}</strong><button type="button" id="reset-demo">초기화</button></div>
     <div id="demo">${frame(item)}</div>
@@ -50,13 +51,13 @@ function stage(item: Example, view: string) {
     <gyol-comparison id="comparison" ${view==='compare'?'':'hidden'}>
       ${item.comparisonScope?`<p class="comparison-scope">부품 비교 · ${esc(item.comparisonScope.label)}<br>전체 화면은 미리보기에서 볼 수 있습니다.</p>`:''}
       <div class="case-sides">
-        <a href="${base}/before.webp" data-split="100">기존 화면</a>
+        <a href="${before}" data-split="100">기존 화면</a>
         <button type="button" data-split="50" title="반씩 보기">${icon('M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5')}<span>좌우로 끌어 비교</span></button>
         <a href="${after}" data-split="0">수정 제안</a>
       </div>
       <div class="case-frame">
         <img id="after" src="${after}" loading="lazy" alt="${esc(item.name)} 수정 제안">
-        <img id="before" src="${base}/before.webp" loading="lazy" alt="${esc(item.name)} 기존 화면">
+        <img id="before" src="${before}" loading="lazy" alt="${esc(item.name)} 기존 화면">
         <div class="case-divider" aria-hidden="true">${icon('m9 7-5 5 5 5m6-10 5 5-5 5')}</div>
         <input id="case-split" type="range" min="0" max="100" value="50" aria-label="기존 화면 비율" aria-valuetext="기존 화면 50%, 수정 제안 50%">
       </div>

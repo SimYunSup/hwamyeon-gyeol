@@ -1,6 +1,6 @@
 import {chromium,type Page} from 'playwright';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -10,7 +10,7 @@ const urls={fonts:'https://noonnu.cc/index',typeface:'https://noonnu.cc/font_pag
 type Screen=keyof typeof urls;
 const viewport={width:1440,height:1080};
 async function capture(page:Page,id:Screen,phase:'before'|'after'){
-  const png=await page.screenshot({animations:'disabled'});
+  const png=phase==='before'?readFileSync(`dist/${id}/relay.png`):await page.screenshot({animations:'disabled'});
   const encoded=await page.evaluate(async source=>{
     const image=new Image();image.src=source;await image.decode();
     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
@@ -19,7 +19,8 @@ async function capture(page:Page,id:Screen,phase:'before'|'after'){
   },'data:image/png;base64,'+png.toString('base64'));
   mkdirSync(`dist/${id}`,{recursive:true});
   writeFileSync(`dist/${id}/${phase}.webp`,Buffer.from(encoded,'base64'));
-  const selector=id==='fonts'?(phase==='before'?'.noon-page-fonts a[href^="/font_page"]':'gyol-fonts-card'):'input[type=range],table,tbody tr';
+  if(phase==='before')return;
+  const selector=id==='fonts'?'gyol-fonts-card':'input[type=range],table,tbody tr';
   console.log(id,phase,await page.locator(selector).evaluateAll(els=>els.map(e=>{
     const box=e.getBoundingClientRect();return [Math.round(box.top),Math.round(e.closest('.noon-page-fonts a')?.parentElement!.getBoundingClientRect().bottom??box.bottom)];
   })));
@@ -32,7 +33,7 @@ async function original(id:Screen){
     await document.fonts.ready;
     await Promise.all([...document.images].filter(e=>e.width&&e.getBoundingClientRect().y<innerHeight).map(e=>e.decode()));
   });
-  await capture(page,id,'before');return page;
+  return page;
 }
 async function source(){
   const [list,detail]=await Promise.all([original('fonts'),original('typeface')]);
@@ -72,7 +73,7 @@ async function source(){
   await Promise.all([list.close(),detail.close()]);
 }
 async function preview(id:Screen,temp:string){
-  const page=await browser.newPage({viewport,locale:'ko-KR',offline:true});
+  const page=await browser.newPage({viewport:{...viewport,height:id==='typeface'?2060:viewport.height},locale:'ko-KR',offline:true});
   page.on('pageerror',error=>{throw error});
   await page.setContent(`<!doctype html><html lang="ko"><body style="margin:0;padding:16px"><gyol-${id}></gyol-${id}></body></html>`);
   await page.addScriptTag({path:join(temp,'noonnu.js')});
@@ -83,7 +84,7 @@ async function preview(id:Screen,temp:string){
   for(const width of [1440,1080,815]){
     await page.setViewportSize({...viewport,width});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-    assert.ok((await page.locator('nav').boundingBox())!.height<80);
+    assert.ok((await page.getByRole('navigation',{name:'눈누 서비스'}).boundingBox())!.height<80);
     if(process.env.FONT_SHOTS)await page.screenshot({path:join(process.env.FONT_SHOTS,`${id}-${width}.png`),fullPage:true});
     if(id==='fonts'){
       const cards=page.locator('gyol-fonts-card');
@@ -122,6 +123,15 @@ async function preview(id:Screen,temp:string){
       assert.equal(await range.inputValue(),'400');
       assert.equal(await phrase.inputValue(),'');
       assert.equal(await page.locator('tbody tr').count(),7);
+      assert.equal(await page.locator('gyol-fonts-similar a').count(),10);
+      assert.equal(await page.locator('gyol-fonts-questions img').count(),3);
+      assert.match(await page.locator('gyol-fonts-webfont textarea').inputValue(),/font-weight: 45 930/);
+      await page.getByRole('button',{name:'움직여 보기'}).click();
+      await page.waitForFunction(()=>document.querySelector('gyol-typeface')!.shadowRoot!.querySelector('gyol-fonts-axis')!.shadowRoot!.querySelector('input')!.value!=='400');
+      await page.getByRole('button',{name:'멈추기'}).click();
+      await page.getByRole('button',{name:'처음으로'}).click();
+      await page.getByRole('button',{name:'전체 서비스'}).click();
+      assert.ok(await page.locator('footer a[href="https://noonnu.cc/tools"]').isVisible());
     }
     const star=page.locator('gyol-fonts-favorite button').first();
     await star.press('Space');assert.equal(await star.getAttribute('aria-pressed'),'true');
@@ -131,7 +141,20 @@ async function preview(id:Screen,temp:string){
   await page.close();
 }
 try{
-  if(!process.argv.includes('--after-only'))await source();
+  if(!process.argv.includes('--after-only')){
+    // Use manually reviewed Chrome relay screenshots, not ad-covered headless captures.
+    const page=await browser.newPage({offline:true});
+    for(const id of Object.keys(urls) as Screen[]){
+      if(process.argv.includes('--relay'))await capture(page,id,'before');
+      else {
+        const response=await fetch(`https://gyol.ethansup.net/media/${id}/before.webp`);
+        if(!response.ok||response.headers.get('content-type')!=='image/webp')throw Error(`${id}: 원본 캡처가 없습니다.`);
+        mkdirSync(`dist/${id}`,{recursive:true});
+        writeFileSync(`dist/${id}/before.webp`,new Uint8Array(await response.arrayBuffer()));
+      }
+    }
+    if(process.argv.includes('--refresh-data'))await source();
+  }
   if(!process.argv.includes('--before-only')){
     const temp=mkdtempSync('dist/fonts-');
     try{

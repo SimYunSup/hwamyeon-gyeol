@@ -34,6 +34,7 @@ export const siteNames:Record<ProfileId,string>={
   kbo:'kbo',aladin:'aladin',danawa:'danawa',boardlife:'boardlife',garden:'secret-garden',
   indie:'your-mind',cinema:'megabox',travel:'visit-busan',museum:'mmca',events:'dev-event',
   fonts:'noonnu',outdoors:'jeju-olle',kongjak:'kongjak',
+  poclanos:'poclanos',siff:'siff',
 };
 export function scriptFor(item: Example) {
   const {slug} = serviceFor(item);
@@ -80,7 +81,8 @@ export function library(form: string, current:number) {
   const start=(current-1)*pageSize;
   return `<gyol-case-library id="library" role="region" aria-labelledby="library-title">
     <div class="intro"><div><h1 id="library-title">사례 둘러보기</h1>
-      <p>국내 웹사이트의 원본과 개선안을 나란히 놓고, 화면을 이루는 부품을 기록합니다.</p></div>${form}</div>
+      <p>국내 웹사이트의 원본과 개선안을 나란히 놓고, 화면을 이루는 부품을 기록합니다.</p>
+      <p class="desktop-note"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="1"/><path d="M12 17v4m-5 0h10"/></svg>정확한 화면 비교와 컴포넌트 확인은 데스크톱을 권장합니다.</p></div>${form}</div>
     <div class="library-tools"><strong>서비스 ${services.length}개 <span>/</span> 화면 ${cases.length}개</strong>
       <gyol-layout-switch></gyol-layout-switch>
     </div>

@@ -44,6 +44,9 @@ body:has(dialog[open]) {overflow:hidden}
 .intro {align-items:flex-end;gap:32px}
 .intro h1 {font-size:clamp(36px,4.6vw,68px);letter-spacing:-.085em;line-height:1.12;font-weight:800}
 .intro p {font-size:16px;margin-top:16px;color:var(--muted);letter-spacing:-.035em}
+.intro .desktop-note {display:flex;align-items:flex-start;gap:7px;margin-top:9px;font-size:14px;color:var(--ink)}
+.desktop-note svg {flex:none;margin-top:2px}
+body:has(gyol-desktop-catalog[active]) {overflow:hidden}
 .library-tools {margin:42px 0 0;border-bottom:2px solid var(--ink);font-size:14px}
 .library-tools strong {font-weight:600;font-variant-numeric:tabular-nums}
 .library-tools strong span {margin-inline:6px;color:var(--line)}

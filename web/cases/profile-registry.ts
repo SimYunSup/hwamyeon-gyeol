@@ -1,3 +1,5 @@
+import {profile as poclanos} from './poclanos/poclanos-study.ts';
+import {profile as siff} from './siff/siff-study.ts';
 import {profile as fonts} from './noonnu/noonnu-study.ts';
 import {profile as events} from './dev-event/dev-event-study.ts';
 import {profile as outdoors} from './jeju-olle/jeju-olle-study.ts';
@@ -9,7 +11,7 @@ import {profile as travel} from './visit-busan/visit-busan-study.ts';
 
 // Data used by the interactive catalog, independent of the user's selections in the screen preview.
 export const profiles = {
-  fonts, events, outdoors, kongjak, indie, museum, cinema, travel,
+  poclanos, siff, fonts, events, outdoors, kongjak, indie, museum, cinema, travel,
   kbo: {
     name:'KBO',noun:'구단',subject:'구단명',color:'#002063',radii:[4,2,0,0],
     items:['LG 트윈스','한화 이글스','SSG 랜더스','삼성 라이온즈','NC 다이노스','KT 위즈','롯데 자이언츠','KIA 타이거즈','두산 베어스','키움 히어로즈'],

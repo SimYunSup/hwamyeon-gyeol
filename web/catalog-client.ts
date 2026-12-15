@@ -1,4 +1,5 @@
 import './examples.ts';
+import './desktop-catalog.ts';
 import './frames.ts';
 import './requests-client.ts';
 import styles from '../system/styles.css';
@@ -45,6 +46,9 @@ class ServicePicker extends HTMLElement {
 }
 class ComponentCatalog extends HTMLElement {
   connectedCallback(){
+    if(window.self!==window.top){
+      for(const a of this.querySelectorAll<HTMLAnchorElement>('a[href^="/"]'))a.target='_top';
+    }
     const search=this.querySelector<HTMLInputElement>('#find-spec')!;
     search.oninput=()=>this.filter(search.value);
     this.querySelector<HTMLElement>('aside nav')!.onclick=()=>{search.value='';this.filter('')};

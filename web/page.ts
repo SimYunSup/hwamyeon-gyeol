@@ -38,7 +38,7 @@ ${scripts.map(script=>`<script src="/${script}.js" defer></script>`).join('')}
 <script type="module" src="/${service?'catalog-client':'site'}.js"></script>
 ${detail ? '<link rel="stylesheet" href="/gallery.css">' : ''}
 ${detail ? '<link rel="stylesheet" href="/reasons.css"><script type="module" src="/gallery-client.js"></script>' : ''}</head>
-<body data-service="${service?.slug??''}">
+<body data-service="${service?.slug??''}"${service&&url.searchParams.get('desktop')==='1'?' class="desktop-catalog"':''}>
 <header class="mast"><div class="bar"><a href="/" class="word"><svg width="30" height="26" viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M0 0h9v28H0zM12 0h8v17h-8zM23 0h9v28h-9z"/><path fill="var(--accent)" d="M12 20h8v8h-8z"/></svg>화면결</a>
 <nav><a href="/" ${!service?'aria-current="page"':''}>사례 둘러보기</a><a href="${catalogLink}" ${service?'aria-current="page"':''}>컴포넌트</a><a href="/#reports">분석 기록</a>
 <button class="primary" id="apply" aria-haspopup="dialog">분석 신청 <span aria-hidden="true">↗</span></button></nav></div></header>
