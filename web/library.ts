@@ -4,11 +4,12 @@ import aladin from './aladin.json' with {type:'json'};
 import danawa from './danawa.json' with {type:'json'};
 import {esc} from './escape.ts';
 import type {ProfileId} from './profile.ts';
-import {additional,type Example} from './screens.ts';
+import {additional,studies,type Example} from './screens.ts';
 
 const byId = Object.fromEntries(archive.map(item=>[item.id,item]));
 export type Service = {slug:ProfileId; screens:Example[]};
 export const services:Service[] = [
+  ...Object.entries(studies).map(([slug,study])=>({slug:slug as ProfileId,screens:study.screens})),
   {slug:'kbo',screens:[clubs,byId.baseball]},
   {slug:'aladin',screens:[aladin,additional.books]},
   {slug:'danawa',screens:[danawa,additional.coffee]},
@@ -25,6 +26,8 @@ export function frame(item:Example, passive=false) {
 }
 
 export function scriptFor(item: Example) {
+  const {slug} = serviceFor(item);
+  if (Object.hasOwn(studies,slug)) return slug;
   return ['aladin','danawa','books','coffee','game'].includes(item.id) ? item.id : 'elements';
 }
 

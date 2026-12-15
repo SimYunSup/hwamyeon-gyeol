@@ -21,12 +21,12 @@ function row(...children:(Node|string)[]) {
 }
 
 function cover(title:string, index:number) {
-  if(service!=='boardlife' && service!=='kbo') {
+  if(customElements.get(`gyol-${service}-slide`)) {
     const slide=document.createElement(`gyol-${service}-slide`);
     slide.setAttribute('index',String(index));
     return slide;
   }
-  if(service==='kbo') return ds.card(node('strong',title),node('p',details[index]));
+  if(service!=='boardlife') return ds.card(node('strong',title),node('p',details[index]));
   const el = node('div',node('small',`보드게임 · ${details[index]}`),node('strong',title));
   el.className = 'cover';
   return el;

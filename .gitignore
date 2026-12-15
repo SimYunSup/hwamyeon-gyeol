@@ -10,15 +10,7 @@ node_modules/
 *.bundle
 /build/
 /dist/
-/web/public/site.js
-/web/public/elements.js
-/web/public/gallery-client.js
-/web/public/catalog-client.js
-/web/public/aladin.js
-/web/public/danawa.js
-/web/public/books.js
-/web/public/coffee.js
-/web/public/game.js
+/web/public/*.js
 /web/dist/
 .wrangler/
 .dev.vars*

@@ -28,6 +28,9 @@
     "danawa.ts",
     "coffee.ts",
     "game.ts",
+    "museum.ts",
+    "cinema.ts",
+    "travel.ts",
     "books.ts",
     "studies.ts"
   ]

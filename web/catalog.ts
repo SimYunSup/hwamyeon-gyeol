@@ -3,7 +3,7 @@ import {createTheme} from '../system/theme.ts';
 import {esc} from './escape.ts';
 import {frame,services,screenName,type Service} from './library.ts';
 import {profiles,type ProfileId} from './profile.ts';
-import {usage,type ScreenId} from './screens.ts';
+import {studies,usage,type ScreenId} from './screens.ts';
 import {componentSources} from '../system/observations.ts';
 
 type Spec = typeof components[number];
@@ -13,6 +13,9 @@ const references:Partial<Record<ProfileId,{label:string;url:string;components:st
   aladin:{label:'도서 상세 · 카드리뷰와 관련 행사',url:'https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=403216369',components:['carousel']},
 };
 const parts:Record<ProfileId,string[][]> = {
+  museum:studies.museum.parts,
+  cinema:studies.cinema.parts,
+  travel:studies.travel.parts,
   kbo:[],
   boardlife:[
     ['choice-group','추천 인원','인원별 체크박스로 여러 조건을 고릅니다.'],
@@ -73,7 +76,7 @@ export function catalog(service:Service) {
   ]);
   const featured:Spec[]=[
     ...(evidence.carousel ? [{...carousel,name:`${noun} 캐러셀`,group:'주요 컴포넌트',
-      description:slug==='kbo'?'홈 배너의 넘김 동작을 구단 카드에 적용한 예시입니다.':slug==='aladin'?'카드리뷰의 넘김 동작을 도서 표지에 적용한 예시입니다.':'화살표나 아래 점으로 관련 상품을 넘겨 봅니다.'}] : []),
+      description:slug==='kbo'?'홈 배너의 넘김 동작을 구단 카드에 적용한 예시입니다.':slug==='aladin'?'카드리뷰의 넘김 동작을 도서 표지에 적용한 예시입니다.':`화살표나 아래 점으로 ${noun} 목록을 넘겨 봅니다.`}] : []),
     ...parts[slug].map(([tag,label,description])=>({id:`gyol-${tag}`,name:label,description,group:'주요 컴포넌트'})),
   ];
   const full=screens.map(item=>({id:`gyol-${item.id}`,name:screenName(item),description:item.desc,group:'화면 미리보기'}));

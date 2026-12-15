@@ -1,6 +1,13 @@
+import * as museum from './museum-study.ts';
+import * as cinema from './cinema-study.ts';
+import * as travel from './travel-study.ts';
+
+export const studies = {museum, cinema, travel};
+
 // Each list is scoped to a reviewed screen. A component being available in the library
 // does not mean it was present in every product. Preserve the service's display units.
 export const usage = {
+  ...museum.usage, ...cinema.usage, ...travel.usage,
   clubs: ['button','card','modal','link','dataTable'],
   baseball: ['button','selection','select','link','dataTable'],
   aladin: ['button','radio','select','tabs','badge','link','rating','modal','dataTable'],
