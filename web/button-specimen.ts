@@ -182,6 +182,21 @@ function content(el:Element,to:HTMLElement){
   function pseudo(name:string){
     const s=style(el,name);
     if(!s.content.startsWith('"'))return;
+    if(s.content==='""'&&s.backgroundImage==='none'&&s.maskImage==='none'){
+      // Transparent hit targets and connecting lines aren't part of the glyph.
+      if(s.borderWidth==='0px'&&(s.backgroundColor===transparent||px(s.width)>2*px(s.height)))return;
+      if(s.width==='0px'&&s.height==='0px'){
+        // A solid caret uses three transparent borders, unlike a two-stroke chevron.
+        const sides=[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor];
+        if(sides.filter(color=>color!==transparent).length===1){
+          const caret=document.createElement('span');
+          caret.className='bg-caret';
+          caret.style.rotate=`${90*sides.findIndex(color=>color!==transparent)}deg`;
+          to.append(caret);
+          return;
+        }
+      }
+    }
     const shape=artwork(el,s);
     shape.textContent=s.content.slice(1,-1);
     to.append(shape);
