@@ -3,7 +3,6 @@ import {execFileSync} from 'node:child_process';
 import {createReadStream,createWriteStream,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
-import {createInterface} from 'node:readline';
 import {pipeline} from 'node:stream/promises';
 import {createGunzip,createGzip} from 'node:zlib';
 
@@ -73,12 +72,27 @@ async function pack(archive:string,files:Members){
   await pipeline(records(),createGzip(),createWriteStream(archive));
   return checksum(archive);
 }
+// JSONL records end at LF only. Node 24 readline also splits on U+2028 and
+// U+2029, both of which are valid unescaped characters in captured JSON strings.
+async function* archiveRecords(archive:string){
+  const input=createReadStream(archive).compose(createGunzip()).setEncoding('utf8');
+  let pending='';
+  for await(const chunk of input){
+    let start=0;
+    for(let end=chunk.indexOf('\n');end!==-1;end=chunk.indexOf('\n',start)){
+      yield pending+chunk.slice(start,end);
+      pending='';
+      start=end+1;
+    }
+    pending+=chunk.slice(start);
+  }
+  if(pending)yield pending;
+}
 async function fetchArchive(group:Group,archive:string,sha256:string){
   transfer('get',archive,sha256);
   if(await checksum(archive)!==sha256)throw Error(`${group}: 비공개 묶음 SHA-256 불일치`);
   const files:Members={};
-  const lines=createInterface({input:createReadStream(archive).pipe(createGunzip()),crlfDelay:Infinity});
-  for await(const line of lines){
+  for await(const line of archiveRecords(archive)){
     const [path,hash,value]:[string,string,string]=JSON.parse(line);
     if(Object.hasOwn(files,path)||groupOf(path)!==group)throw Error(`허용되지 않은 사례 경로: ${path}`);
     const bytes=Buffer.from(value,path.startsWith('cases/')?'utf8':'base64');
