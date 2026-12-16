@@ -38,7 +38,9 @@ test('결정 재개 시 병합으로 사라진 번호를 다른 후보에 적용
   const discussion = run('discuss', '1');
   assert.equal(discussion.status, 0, discussion.stderr);
   assert.doesNotMatch(discussion.stdout, /통합 액션|font-size|fingerprint/);
-  assert.deepEqual(JSON.parse(discussion.stdout).members.map((m: {component:string})=>m.component), ['ActionBar','ActionBar']);
+  const { members } = JSON.parse(discussion.stdout);
+  assert.deepEqual(members.map((m: {regions:{roles:string[]}[]})=>m.regions.flatMap(r=>r.roles)),
+    [['button','text'],['text','button']]);
   assert.equal(run('discuss', '2').status, 2);
   assert.equal(readFileSync(css, 'utf8'), '');
   assert.equal(run('approve', '3', '2').status, 2);

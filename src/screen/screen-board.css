@@ -54,7 +54,8 @@ small {
 }
 button,
 select,
-input {
+input,
+#storyDialog textarea {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -89,10 +90,12 @@ button.primary {
 button.primary:hover:enabled {
   background: #5041bf;
 }
+a:focus-visible,
 button:focus-visible,
 select:focus-visible,
 summary:focus-visible,
-input:focus-visible {
+input:focus-visible,
+#storyDialog textarea:focus-visible {
   outline: 3px solid #9383ff;
   outline-offset: 2px;
 }
@@ -317,7 +320,8 @@ progress::-webkit-progress-bar {
 progress::-webkit-progress-value {
   background: var(--violet);
 }
-.work {
+.work,
+#tokenPanel {
   margin-left: var(--rail);
   padding: 25px clamp(18px, 2.6vw, 44px) 56px;
   max-width: 1860px;
@@ -337,12 +341,10 @@ progress::-webkit-progress-value {
   font-size: 13px;
   margin-top: 4px;
 }
-#tokenCount {
-  background: var(--soft);
-  color: var(--violet);
-  padding: 1px 6px;
-  border-radius: 4px;
-  margin-left: 4px;
+a {
+  color: #5243af;
+  font-weight: 600;
+  text-underline-offset: 3px;
 }
 .tools {
   position: sticky;
@@ -633,6 +635,7 @@ article.derived {
   font-weight: 600;
 }
 .openDesign,
+.editStory,
 .compare,
 .split {
   font-size: 12px;
@@ -649,8 +652,41 @@ article.derived {
   justify-content: flex-end;
   flex-wrap: wrap;
 }
-.compare {
+.compare,
+.editStory:has(+ .compare[hidden]),
+#removeStory {
   margin-right: auto;
+}
+.story {
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.story b,
+.story p,
+.story dd {
+  white-space: pre-wrap;
+}
+.story h3,
+#storyDialog h3 {
+  margin-top: 6px;
+  color: #5243af;
+  font-weight: 600;
+}
+.story dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.story dt {
+  color: var(--sub);
+}
+.story dd {
+  margin: 0;
 }
 .comparing {
   grid-column: 1/-1;
@@ -759,6 +795,25 @@ button[data-action='rejected'] {
   height: 12px;
   border-radius: 50%;
 }
+.generations {
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.generation-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.generation-row section {
+  padding: 14px;
+  background: #f6f8fb;
+  border-radius: 8px;
+  min-width: 0;
+}
+.generation-row .sample {
+  margin: 10px 0;
+  overflow: auto;
+}
 .captured {
   max-width: 100%;
   max-height: 170px;
@@ -768,11 +823,9 @@ button[data-action='rejected'] {
   height: 50px;
   background: var(--line);
 }
-summary {
-  cursor: pointer;
-  padding: 4px 0;
-}
-.link-list summary {
+.observation-count { padding: 4px 0; }
+.evidence:empty { display: none; }
+.link-list strong {
   color: #5243af;
 }
 .work > small,
@@ -790,14 +843,20 @@ summary {
 .tokens .row {
   justify-content: space-between;
 }
+#tokenPanel,
+.ramp {
+  scroll-margin-top: var(--bar);
+}
+#tokenPanel nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0;
+}
 .ramp {
   padding: 12px 0;
 }
 .ramp h3 {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
   margin-bottom: 6px;
 }
 .steps {
@@ -811,7 +870,10 @@ summary {
   background: var(--paper);
   border-radius: 6px;
   font: 11px monospace;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+.stop small {
+  font: 12px/1.5 system-ui, sans-serif;
 }
 .stop i {
   display: block;
@@ -821,7 +883,11 @@ summary {
   margin: 5px 0;
 }
 .measured {
-  border-bottom: 3px solid var(--violet);
+  box-shadow: inset 0 -3px var(--violet);
+}
+.measured small {
+  color: #5243af;
+  font-weight: 700;
 }
 dialog {
   color: var(--ink);
@@ -851,8 +917,39 @@ dialog::backdrop {
   border-radius: 8px;
   border: 1px solid var(--line);
 }
-#mergeDialog .actions {
+#mergeDialog .actions,
+#storyDialog .actions {
   margin-top: 18px;
+}
+#storyDialog {
+  width: min(600px, 94vw);
+}
+#storyDialog label {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#storyDialog textarea,
+#storyDialog input {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #c6c7d6;
+  border-radius: 7px;
+  padding: 8px;
+  font-weight: 400;
+  resize: vertical;
+}
+.story-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  column-gap: 12px;
+}
+#storyError,
+#removeStory {
+  color: #ab3550;
 }
 #design {
   width: min(960px, 95vw);
@@ -938,7 +1035,8 @@ pre {
   :root {
     --rail: 178px;
   }
-  .work {
+  .work,
+  #tokenPanel {
     padding: 18px;
   }
   .steps {
@@ -990,9 +1088,14 @@ pre {
   #pages span {
     overflow: visible;
   }
-  .work {
+  .work,
+  #tokenPanel {
     margin: 0;
     padding: 14px;
+  }
+  #tokenPanel,
+  .ramp {
+    scroll-margin-top: 0;
   }
   .tools {
     top: 0;

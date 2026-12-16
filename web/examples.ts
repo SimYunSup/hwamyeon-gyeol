@@ -6,7 +6,7 @@ import {profiles,type ProfileId} from './cases/profile-registry.ts';
 import {offlineUrl,screens as indieScreens} from './cases/your-mind/your-mind-study.ts';
 
 const service=document.body.dataset.service as ProfileId;
-const screens=Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-screen-link]'),link=>({name:link.textContent!.replace(' 보기 ↗',''),href:link.href}));
+const screenLinks=()=>Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-screen-link]'),link=>({name:link.textContent!.replace(' 보기 ↗',''),href:link.href}));
 const {items,details,noun,subject,info,choices:options,filters}=profiles[service];
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K, ...children:(Node|string)[]) {
@@ -53,22 +53,6 @@ function sortedList() {
 }
 
 const examples = {
-  button() {
-    if(service==='indie'){
-      const status=node('output');
-      let count=0;
-      return row(ds.button('장바구니 담기',{variant:'outline',onClick:()=>{
-        status.value=`미리보기 장바구니 · ${items[0]} ${++count}권`;
-      }}),status);
-    }
-    const labels:Partial<Record<ProfileId,string>>={
-      kbo:'구단 정보',aladin:'도서 정보',danawa:'상품 정보',boardlife:'게임 정보',
-      garden:'테마 안내',cinema:'예매',museum:'전시 정보',travel:'상세정보',
-    };
-    const label=labels[service]??`${noun} 정보`;
-    const dialog=ds.modal({id:'button-info',title:items[0],content:node('p',info)});
-    return html`${row(ds.button(label,{onClick:()=>dialog.showModal()}))}${dialog}`;
-  },
   toggleSwitch() {
     const preview = node('div');
     const set = (enabled:boolean) => {preview.textContent = enabled ? `${items[0]} · ${details[0]}` : items[0];};
@@ -158,12 +142,13 @@ const examples = {
   ratingInput() { return ds.ratingInput(`${noun}에 별점 주기`,0,undefined,service==='boardlife'?{count:10,max:10}:{}); },
   link() {
     if(service==='indie')return html`<nav class="row"><a href=${offlineUrl} target="_blank" rel="noopener noreferrer">오프라인 책방</a></nav>`;
-    return html`<nav class="row" aria-label="화면 예시">${screens.map(s=>html`<a href=${s.href}>${s.name}</a>`)}</nav>`;
+    return html`<nav class="row" aria-label="화면 예시">${screenLinks().map(s=>html`<a href=${s.href}>${s.name}</a>`)}</nav>`;
   },
   cardLink() {
-    return row(...screens.map(s=>ds.cardLink(s.href,[s.name,node('span','→')])));
+    return row(...screenLinks().map(s=>ds.cardLink(s.href,[s.name,node('span','→')])));
   },
   linkDropdown() {
+    const screens=screenLinks();
     return row(ds.linkDropdown('다른 화면 보기',screens[0].href,screens));
   },
   tabs() {
@@ -199,7 +184,7 @@ const examples = {
     return html`${steps}${row(prev,next)}`;
   },
   carousel() {
-    if(service==='kbo') return html`<gyol-clubs carousel></gyol-clubs>`;
+    if(service==='kbo') return html`<gyol-kbo-carousel></gyol-kbo-carousel>`;
     if(service==='museum') return html`<gyol-museum-gallery artworks-only></gyol-museum-gallery>`;
     if(service==='travel') return html`<gyol-travel-gallery></gyol-travel-gallery>`;
     const display = (size:number) => ds.carousel(`${noun} 둘러보기`,items.map(cover),size);
@@ -228,8 +213,6 @@ const examples = {
     return html`<details><summary>${noun} 안내</summary><p>${info}</p></details>`;
   },
   rating() {
-    if (service==='garden') return html`${[2,3,5].map(value=>html`<gyol-garden-rating value=${value}></gyol-garden-rating>`)}`;
-    if (service==='danawa') return html`<gyol-danawa-rating></gyol-danawa-rating>`;
     if (service==='boardlife') return html`<gyol-game-rating></gyol-game-rating>`;
     return row('평균 평점',ds.rating('평균 평점',9.3));
   },
@@ -295,7 +278,7 @@ const examples = {
     const loading = ds.spinner('목록을 불러오는 중');
     return html`${row(ds.toggleSwitch('로딩 표시',true,on => {loading.hidden = !on;}))}${loading}`;
   },
-} satisfies Record<keyof typeof ds | 'link' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'inputGroup' | 'disclosure' | 'snackbar', () => unknown>;
+} satisfies Record<Exclude<keyof typeof ds,'button'|'buttonSizes'> | 'link' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'inputGroup' | 'disclosure' | 'snackbar', () => unknown>;
 
 class GyolExample extends LitElement {
   static properties = {component:{type:String}};
@@ -317,7 +300,6 @@ class GyolExample extends LitElement {
     .choice input { width:18px; height:18px; margin:0; accent-color:var(--ds-brand); }
     .ds-input-group { padding-inline-end:4px; border-radius:var(--ds-field-radius,var(--ds-radius-sm)); }
     .ds-card { padding:var(--ds-space-4); }
-    .ds-badge { cursor:default; }
     .ds-tooltip, .ds-link-dropdown { max-width:100%; }
     .ds-pagination { gap:4px; }
     .ds-steps li + li::before { width:12px; }

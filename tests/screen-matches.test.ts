@@ -16,6 +16,46 @@ function capture(name: string, behavior?: ExtractionEvidence, count = 1) {
   return { name, snapshot };
 }
 
+test('같은 동작이라도 세대가 다른 사용처는 대조만 하고 자동·수동으로 합치지 않는다', () => {
+  const a = capture('목록', observed('card', 'list'));
+  const b = capture('상세', observed('card', 'detail'));
+  const task = '도서 담기';
+  a.snapshot.groups[0].generation = { kind: 'legacy', task, revision: 'v1', source: 'List', reason: '교체 전' };
+  b.snapshot.groups[0].generation = { kind: 'modern', task, revision: 'v2', source: 'Detail', reason: '교체 후' };
+  const input = compileScreen(combineScreens([a, b]));
+  assert.deepEqual(input.generations.tasks[task].legacy.groups, [0]);
+  assert.deepEqual(input.generations.tasks[task].modern.groups, [1]);
+  const review = createReview(input);
+  assert.deepEqual(review.rows.map(r => review.candidates[r.sources[0]].generation), ['legacy', 'modern']);
+  assert.throws(() => review.merge([0, 1], task), /동일 후보/);
+  b.snapshot.groups[0].generation.revision = '';
+  assert.throws(() => compileScreen(b.snapshot), /세대/);
+});
+
+test('옛 부품과 새 부품이 섞인 조합과 세대가 확인되지 않은 조합을 구분한다', () => {
+  const { snapshot } = capture('목록');
+  const source = { task: '도서 담기', source: 'List', reason: '호출부 확인' };
+  snapshot.variants[0].generation = { ...source, kind: 'legacy', revision: 'v1' };
+  assert.deepEqual(compileScreen(snapshot).generations.byGeneration.unknown.groups, [0]);
+  snapshot.variants[1].generation = { ...source, kind: 'modern', revision: 'v2' };
+  const input = compileScreen(snapshot);
+  assert.deepEqual(input.generations.byGeneration.mixed.groups, [0]);
+  assert.equal(input.candidates[0].generation, 'mixed');
+  assert.equal(input.branches.candidates.find(c => c.controlRole === 'button')?.generation, 'modern');
+});
+
+test('같은 문구의 스타일 차이는 개편 증거가 아니다', () => {
+  const { snapshot } = capture('목록');
+  const sample = { width: 50, height: 30, runs: [
+    { text: '구매', x: 0, y: 0, height: 20, weight: 400, size: 14, spacing: 0 },
+  ] };
+  snapshot.variants[1].sample = sample;
+  snapshot.variants.push({ ...snapshot.variants[1], style: { color: 'red' } });
+  const { generations } = compileScreen(snapshot);
+  assert.deepEqual(generations.differences, [{ role: 'button', label: '구매', variants: [1, 2], changed: ['color'] }]);
+  assert.deepEqual(generations.byGeneration.unknown.variants, [0, 1, 2]);
+  assert.deepEqual(generations.tasks, {});
+});
 test('시각적으로 다른 동일 계약을 합쳐도 실측 스타일과 화면 출처를 각각 보존한다', () => {
   const a = capture('목록', observed('card', 'list'));
   const b = capture('상세', observed('card', 'detail'));

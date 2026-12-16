@@ -1,0 +1,48 @@
+.board-mode {display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;background:var(--paper)}
+.board-mode button {border:0;background:transparent;color:var(--sub);white-space:nowrap}
+.board-mode button[aria-pressed=true] {background:var(--ink);color:white}
+#inventory {--green:#136951;--mint:#e7f5ee;background:white;min-height:calc(100vh - var(--bar))}
+.inventory-body {margin-left:var(--rail);padding:28px clamp(20px,3vw,54px) 72px;max-width:1740px}
+.inventory-rail {position:fixed;inset:var(--bar) auto 0 0;overflow:auto;width:var(--rail);padding:26px 14px 40px;border-right:1px solid var(--line);background:white;scrollbar-width:thin}
+#inventorySearch {width:100%;border:1px solid var(--line);border-radius:8px;height:38px;background:#fafafb;padding:0 12px;margin-bottom:13px;font-size:13px}
+.inventory-rail button,.inventory-rail [data-section]>strong {display:flex;align-items:center;gap:6px;padding:6px 10px;width:100%;font-size:13px;background:none;border:none;color:var(--sub);text-align:left}
+.inventory-rail button {cursor:pointer}
+.inventory-rail [data-section]>strong {font-size:14px;font-weight:650;color:var(--ink);padding-block:10px}
+.inventory-rail nav button {padding-left:26px}
+.inventory-rail b {margin-left:auto;color:var(--sub);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.inventory-rail button[aria-pressed=true] {background:var(--mint);color:var(--green);font-weight:700}
+#inventory h2 {display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.045em}
+#inventory h2 small {font-size:14px;font-weight:500}
+#inventoryGrid section {margin-top:30px}
+.inventory-cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,218px),1fr));gap:14px;margin-top:12px}
+.inventory-card {display:flex;min-width:0;flex-direction:column;align-items:stretch;gap:12px;padding:12px;text-align:left;border-radius:13px;background:white;color:var(--ink);font-size:15px}
+button.inventory-card:hover:enabled {background:white;border-color:var(--green);box-shadow:0 4px 15px #194f3910}
+.inventory-thumb {display:grid;place-items:center;height:128px;padding:10px;border-radius:8px;background:#f6f7f8;color:var(--sub);font-size:12px;overflow:hidden}
+.inventory-thumb img {max-height:108px;max-width:100%;min-width:0;object-fit:contain;filter:drop-shadow(0 1px 4px #17223b12)}
+.inventory-name {display:flex;align-items:center;gap:7px}
+.inventory-name:before {content:'';width:7px;height:7px;border-radius:50%;background:#9397a5;flex:none}
+.pictured .inventory-name:before {background:var(--green)}
+.inventory-name small {margin-left:auto;font-size:12px;font-weight:400}
+.inventory-variants {display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.inventory-variants span {max-width:100%;font-size:12px;font-weight:500;color:#444858;background:#f3f4f5;border-radius:5px;padding:3px 7px;overflow-wrap:anywhere}
+.inventory-variants code {font:11px ui-monospace,Consolas,monospace;color:var(--sub);margin-left:5px;letter-spacing:0}
+#inventoryDetail {width:min(820px,94vw);padding:23px;max-height:90dvh;border:0;border-radius:14px;color:var(--ink)}
+#inventoryDetail::backdrop {background:#13172d66}
+#inventoryFull {display:grid;place-items:center;background:var(--paper);border-radius:10px;padding:20px;margin:16px 0;min-height:132px;overflow:auto;max-height:50vh}
+#inventoryFull img {max-width:100%;object-fit:contain}
+#inventoryMeta {font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600;margin-bottom:6px}
+#inventoryReview {margin-top:14px}
+#inventorySample,#inventorySource {max-width:100%}
+.capture-mode {color:var(--green)}
+@media(min-width:821px) and (max-width:1120px){.topbar{gap:12px;padding-right:12px}.brand{width:auto}.crumb{max-width:17vw}.crumb #project{max-width:100%}}
+@media(max-width:820px){
+  .inventory-rail {width:100%;position:static;border-right:0;border-bottom:1px solid var(--line);padding:12px 16px 4px}
+  #inventoryNav {display:flex;gap:6px;overflow-x:auto;padding:4px 0}#inventoryNav [data-section]{flex:none}
+  #inventoryNav [data-section]>strong,#inventoryNav [data-section] button[data-kind]{display:none}.inventory-rail nav button{gap:10px;padding:7px}
+  #inventoryAll {width:auto;display:inline-flex}.inventory-body{padding:18px 16px 50px;margin:0}
+  #inventorySearch {width:calc(100% - 96px);margin:0 6px 6px 0}#inventory h1{font-size:22px}
+  .inventory-cards {grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:10px}
+  .inventory-card {padding:9px;font-size:14px;gap:9px}.inventory-thumb{height:102px}.inventory-thumb img{max-height:82px}
+  .board-mode {order:3}.file-actions {order:4}.board-mode button{font-size:12px;padding:6px 8px}
+}
+@media(max-width:560px){.topbar .crumb{max-width:25vw}.inventory-name{flex-wrap:wrap}.inventory-card{border-radius:9px}}

@@ -3,6 +3,7 @@ import {deliver} from './notify.ts';
 import {page} from './page.ts';
 import {cases,services,preview,catalogUrl,catalogForHost,screenName} from './library.ts';
 import {feedbackKinds,feedbackViews,type Feedback} from './feedback-model.ts';
+import {comparisonFiles,modelFor} from './cases/models.ts';
 
 interface Env {
  DB:D1Database;
@@ -59,26 +60,27 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
    }
    if(pathname==='/components'){
      const item=cases.find(c=>c.id===url.searchParams.get('case'))??cases[0];
-     return Response.redirect(origin+catalogUrl(item),302);
+     return Response.redirect(origin+catalogUrl(item,modelFor(item.id,url.searchParams.get('model'))),302);
    }
    const service=services.find(s=>pathname===`/components/${s.slug}`);
    const screen=cases.find(c=>pathname===`/preview/${c.id}`);
    if(pathname==='/'||service||screen){
      const records=pathname==='/'&&method==='GET' ? (await db.prepare("SELECT id,host,updated,report FROM requests WHERE state='published' ORDER BY updated DESC LIMIT 100")
        .all<{id:string;host:string;updated:number;report:string}>()).results : [];
-     return new Response(method==='HEAD'?null:screen?preview(screen):page(url,records,service),{headers:{
+     return new Response(method==='HEAD'?null:screen?preview(screen,url.searchParams.get('model')):page(url,records,service),{headers:{
        'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen||(service&&url.searchParams.get('desktop')==='1')?"'self'":"'none'"}; form-action 'self'`
+       'Content-Security-Policy':`default-src 'self'; img-src 'self' data:; font-src 'self' data:; ${screen||service?"media-src 'self' data:; ":''}style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors ${screen||(service&&url.searchParams.get('desktop')==='1')?"'self'":"'none'"}; form-action 'self'`
      }});
    }
-   const media=pathname.match(/^\/media\/([a-z]+)\/((?:before|after)\.webp)$/);
-   if(media&&cases.some(c=>c.id===media[1])){
+   const media=pathname.match(/^\/media\/([a-z]+)\/([a-z-]+\.webp)$/);
+   if(media&&cases.some(c=>c.id===media[1])&&comparisonFiles(media[1]).includes(media[2])){
      const key=media[1]+'/'+media[2];
      const file=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
      if(!file)return missing();
      const headers={'Content-Type':'image/webp',
-       'Cache-Control':'public, max-age=3600',ETag:file.httpEtag,'X-Content-Type-Options':'nosniff'};
+       'Cache-Control':url.hostname==='127.0.0.1'||url.hostname==='localhost'?'no-store':'public, max-age=3600',
+       ETag:file.httpEtag,'X-Content-Type-Options':'nosniff'};
      if('body' in file)return new Response(file.body as ReadableStream,{headers});
      return new Response(null,{headers,status:method==='HEAD'?200:304});
    }

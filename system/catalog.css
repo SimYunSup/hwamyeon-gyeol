@@ -111,6 +111,26 @@ code {
 #hex {
   width: 96px;
 }
+#brand-scale {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  white-space: pre-line;
+  text-align: center;
+  font: 12px/1.8 var(--ds-font);
+}
+#brand-scale span {
+  padding: 10px 0;
+}
+@media (max-width: 960px) {
+  #brand-scale {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  #brand-scale {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
 .palette {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

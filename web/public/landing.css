@@ -1,0 +1,115 @@
+.home main {width:min(1350px,92%)}
+.home .mast nav,.home .address,.home .address button,.home #quick-url::placeholder,.home footer.bar {font-size:16px}
+.welcome {display:grid;grid-template-columns:minmax(0,1fr) minmax(352px,33%);gap:7%;align-items:center;padding:clamp(38px,4vw,62px) 0}
+.welcome h1 {font-size:clamp(48px,5.15vw,78px);letter-spacing:-.06em;line-height:1.2;font-weight:750}
+.welcome p {font-size:clamp(18px,1.5vw,22px);margin-top:18px;line-height:1.6;max-width:33em;text-wrap:pretty}
+.welcome-actions {display:grid;grid-template-columns:auto auto;align-items:center;justify-content:space-between;gap:24px 12px;font-size:18px;font-weight:650}
+.welcome-actions>a {white-space:nowrap}
+.welcome-actions .repository {padding:13px 17px;font-size:17px;gap:11px}
+.welcome-actions .repository svg {width:22px;height:22px}
+.welcome-actions .repository svg:last-child {width:18px}
+.welcome-actions .address {grid-column:1/-1;font-weight:400}
+.landing-intro {border-bottom:1px solid var(--ink);padding-bottom:clamp(24px,2.8vw,44px)}
+.welcome {border-bottom:1px solid var(--ink)}
+.workflow {padding:clamp(26px,3.4vw,48px) 0;border-bottom:1px solid var(--ink);margin:0 0 clamp(30px,4vw,60px)}
+.workflow>svg {width:100%;display:block;aspect-ratio:1304/389}
+.workflow text {text-anchor:middle;font:700 18px Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;letter-spacing:-.035em;fill:var(--ink)}
+.workflow .flow-title {font-size:19px;fill:currentColor;paint-order:stroke;stroke-width:12;stroke-linejoin:round}
+.flow-node rect {stroke:currentColor;stroke-width:1.6;fill:white}
+.flow-node .flow-detail {font-size:16px;font-weight:500;fill:#404549}
+.flow-output rect {fill:currentColor}
+.workflow .flow-output text {fill:white}
+.flow-path {fill:none;stroke:#333732;stroke-width:1.7;stroke-linejoin:round}
+.flow-back {stroke-dasharray:5 4}
+.workflow .flow-return {font-size:15px;font-weight:600}
+.flow-narrow {display:none}
+@media(max-width:900px){
+  .workflow>svg {aspect-ratio:408/943;max-width:480px;margin:auto}
+  .flow-wide {display:none}
+  .flow-narrow {display:block}
+  .workflow .flow-narrow .flow-detail {font-size:15px}
+}
+.component-map {width:min(100%,1140px);margin:auto}
+.component-map figcaption,.map-layout {display:grid;grid-template-columns:1096fr 304fr 920fr;position:relative}
+.component-map figcaption {font-size:19px;font-weight:700;margin-bottom:18px}
+.component-map figcaption span+span {grid-column:3;padding-left:6%}
+.component-map svg,.brief svg {display:block;width:100%;height:auto}
+.map-source {display:block;min-width:0;outline:1px solid var(--line)}
+.map-source rect,.leaders path {fill:none;stroke:var(--accent);stroke-width:1.4px;vector-effect:non-scaling-stroke}
+.map-source circle,.leaders circle {fill:var(--accent)}
+.map-source text {fill:var(--paper);font-size:36px;font-weight:700}
+.map-index {display:none}
+.component-map .leaders {position:absolute;inset:0;pointer-events:none}
+.map-items {grid-column:3;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));min-width:0}
+.extracted {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(5px,.85vw,12px);min-width:0;padding-left:6%}
+.extracted>a {font-size:clamp(16px,1.45vw,20px);letter-spacing:-.04em;font-weight:650}
+.extracted>a:hover {color:var(--accent)}
+.extracted>a span {display:none}
+.map-demo {width:100%;min-width:0}
+.map-demo gyol-aladin-astra-button+gyol-aladin-astra-button {margin-left:8px}
+.map-demo gyol-aladin-astra-price {--price-size:26px}
+.chapter nav a,.more-head>a {font-size:17px;font-weight:650}
+.chapter a:hover,.other-cases a:hover {color:var(--accent);text-underline-offset:5px}
+#designs {margin-top:clamp(48px,5vw,80px);scroll-margin-top:24px}
+.study-head,.more-head {display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:22px}
+.study-head h2,.other-cases h2 {font-size:clamp(30px,3vw,44px);line-height:1.25;letter-spacing:-.05em}
+.study-head span {font-size:18px;font-weight:600}
+gyol-study-scroll {display:block;position:relative;--stacked:0;--stage-size:min(45vw,660px,80svh);margin-top:24px}
+.study-stage {position:absolute;top:0;right:0;width:56%;height:var(--stage-size);z-index:2;will-change:transform;background:var(--paper)}
+.study-window {display:block;position:relative;overflow:hidden;isolation:isolate;height:100%;border:1px solid var(--line);background:white}
+.study-slide {position:absolute;top:0;left:-25%;width:150%;aspect-ratio:1680/1570;transform:translateY(-15%);opacity:0;pointer-events:none;background:white}
+.study-slide img {display:block;width:100%;height:auto}
+.study-slide iframe {display:block;border:0;transform:scale(var(--preview-scale));transform-origin:top left}
+.study-slide:first-child {opacity:1}
+.study-window:hover {border-color:var(--ink)}
+.study-steps {width:40%}
+.chapter {min-height:max(75svh,calc(var(--stage-size) + 60px));display:flex;align-items:center;padding-block:42px;scroll-margin-top:10svh}
+.chapter>div {min-width:0;width:100%}
+.chapter+.chapter {border-top:1px solid var(--line)}
+.chapter h3 {font-size:clamp(32px,3.2vw,48px);letter-spacing:-.055em;line-height:1.2}
+.chapter p {font-size:clamp(18px,1.45vw,22px);margin-top:13px;line-height:1.55;text-wrap:pretty}
+.chapter nav {display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap;margin-top:20px}
+.chapter nav a:first-child {color:var(--accent)}
+.live-part {margin-top:24px;min-width:0}
+.brief .live-part {max-width:514px}
+.other-cases {margin-block:clamp(60px,7vw,108px) 64px}
+.other-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:24px}
+.other-grid .canvas {aspect-ratio:1.35;height:auto;pointer-events:none}
+.other-grid h3 {margin-top:14px;font-size:20px;font-weight:650}
+.page-link {display:block}.page-link:hover .canvas {border-color:var(--ink)}
+.home #reports:not(:target) {display:none}
+@media(max-width:1130px){.chapter nav{gap:10px 14px}.chapter nav a{font-size:16px}}
+@media(min-width:821px) and (max-width:1100px){
+  .extracted {gap:4px}
+  .map-demo {zoom:.85}
+}
+@media(max-width:820px){
+  .component-map {max-width:520px}
+  .map-layout {display:block}
+  .component-map figcaption {display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:16px}
+  .component-map figcaption span+span {padding:0}
+  .component-map .leaders {display:none}
+  .map-index {display:inline}
+  .map-source rect {stroke-width:1px}
+  .map-items {display:block;margin-top:22px}
+  .extracted {padding:16px 0;border-top:1px solid var(--line);gap:10px}
+  .extracted>a {display:flex;align-items:center;gap:7px}
+  .extracted>a span {display:grid;place-items:center;border-radius:50%;width:21px;aspect-ratio:1;background:var(--accent);color:var(--paper);font-size:14px;line-height:1}
+}
+@media(max-width:900px){
+  .welcome{grid-template-columns:1fr;gap:24px}.welcome p{max-width:none}.welcome-actions{grid-template-columns:auto auto minmax(0,1fr);gap:18px}.welcome-actions .address{grid-column:auto;margin-left:12px}
+  gyol-study-scroll{--stacked:1;--stage-size:min(57vw,38svh);padding-top:var(--stage-size);margin-top:0}
+  .study-stage{width:100%;padding:10px 0}.study-steps{width:100%}.chapter{min-height:calc(100svh - var(--stage-size));padding-block:32px;scroll-margin-top:var(--stage-size)}
+  .chapter>div{max-width:640px;margin:auto}.chapter h3{font-size:34px}.chapter .live-part{margin-top:20px}
+  .chapter .live-part{scroll-margin-top:var(--stage-size)}.other-grid{gap:16px}.other-grid h3{font-size:17px}
+}
+@media(max-width:680px){
+  .home .mast nav{font-size:14px;gap:12px}.welcome{padding-block:28px}.welcome h1{font-size:clamp(34px,9vw,48px)}.welcome p{font-size:17px;margin-top:12px}.welcome-actions{grid-template-columns:auto auto;gap:16px;font-size:16px}.welcome-actions .address{grid-column:1/-1;margin:0}.welcome-actions .repository{font-size:16px;gap:8px;padding:11px 14px}.welcome-actions .repository svg:last-child{display:none}
+  .study-head{gap:8px;padding-bottom:15px;align-items:baseline}.study-head span{font-size:16px}.chapter h3{font-size:29px}.chapter p{font-size:18px}.chapter nav{gap:12px 16px}.chapter nav a{font-size:16px}
+  .other-grid{grid-template-columns:minmax(0,1fr);gap:28px}.other-grid h3{margin-top:8px;font-size:18px}.more-head{padding-bottom:16px}
+}
+@media(max-width:540px){.home .mast nav{font-size:13px;gap:9px}.home footer.bar{font-size:15px}.welcome h1{font-size:clamp(26px,9vw,48px)}}
+@media(max-width:365px){
+  .welcome-actions {column-gap:6px;font-size:14px}
+  .welcome-actions .repository {font-size:14px;gap:6px;padding:11px 10px}
+}

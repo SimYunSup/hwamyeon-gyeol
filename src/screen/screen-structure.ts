@@ -1,6 +1,6 @@
 import type { Snapshot } from './observe-screen.ts';
 import type { Candidate } from './screen-review.ts';
-import { groupKind } from './screen-review.ts';
+import { groupKind } from './screen-inventory.ts';
 
 export type Strategy = 'primitive' | 'composite' | 'slot' | 'hybrid' | 'managed' | 'layered';
 interface Region {
@@ -29,9 +29,9 @@ export interface Plan {
 const components: Record<string, string> = {
   card: 'CardRow',
   form: 'FormFields',
-  search: 'SearchBar',
   menu: 'LinkMenu',
-  toolbar: 'ActionBar',
+  toolbar: 'ControlGroup',
+  buttonGroup: 'ButtonGroup',
   section: 'ContentSection',
   media: 'MediaLink',
   navigation: 'Navigation',
@@ -52,10 +52,20 @@ const definitions: Record<string, [string, string?]> = {
   text: ['텍스트', 'string'],
   button: ['버튼'],
   link: ['링크'],
+  meter: ['측정 막대', '{ label: string; min: number; max: number; value: number }'],
+  progress: ['진행 막대', '{ label: string; max: number; value?: number }'],
+  statusHistoryBar: ['상태 이력 막대', '{ label: string; segments: ReadonlyArray<{ date: string; status: string; color: string }> }'],
+  visual: ['표시 영역', 'ReactNode'],
   supplement: ['보조 정보', 'string'],
   items: ['항목'],
 };
+function isIndicator(role: string) {
+  return role === 'meter' || role === 'progress' || role === 'statusHistoryBar';
+}
+
 function regionRole(roles: string[], trailing: boolean) {
+  // Preserve a measured mixed region as one replaceable view, not a list of links.
+  if (roles.some(isIndicator)) return roles.length === 1 ? roles[0] : 'visual';
   if (
     roles.every((r) => ['checkbox', 'radio', 'toggle', 'label'].includes(r)) &&
     roles.some((r) => r !== 'label')
@@ -76,7 +86,7 @@ function regionRole(roles: string[], trailing: boolean) {
 
 // Earlier snapshots contain only ordered leaves. Infer a proposal, never claim a measured layout.
 function inferParts(parts: number[], roles: string[], card: boolean) {
-  if (card) {
+  if (card && !roles.some(isIndicator)) {
     let left = 0,
       right = parts.length;
     const chunks: number[][] = [];
@@ -93,7 +103,7 @@ function inferParts(parts: number[], roles: string[], card: boolean) {
   let last = '';
   for (const [i, id] of parts.entries()) {
     const key = regionRole([roles[i]], false);
-    if (key !== last) chunks.push([]);
+    if (key !== last || isIndicator(key)) chunks.push([]);
     chunks.at(-1)!.push(id);
     last = key;
   }
@@ -148,6 +158,18 @@ function controlView(roles: string[], onAction?: string) {
 >${label}</a>`;
 }
 
+function indicatorView(kind: string, data: string, attrs = '') {
+  if (kind === 'statusHistoryBar')
+    return `<div${attrs} role="group" aria-label={${data}.label} style={{ display: 'flex' }}>
+  {${data}.segments.map(segment => (
+    <span key={segment.date} role="img" aria-label={segment.date + ': ' + segment.status}
+      style={{ flex: 1, height: '1em', backgroundColor: segment.color }} />
+  ))}
+</div>`;
+  const min = kind === 'meter' ? ` min={${data}.min}` : '';
+  return `<${kind}${attrs} aria-label={${data}.label}${min} max={${data}.max} value={${data}.value} />`;
+}
+
 function collectionView(roles: string[], data: string, attrs = '', onAction?: string) {
   const item = controlView(roles, onAction);
   return `<ul${attrs}>{${data}.map(item => (
@@ -188,6 +210,8 @@ function defaultPart(region: Region, layered: boolean) {
       ? `>{${data}.options.map(option => <option key={option}>{option}</option>)}</select>`
       : ' />';
     body = `<label${attrs}>\n  {${data}.label}\n  <${tag} value={${value}} onChange={e => ${change}}${options}\n</label>`;
+  } else if (isIndicator(kind)) {
+    body = indicatorView(kind, data, attrs);
   } else if (collection) {
     dataType = controlType(roles, 'managed');
     body = collectionView(roles, data, attrs, layered ? 'onAction' : 'props.onAction');
@@ -212,7 +236,8 @@ function managedContract(name: string, parent: string | undefined, regions: Regi
   const actions = parts.some((p) => p.collection);
   const requiredAction = regions.some((r, i) => parts[i].collection && r.roles.includes('button'));
   const action = `onAction${requiredAction ? '' : '?'}: (id: string) => void`;
-  const imports = [controls.length && 'useState', layered && 'type ComponentType'].filter(Boolean);
+  const imports = [controls.length && 'useState', layered && 'type ComponentType',
+    parts.some(p => p.dataType === 'ReactNode') && 'type ReactNode'].filter(Boolean);
   const api: string[] = [];
   if (imports.length) api.push(`import { ${imports.join(', ')} } from 'react';`);
   const fields = parts.map((p) => `  ${p.key}${p.optional ? '?' : ''}: ${p.dataType};`);
@@ -329,12 +354,14 @@ function contract(name: string, parent: string | undefined, regions: Region[], s
     const part = capitalized(kind);
     fields.push(`  ${key}${r.optional ? '?' : ''}: ${slot ? 'ReactNode' : r.dataType};`);
     const field = `props.${key}`;
-    const child = slot
+    const child = slot || kind === 'visual'
       ? `{${field}}`
-      : isCollection(kind)
-        ? collectionView(r.roles, field)
-        : `<${part} value={${field}} />`;
-    children.push(r.optional && !slot ? `{${field} != null && ${child}}` : child);
+      : isIndicator(kind)
+        ? indicatorView(kind, field)
+        : isCollection(kind)
+          ? collectionView(r.roles, field)
+          : `<${part} value={${field}} />`;
+    children.push(r.optional && !slot && kind !== 'visual' ? `{${field} != null && ${child}}` : child);
     const value = slot
       ? `<${part} ${parent ? 'item={item}' : 'data={data}'} />`
       : `${parent ? 'item' : 'data'}.${key}`;
@@ -342,7 +369,8 @@ function contract(name: string, parent: string | undefined, regions: Region[], s
     return slot ? 'slot' : strategy === 'primitive' ? 'prop' : 'fixed';
   });
   const api =
-    (bindings.includes('slot') ? `import type { ReactNode } from 'react';\n\n` : '') +
+    (bindings.includes('slot') || regions.some(r => r.dataType === 'ReactNode')
+      ? `import type { ReactNode } from 'react';\n\n` : '') +
     `type ${name}Props = {\n${fields.join('\n')}\n};`;
   const element = `<${name}\n${props.join('\n')}\n/>`;
   const usage = parent
@@ -356,6 +384,12 @@ function contract(name: string, parent: string | undefined, regions: Region[], s
     <${tag}>
 ${indent(children.join('\n'), 6)}
     </${tag}>
+  );
+}`;
+  } else if (isIndicator(regions[0].key)) {
+    composition = `function ${name}(props: ${name}Props) {
+  return (
+${indent(children[0], 4)}
   );
 }`;
   } else if (regions[0].key === 'button' || regions[0].key === 'link') {
@@ -377,10 +411,11 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
     const first = observations[0];
     const primitive = !first;
     const role = candidate.controlRole ?? variants[candidate.variants[0]].role;
-    const kind = first && groupKind(first, variants);
+    const kind = first && (groupKind(first, variants) ?? first.kind);
     const isCard = kind === 'card';
     const name = primitive
-      ? capitalized(role)
+      ? role === 'toggle' ? 'Switch' : role === 'progress' ? 'ProgressBar' :
+        role === 'link' ? variants[candidate.variants[0]].pattern ?? 'Link' : capitalized(role)
       : kind && Object.hasOwn(components, kind)
         ? components[kind]
         : 'Item';
@@ -403,7 +438,8 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
       const keys: string[] | undefined = group.regions ? [] : undefined;
       if (keys) groupKeys[candidate.groups[index]] = keys;
       const roles = group.parts.map((id) => (primitive ? role : variants[id].role));
-      const collection = !primitive && !group.regions && ['LinkMenu', 'Navigation', 'TabList'].includes(name);
+      const collection = !primitive && !group.regions && ['LinkMenu', 'Navigation', 'TabList'].includes(name) &&
+        !roles.some(isIndicator);
       const chunks =
         primitive || collection
           ? [group.parts]
@@ -421,7 +457,7 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
         const lastMain = chunks.length - 1 - (group.regions?.at(-1)?.below ? 1 : 0);
         const key = collection
           ? 'items'
-          : group.regions?.[i]?.below
+          : group.regions?.[i]?.below && !childRoles.some(isIndicator)
             ? 'supplement'
             : primitive && Object.hasOwn(definitions, role)
               ? role
@@ -484,7 +520,7 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
     const reason = !verified
       ? '구조 관찰만 확인했습니다. 동작 API는 제안하지 않습니다.'
       : primitive
-      ? '독립 요소입니다. 값과 이벤트를 props로 받습니다.'
+      ? isIndicator(role) ? '표시할 측정값이나 이력을 props로 받습니다.' : '독립 요소입니다. 값과 이벤트를 props로 받습니다.'
       : recommended === 'composite'
         ? candidate.count === 1
           ? '한 번만 관찰했습니다. 우선 내부 조합으로 두고 교체 요구가 생기면 슬롯을 엽니다.'

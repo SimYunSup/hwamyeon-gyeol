@@ -6,10 +6,15 @@ import { createHash } from 'node:crypto';
 import { candidatesFor, createReview } from './screen-review.ts';
 import type { ReviewInput } from './screen-review.ts';
 import { buildScales } from './screen-scales.ts';
+import { radiusReports } from './screen-radii.ts';
+import { currentSystem } from './screen-baseline.ts';
 import { mountBoard } from './screen-board.ts';
+import { componentInventory, pieceLabel } from './screen-inventory.ts';
+import { mountInventory } from './inventory-board.ts';
 import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
 import { styleKeys } from './screen-matches.ts';
+import { generationIndex, generationPanel, validateGeneration } from './screen-generations.ts';
 import { childCandidates } from './screen-children.ts';
 import { guardrail, validateEvidence } from './screen-evidence.ts';
 import type { ExtractionEvidence } from './screen-evidence.ts';
@@ -29,7 +34,9 @@ const labels = new Map(
     textarea: '여러 줄 입력',
     label: '레이블',
     summary: '접기·펼치기',
-    progress: '진행 표시',
+    meter: '측정 막대',
+    progress: '진행 막대',
+    statusHistoryBar: '상태 이력 막대',
     table: '표',
     cell: '표 셀',
     navigation: '탐색',
@@ -82,7 +89,7 @@ function validate(s: Snapshot) {
   if (
     s?.schema !== 'screen-styles/1' ||
     !Array.isArray(s.variants) ||
-    !s.variants.length ||
+    (!s.variants.length && !s.pieces?.length) ||
     !Array.isArray(s.groups) ||
     !Array.isArray(s.viewport) ||
     s.viewport.length !== 2 ||
@@ -111,6 +118,12 @@ function validate(s: Snapshot) {
       !c || typeof c.run !== 'string' || !c.run.trim() || typeof c.source !== 'string' || !c.source.trim()
     ))
   )) throw Error('수집 회차 및 출처가 잘못되었습니다.');
+  if (s.transitionTargets !== undefined && (!Array.isArray(s.transitionTargets) ||
+    s.transitionTargets.some(t => !t || !['comparison','terms','period','carousel','steps','image-strip'].includes(t.kind) ||
+      !validBox(t.box) || !Number.isSafeInteger(t.count) || t.count < 1 ||
+      !Number.isFinite(t.minHeight) || t.minHeight < 0 || !Number.isFinite(t.fontSize) || t.fontSize < 0 ||
+      (s.screens ? !Number.isSafeInteger(t.screen) || !s.screens[t.screen!] : t.screen !== undefined))))
+    throw Error('잘못된 전환 검토 영역');
   function checkBehavior(entry: ExtractionEvidence | undefined, screen?: number) {
     validateEvidence(entry);
     if (!entry) return;
@@ -122,10 +135,34 @@ function validate(s: Snapshot) {
     if (s.screens ? !Number.isSafeInteger(index) || !s.screens[index!] : index !== undefined)
       throw Error('관찰 화면 번호가 잘못되었습니다.');
   }
+  if(s.adExclusions!==undefined&&(!Array.isArray(s.adExclusions)||s.adExclusions.length!==(s.screens?.length??1)||
+      s.adExclusions.some(n=>n!==null&&(!Number.isSafeInteger(n)||n<0))))throw Error('광고 제외 기록이 잘못되었습니다.');
+  if(s.pieces!==undefined){
+    if(!Array.isArray(s.pieces))throw Error('컴포넌트 관찰 목록이 잘못되었습니다.');
+    for(const p of s.pieces){
+      if(!p||typeof p.kind!=='string'||typeof p.variant!=='string'||!pieceLabel(p.kind,p.variant)||
+          !Number.isSafeInteger(p.count)||p.count<1)throw Error('컴포넌트 관찰 유형이나 개수가 잘못되었습니다.');
+      checkSource(p.screen);
+      validateCapture(p);
+    }
+  }
   for (const v of s.variants) {
     validateCapture(v);
     checkSource(v.screen);
+    validateGeneration(v.generation);
     checkBehavior(v.behavior, v.screen);
+    if (v.contextOnly !== undefined &&
+      (v.contextOnly !== true || !['link', 'image', 'icon', 'heading', 'text'].includes(v.role)))
+      throw Error('화면 맥락에서만 표시할 수 없는 요소입니다.');
+    if (v.pattern !== undefined && (v.role !== 'link' || !['LinkDropdown', 'CardLink'].includes(v.pattern)))
+      throw Error('잘못된 링크 조작 유형');
+    if (v.radiusRole !== undefined && !['button','field','badge','group'].includes(v.radiusRole))
+      throw Error('잘못된 모서리 역할');
+    if (v.radiusSizes !== undefined && (!Array.isArray(v.radiusSizes) ||
+      v.radiusSizes.some(size => !Array.isArray(size) || size.length !== 3 ||
+        !size.every(n => Number.isFinite(n) && n > 0) || !Number.isSafeInteger(size[2])) ||
+      v.radiusSizes.reduce((sum, size) => sum + size[2], 0) !== v.count))
+      throw Error('잘못된 모서리 크기 관찰');
     if (
       !labels.has(v.role) ||
       !Number.isSafeInteger(v.count) ||
@@ -134,6 +171,10 @@ function validate(s: Snapshot) {
       !Object.keys(v.style).length
     )
       throw Error('잘못된 요소 기록');
+    if (v.segmentColors !== undefined && (v.role !== 'statusHistoryBar' || !Array.isArray(v.segmentColors) ||
+      v.segmentColors.length > 366 || v.segmentColors.some(value =>
+        typeof value !== 'string' || !/^(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([-\w.,% /]+\)$/.test(value))))
+      throw Error('잘못된 상태 표시 색상입니다.');
     if (v.sample !== undefined) {
       const s = v.sample;
       if (
@@ -152,19 +193,18 @@ function validate(s: Snapshot) {
     for (const [key, value] of Object.entries(v.style)) {
       if (!kinds.has(key) && !['text-align', 'border-style', 'width', 'height', 'display'].includes(key))
         throw Error(`지원하지 않는 속성: ${key}`);
-      if (
-        typeof value !== 'string' ||
-        !value ||
-        !/^[-\p{L}\p{N} .,'%"]+$/u.test(
-          value.replace(/(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([-\w.,% /]+\)/g, 'color'),
-        )
-      )
-        throw Error(`지원하지 않는 스타일 값: ${key}`);
+      if (typeof value !== 'string' || !value) throw Error(`지원하지 않는 스타일 값: ${key}`);
+      // Legacy encodings can leave replacement characters inside quoted font names.
+      const literal = key === 'font-family'
+        ? value.replace(/"[-\p{L}\p{N} .,'?%\uFFFD]+"/gu, 'font')
+        : value.replace(/(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([-\w.,% /]+\)/g, 'color');
+      if (!/^[-\p{L}\p{N} .,'%"]+$/u.test(literal)) throw Error(`지원하지 않는 스타일 값: ${key}`);
     }
   }
   for (const g of s.groups) {
     validateCapture(g);
     checkSource(g.screen);
+    validateGeneration(g.generation);
     function checkBoxes(boxes: Box[] | undefined, count: number) {
       if (boxes === undefined) return;
       const bounds = g.box;
@@ -204,6 +244,10 @@ function validate(s: Snapshot) {
       ].includes(g.align)
     )
       throw Error('잘못된 반복 구성');
+    if (g.interaction !== undefined && !(g.interaction === 'submenu'
+      ? g.kind === 'menu' || g.kind === 'navigation'
+      : g.kind === 'toolbar' && (g.interaction === 'selection' || g.interaction === 'sharedTarget')))
+      throw Error('구성과 상호작용 유형이 일치하지 않습니다.');
     checkBehavior(g.behavior, g.screen);
     if (g.partBehavior !== undefined) {
       if (!Array.isArray(g.partBehavior) || g.partBehavior.length !== g.parts.length)
@@ -277,6 +321,13 @@ export function combineScreens(sources: { name: string; snapshot: Snapshot }[]):
     if (!label || screens.includes(label)) throw Error('서로 다른 화면 이름이 필요합니다.');
     screens.push(label);
     captures.push(snapshot.captures?.[0] ?? null);
+    for (const target of snapshot.transitionTargets ?? [])
+      (combined.transitionTargets ??= []).push({ ...target, screen });
+    for(const piece of snapshot.pieces??[])(combined.pieces??=[]).push({...piece,screen});
+    if(snapshot.adExclusions){
+      combined.adExclusions??=Array(sources.length).fill(null);
+      combined.adExclusions![screen]=snapshot.adExclusions[0];
+    }
     const offset = combined.variants.length;
     for (const variant of snapshot.variants) combined.variants.push({ ...variant, screen });
     for (const group of snapshot.groups)
@@ -300,7 +351,19 @@ export function compileScreen(snapshot: Snapshot) {
   const counts = new Map<string, number>();
   const tokens = new Map<string, { name: string; value: string; count: number }>();
   const rules: string[] = [];
-  const classes = variants.map(({ role, style, count }) => {
+  function tokenReference(kind:string,value:string,count:number) {
+    const id = kind + ':' + value;
+    let token = tokens.get(id);
+    if (!token) {
+      const i = (counts.get(kind) ?? 0) + 1;
+      counts.set(kind, i);
+      token = { name: `--ui-${kind}-${i}`, value, count: 0 };
+      tokens.set(id, token);
+    }
+    token.count += count;
+    return `var(${token.name})`;
+  }
+  const classes = variants.map(({ role, style, count, segmentColors }) => {
     const serial = (counts.get(role) ?? 0) + 1;
     counts.set(role, serial);
     const name = `ui-${role}-${serial}`;
@@ -316,17 +379,11 @@ export function compileScreen(snapshot: Snapshot) {
         declarations.push(`${key}: ${value}`);
         continue;
       }
-      const id = kind + ':' + value;
-      let token = tokens.get(id);
-      if (!token) {
-        const i = (counts.get(kind) ?? 0) + 1;
-        counts.set(kind, i);
-        token = { name: `--ui-${kind}-${i}`, value, count: 0 };
-        tokens.set(id, token);
-      }
-      token.count += count;
-      declarations.push(`${key}: var(${token.name})`);
+      declarations.push(`${key}: ${tokenReference(kind, value, count)}`);
     }
+    segmentColors?.forEach((value,i) => {
+      declarations.push(`--segment-fill-${i + 1}: ${tokenReference('color', value, count)}`);
+    });
     rules.push(`.${name} {\n  ${declarations.join(';\n  ')};\n}`);
     return name;
   });
@@ -346,6 +403,7 @@ export function compileScreen(snapshot: Snapshot) {
     project: snapshot.project,
     plans,
     branches,
+    generations: generationIndex(snapshot),
     ...(snapshot.screens
       ? { screens: snapshot.screens, variantScreens: variants.map((v) => v.screen!), styleIds }
       : {}),
@@ -359,7 +417,7 @@ export function compileScreen(snapshot: Snapshot) {
 
 export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = false) {
   const { variants, groups, viewport } = snapshot;
-  const { rules, classes, tokens: all } = compiled;
+  const { rules, classes, tokens, scales } = compiled;
   const variables = createReview(compiled).tokenCSS();
   const samples = new Map(
     Object.entries({
@@ -374,6 +432,8 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     const image = variants[i].image;
     if (image)
       return `<img class="captured" data-width="${variants[i].box![2]}" data-height="${variants[i].box![3]}" src="${image}" alt="${labels.get(role)} 원본">`;
+    if (role === 'meter' || role === 'progress' || role === 'statusHistoryBar')
+      return `<span class="unpainted">${labels.get(role)} · 원본 이미지 미수집</span>`;
     const cls = classes[i];
     if (sample?.runs.length) {
       const runs = sample.runs
@@ -399,8 +459,6 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
       return `<select class="${cls}" aria-label="선택 예시"><option>전체</option><option>추천</option></select>`;
     if (role === 'textarea')
       return `<textarea class="${cls}" aria-label="내용 예시" placeholder="내용 입력"></textarea>`;
-    if (role === 'progress')
-      return `<progress class="${cls}" max="100" value="60" aria-label="진행률"></progress>`;
     return `<div class="${cls}">${samples.get(role) ?? labels.get(role)}</div>`;
   }
   const blocks = groups.map((g, index) => {
@@ -431,10 +489,11 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     return `<template id="group-${index}"><div class="group">${rows}</div></template>`;
   });
   const css = variables + rules.join('\n\n') + '\n';
-  const ramps = compiled.scales
+  const scaleLinks = scales.map(({ name, title }) => `<a href="#scale-${name}">${title}</a>`).join('');
+  const ramps = scales
     .map((scale) => {
       const cells = scale.steps.map(({ name, value, observed }, i) => {
-        const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
+        const match = /^rgba?\((\d+), (\d+), (\d+)(?:, [\d.]+)?\)$/.exec(value);
         const label = match
           ? '#' +
             match
@@ -443,10 +502,10 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
               .join('')
               .toUpperCase()
           : value;
-        const swatch = value.startsWith('rgb') ? `<i style="background:var(${name})"></i>` : '';
-        return `<div class="stop ${observed ? 'measured' : ''}" title="${name} · ${observed ? '실측' : '제안'}"><small>${i + 1}</small>${swatch}<code>${label}</code></div>`;
+        const swatch = match ? `<i style="background:var(${name})"></i>` : '';
+        return `<div class="stop${observed ? ' measured' : ''}" title="${name} · ${value}"><small>${i + 1} · ${observed ? '실측' : '생성'}</small>${swatch}<code>${label}</code></div>`;
       });
-      return `<div class="ramp"><h3>${scale.title} <small>--scale-${scale.name}-01 … 12</small></h3><div class="steps">${cells.join('')}</div></div>`;
+      return `<section class="ramp" id="scale-${scale.name}" tabindex="-1"><h3>${scale.title}</h3><div class="steps">${cells.join('')}</div></section>`;
     })
     .join('');
   const examples = variants.map((v, i) => {
@@ -458,30 +517,67 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
       Number(rgb[1]) * 0.21 + Number(rgb[2]) * 0.72 + Number(rgb[3]) * 0.07 > 150;
     return `<template id="variant-${i}"><div class="example"><div><b>${labels.get(v.role)} · ${v.count}회</b><small>${classes[i]}</small></div><div class="sample${dark ? ' dark' : ''}" inert>${render(i)}</div></div></template>`;
   });
-  const input = JSON.stringify(compiled).replaceAll('<', '\\u003c');
+  const { generations, ...review } = compiled;
+  const input = JSON.stringify(review).replaceAll('<', '\\u003c');
+  const families = JSON.stringify(componentInventory(snapshot)).replaceAll('<', '\\u003c');
+  const pieces = (snapshot.pieces??[]).map((piece,id)=>
+    `<template id="piece-${id}">${piece.image?`<img class="captured" src="${piece.image}" alt="">`:''}</template>`).join('');
+  const ads = snapshot.adExclusions?.map((n,i)=>n===null?'':`화면 ${i+1} · 광고 영역 ${n}개 제외`).filter(Boolean).join(' / ');
   const template = readFileSync(new URL('./screen-board.html', import.meta.url), 'utf8');
   const html = template
     .replace(
       '<!-- workspace -->',
-      () => `<style>${readFileSync(new URL('./screen-board.css', import.meta.url), 'utf8')}</style>`,
+      () => `<style>${readFileSync(new URL('./screen-board.css', import.meta.url), 'utf8')}\n${readFileSync(new URL('./inventory-board.css',import.meta.url),'utf8')}</style>`,
     )
     .replace('</head>', () => `<style>${css}</style></head>`)
+    .replace('<!-- capture-mode -->', () => ads ? `<p class="capture-mode">${ads}</p>` : '')
+    .replace('<!-- generations -->', () => generationPanel(snapshot, generations ?? generationIndex(snapshot)))
     .replace(
       '<!-- scales -->',
-      () => `
-      <section class="tokens"><details><summary>12단계 토큰 · ${compiled.scales.length}개 계열 · 실측 원본 ${all.length}개</summary>
-      <div class="row"><p>밑줄은 실측, 나머지는 제안입니다. 단계에 맞지 않는 원본값도 그대로 유지합니다.</p>
-      <div class="row"><button id="tokenJson">토큰 JSON</button><button id="tokenCss">전체 토큰 CSS</button></div></div>
-      ${ramps}<details><summary>원본과 단계 연결 보기</summary><pre>${variables}</pre></details></details></section>`,
+      () => scales.length
+        ? `<p>${scales.length}개 계열 · 계열별 12단계 · 원본 값 ${tokens.length}개</p>
+          <p>실측은 원본에서 확인한 값이고, 생성은 빈 단계를 채운 제안입니다. 단계에 없는 원본 값도 내보내기에 포함됩니다.</p>
+          <nav aria-label="토큰 계열">${scaleLinks}</nav>${ramps}`
+        : '<p>12단계로 정리할 수 있는 계열이 없습니다.</p>',
     )
     .replace(
       '<!-- evidence -->',
       () => `
     <small>원본 ${viewport.join(' × ')} · 스타일 ${variants.length}종</small>
-    ${blocks.join('')}${examples.join('')}
-    <script>(${mountBoard.toString()})(${input},(input) => (${createReview.toString()})(input,${guardrail.toString()}),${hosted},${inspectImage.toString()})</script>`,
+    ${blocks.join('')}${examples.join('')}${pieces}`,
+    )
+    .replace(
+      '<!-- board-script -->',
+      () => `<script>(${mountBoard.toString()})(${input},(input) => (${createReview.toString()})(input,${guardrail.toString()}),${hosted},${inspectImage.toString()},${mountInventory.toString()},${families})</script>`,
     );
   return { html, css };
+}
+
+// Index observations, not candidates: nested roles and single-screen variants still matter.
+function inventory(snapshot: Snapshot, fingerprint: string) {
+  type Index = Record<string, number[]>;
+  const screens = (snapshot.screens ?? ['단일 화면']).map((name) => ({
+    name,
+    variants: Object.create(null) as Index,
+    controls: Object.create(null) as Index,
+    groups: Object.create(null) as Index,
+    linkGroups: Object.create(null) as Index,
+  }));
+  snapshot.variants.forEach(({ screen = 0, role }, id) => {
+    (screens[screen].variants[role] ??= []).push(id);
+    const control = snapshot.variants[id].pattern ?? (role === 'toggle' ? 'Switch' : undefined);
+    if (control) (screens[screen].controls[control] ??= []).push(id);
+  });
+  snapshot.groups.forEach(({ screen = 0, kind, links }, id) => {
+    const target = screens[screen];
+    (target.groups[kind ?? 'group'] ??= []).push(id);
+    for (const link of links ?? []) {
+      const ids = (target.linkGroups[link.action] ??= []);
+      if (ids.at(-1) !== id) ids.push(id);
+    }
+  });
+  return { schema: 'screen-inventory/1', project: snapshot.project, fingerprint, screens,
+    components:componentInventory(snapshot),adExclusions:snapshot.adExclusions,transitionTargets: snapshot.transitionTargets ?? [] };
 }
 
 function generate(snapshot: Snapshot, dir: string) {
@@ -490,6 +586,10 @@ function generate(snapshot: Snapshot, dir: string) {
   const { fingerprint, candidates, classes, tokens: all } = compiled;
   const { viewport, variants, groups } = snapshot;
   mkdirSync(dir, { recursive: true });
+  const radii = radiusReports(snapshot, compiled.scales);
+  const index = { ...inventory(snapshot, fingerprint), generations: compiled.generations, radii };
+  writeFileSync(join(dir, 'current.json'), JSON.stringify({fingerprint,...currentSystem(snapshot,radii,labels)}));
+  writeFileSync(join(dir, 'inventory.json'), JSON.stringify(index, null, 2));
   writeFileSync(join(dir, 'system.css'), css);
   writeFileSync(join(dir, 'index.html'), html);
   writeFileSync(
@@ -503,10 +603,13 @@ function generate(snapshot: Snapshot, dir: string) {
         viewport,
         tokens: all,
         scales: compiled.scales,
+        radii,
         plans: compiled.plans,
         branches: compiled.branches,
         screens: snapshot.screens,
         variants: variants.map((v, i) => ({ ...v, className: classes[i] })),
+        pieces:snapshot.pieces,
+        adExclusions:snapshot.adExclusions,
         groups,
       },
       null,

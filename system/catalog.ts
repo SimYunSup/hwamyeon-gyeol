@@ -1,18 +1,21 @@
 import {
   badge,
   button,
+  buttonSizes,
   card,
-  chips,
+  carousel,
   confirmDialog,
   field,
   popover,
   rating,
   ratingInput,
+  removableChip,
+  stepSlider,
   selection,
   stepper,
 } from './index.ts';
-import type { Size } from './index.ts';
 import { createTheme } from './theme.ts';
+import { chipExample } from '../src/review/chip-example.ts';
 
 const root = document.body;
 const styles = getComputedStyle(root);
@@ -32,6 +35,7 @@ const swatches = ['배경', '테두리', '기본', '호버', '누름'].map((labe
   palette.append(box);
   return { box, value };
 });
+const ramp = document.querySelector('#brand-scale')!;
 let css: string;
 function applyTheme(value: string) {
   const valid = /^#[0-9a-f]{6}$/i.test(value);
@@ -45,6 +49,16 @@ function applyTheme(value: string) {
   if (hex.value.toLowerCase() !== value.toLowerCase()) hex.value = value.toUpperCase();
   const theme = createTheme(value);
   css = theme.css;
+  ramp.replaceChildren(
+    ...theme.steps.map(({ role, background, foreground }) => {
+      const cell = document.createElement('span');
+      cell.style.backgroundColor = `var(${role})`;
+      cell.style.color = foreground;
+      cell.title = role;
+      cell.textContent = `${role.slice(-2)}${background === value.toUpperCase() ? ' · 기본' : ''}\n${background}`;
+      return cell;
+    }),
+  );
   for (const [key, token] of Object.entries(theme.tokens)) root.style.setProperty(key, token);
   let minimum = Infinity;
   for (const [index, sample] of theme.swatches.entries()) {
@@ -70,7 +84,7 @@ save.onclick = () => {
 };
 applyTheme(initial);
 
-const sizes: Size[] = ['sm', 'md', 'lg', 'xl'];
+const initialSize = 'sm';
 const actionRow = document.createElement('div');
 actionRow.className = 'row';
 const feedback = document.createElement('output');
@@ -86,19 +100,24 @@ for (const [variant, label] of [
   actionRow.append(
     button(label, {
       variant,
-      size: 'sm',
+      size: initialSize,
       onClick: () => {
         feedback.textContent = `${label} · ${variant} 버튼을 눌렀습니다.`;
       },
     }),
   );
 }
-actionRow.append(button('비활성', { disabled: true, size: 'sm' }));
+actionRow.append(button('비활성', { disabled: true, size: initialSize }));
 document.querySelector('#buttons')!.append(actionRow, feedback);
 document.querySelector('#size')!.append(
-  selection('버튼 크기', ['작게', '보통', '크게', '아주 크게'], (i) => {
-    for (const el of actionRow.querySelectorAll('button')) el.dataset.size = sizes[i];
-  }),
+  selection(
+    '버튼 크기',
+    buttonSizes.map((size) => size.toUpperCase()),
+    (i) => {
+      for (const el of actionRow.querySelectorAll('button')) el.dataset.size = buttonSizes[i];
+    },
+    buttonSizes.indexOf(initialSize),
+  ),
 );
 const title = field({ id: 'subject', label: '제목', placeholder: '제목을 입력하세요.', required: true });
 const place = field({ id: 'place', label: '장소', placeholder: '건물과 층을 입력하세요.', required: true });
@@ -107,7 +126,15 @@ for (const item of [title, place])
   item.input.addEventListener('blur', () => {
     if (!item.input.value.trim()) item.setError('필수 항목입니다.');
   });
-document.querySelector('#fields')!.append(title.root, place.root);
+const inline = field({ id: 'address', label: '웹 주소', placeholder: 'example.org', borderless: true });
+const address = document.createElement('div');
+address.className = 'ds-input-group';
+const prefix = document.createElement('span');
+prefix.textContent = 'https://';
+prefix.style.paddingInlineStart = 'var(--ds-space-3)';
+address.append(prefix, inline.input);
+inline.root.insertBefore(address, inline.root.querySelector('.ds-error'));
+document.querySelector('#fields')!.append(title.root, place.root, inline.root);
 const badges = document.createElement('div');
 badges.className = 'row';
 badges.append(
@@ -116,15 +143,8 @@ badges.append(
   badge('확인 필요', 'danger'),
   badge('종료', 'neutral'),
 );
-document.querySelector('#options')!.append(
-  chips('filter', '목록 필터', [
-    { value: 'all', label: '전체', checked: true },
-    { value: 'active', label: '진행 중' },
-    { value: 'done', label: '완료' },
-    { value: 'archived', label: '보관됨', disabled: true },
-  ]),
-  badges,
-);
+document.querySelector('#options')!.append(chipExample(['진행 중', '완료', '보관됨']));
+document.querySelector('#badges')!.append(badges);
 const status = document.createElement('output');
 status.textContent = '작성 중인 문서';
 const dialog = confirmDialog({
@@ -155,6 +175,32 @@ const help = button('수량 안내', { variant: 'outline' });
 const guide = popover(help, '한 번에 1개부터 5개까지 선택할 수 있습니다.');
 document.querySelector('#quantity')!.append(quantity, count, help, guide);
 document.querySelector('#scores')!.append(rating('평균 평점', 9.1), ratingInput('내 별점'));
+const levels = ['낮음', '보통', '높음', '전체'];
+const applied = document.createElement('div');
+const level = stepSlider({ label: '우선순위', options: levels, index: 1, onChange: showLevel });
+function showLevel(index: number) {
+  applied.replaceChildren();
+  if (index === levels.length - 1) {
+    applied.textContent = '모든 우선순위';
+    return;
+  }
+  applied.append(
+    removableChip(`우선순위: ${levels[index]}`, () => {
+      level.set(levels.length - 1);
+      showLevel(levels.length - 1);
+      level.root.querySelector('input')!.focus();
+    }),
+  );
+}
+showLevel(1);
+document.querySelector('#level-filter')!.append(level.root, applied);
+const featured = ['최근 업데이트', '자주 묻는 질문', '설정 안내'].map((label) => {
+  const item = card(label);
+  item.classList.add('summary');
+  return item;
+});
+document.querySelector('#featured')!.append(carousel('추천 문서', featured));
+
 function tokenRow(group: string, key: string, sample: HTMLElement) {
   const row = document.createElement('div');
   row.className = 'token';
@@ -175,7 +221,7 @@ for (const [key, text] of [
   sample.textContent = text;
   tokenRow('type', key, sample);
 }
-for (const step of [1, 2, 3, 4, 6, 8, 10]) {
+for (let step = 1; step <= 12; step++) {
   const sample = document.createElement('i');
   const key = `space-${step}`;
   sample.style.width = `var(--ds-${key})`;

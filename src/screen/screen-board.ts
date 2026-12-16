@@ -1,7 +1,10 @@
+import type { DecisionStory } from '../../system/decision.ts';
 import type { createReview, ReviewInput, Status } from './screen-review.ts';
 import type { inspectImage, Target } from './screen-inspector.ts';
 import type { Plan, Strategy } from './screen-structure.ts';
 import type { LinkEvidence } from './observe-screen.ts';
+import type { ComponentFamily } from './screen-inventory.ts';
+import type { mountInventory } from './inventory-board.ts';
 
 type Disposition = 'reuse' | 'compose' | 'extract' | 'local' | 'hold';
 
@@ -11,6 +14,8 @@ export async function mountBoard(
   makeReview: typeof createReview,
   hosted: boolean,
   inspect: typeof inspectImage,
+  browse: typeof mountInventory,
+  families: ComponentFamily[],
 ) {
   const review = makeReview(input);
   const key = `screen-review/1:${input.fingerprint}`;
@@ -27,14 +32,30 @@ export async function mountBoard(
   let activePage = -1;
   get('project').textContent = input.project ?? '로컬 검토';
   if (input.project) document.title = `${input.project} · 화면 구성 검토`;
+  function generationLabel(kind?: string) {
+    return kind === 'legacy' ? '레거시' : kind === 'modern' ? '모던' : kind === 'mixed' ? '혼재' : '미확인';
+  }
+  const generations = document.querySelector<HTMLElement>('.generations');
+  if (generations) {
+    for (const slot of generations.querySelectorAll<HTMLElement>('[data-sample-id]')) {
+      const template = get(`variant-${slot.dataset.sampleId}`) as HTMLTemplateElement;
+      slot.append(template.content.querySelector('.sample')!.cloneNode(true));
+    }
+    for (const slot of generations.querySelectorAll<HTMLElement>('[data-composition-id]')) {
+      const id = Number(slot.dataset.compositionId);
+      const image = input.groups[id].image;
+      if (image) {
+        const preview = new Image();
+        preview.className = 'captured';
+        preview.alt = `조합 ${id} 원본`;
+        preview.src = image;
+        slot.append(preview);
+      } else {
+        slot.textContent = input.groups[id].parts.map(part => input.classes[part]).join(' · ');
+      }
+    }
+  }
   get('pageNav').hidden = !screens;
-  get('tokenCount').textContent = String(input.tokens.length);
-  button('showTokens').onclick = () => {
-    const panel = get('tokenPanel');
-    panel.hidden = !panel.hidden;
-    panel.querySelector('details')!.open = !panel.hidden;
-    button('showTokens').setAttribute('aria-expanded', String(!panel.hidden));
-  };
   for (const b of stateButtons)
     b.onclick = () => {
       filter.value = b.dataset.status!;
@@ -157,6 +178,75 @@ export async function mountBoard(
     const template = get(`${group ? 'group' : 'variant'}-${id}`) as HTMLTemplateElement;
     return template.content.cloneNode(true);
   }
+  const storyDialog = get('storyDialog') as HTMLDialogElement;
+  const storyForm = storyDialog.querySelector('form')!;
+  const storyError = get('storyError');
+  const storyRule = storyForm.querySelector<HTMLTextAreaElement>('[name="rule"]')!;
+  const storyReason = storyForm.querySelector<HTMLTextAreaElement>('[name="reason"]')!;
+  const recordFields = Array.from(storyForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.story-fields [name]'),
+    (field) => ({
+      field,
+      key: field.name as keyof NonNullable<DecisionStory['record']>,
+      label: field.labels![0].textContent!,
+    }),
+  );
+  button('cancelStory').onclick = () => storyDialog.close();
+  storyForm.oninput = () => { storyError.textContent = ''; };
+  function openStory(index: number, position: number) {
+    const { title, status, story } = review.rows[index];
+    get('storyTarget').textContent = `${title} · ${labels[status]}`;
+    storyError.textContent = '';
+    storyRule.value = story?.rule ?? '';
+    storyReason.value = story?.reason ?? '';
+    for (const { field, key } of recordFields) field.value = story?.record?.[key] ?? '';
+    function save(value?: DecisionStory) {
+      try {
+        review.setStory(index, value);
+      } catch (error) {
+        storyError.textContent = error instanceof Error ? error.message : String(error);
+        return;
+      }
+      storyDialog.close();
+      void update(`${title} · 결정 기록을 ${value ? '저장' : '삭제'}했습니다.`).then(() => {
+        grid.children[position]?.querySelector<HTMLButtonElement>('.editStory')?.focus({ preventScroll: true });
+      });
+    }
+    button('removeStory').hidden = !story;
+    button('removeStory').onclick = () => save();
+    storyForm.onsubmit = (event) => {
+      event.preventDefault();
+      const value: DecisionStory = { rule: storyRule.value, reason: storyReason.value };
+      for (const { field, key } of recordFields) {
+        if (!field.value.trim()) continue;
+        value.record ??= {} as NonNullable<DecisionStory['record']>;
+        value.record[key] = field.value;
+      }
+      save(value);
+    };
+    storyDialog.showModal();
+    storyDialog.scrollTop = 0;
+  }
+  function showStory(card: HTMLElement, story: DecisionStory) {
+    const block = (get('story') as HTMLTemplateElement).content.cloneNode(true) as DocumentFragment;
+    block.querySelector('b')!.textContent = story.rule;
+    block.querySelector('p')!.textContent = story.reason;
+    if (story.record) {
+      block.querySelector('section')!.hidden = false;
+      const list = block.querySelector('dl')!;
+      for (const { key, label } of recordFields) {
+        const value = story.record[key];
+        if (!value) continue;
+        const term = document.createElement('dt');
+        const description = document.createElement('dd');
+        term.textContent = label;
+        description.textContent = value;
+        list.append(term, description);
+      }
+    }
+    card.querySelector('.actions')!.before(block);
+  }
+  const storyRemovalWarning =
+    '후보 구성이 바뀌면 기존 결정 기록은 삭제됩니다. 보관하려면 취소 후 검토 JSON을 저장하세요. 삭제하고 계속할까요?';
   const strategyNames: Record<Strategy, string> = {
     primitive: 'Props',
     managed: 'Managed',
@@ -474,8 +564,7 @@ export async function mountBoard(
       for (const [n, l] of linksHere.entries()) rows.children[n].classList.toggle('matched', l.part === part);
     }
     if (!group.links?.length) return highlight;
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
+    const summary = document.createElement('strong');
     const totals = new Map<string, number>();
     for (const link of group.links) totals.set(link.action, (totals.get(link.action) ?? 0) + 1);
     summary.textContent =
@@ -501,8 +590,7 @@ export async function mountBoard(
     const note = document.createElement('p');
     note.textContent =
       '항목을 누르면 원본 위치를 표시합니다. 이동 유형은 마크업 기준이며 실제 실행하지 않습니다.';
-    details.append(summary, note, rows);
-    links.append(details);
+    links.append(summary, note, rows);
     return highlight;
   }
   const displayed = new Map<number, number>();
@@ -518,8 +606,7 @@ export async function mountBoard(
     const previousScreen = activePage;
     const choice = pane.querySelector<HTMLSelectElement>('.choice')!;
     const stage = pane.querySelector('.stage')!;
-    const details = pane.querySelector('details')!;
-    const summary = pane.querySelector('summary')!;
+    const summary = pane.querySelector('.observation-count')!;
     const evidence = pane.querySelector('.evidence')!;
     const open = pane.querySelector<HTMLButtonElement>('.openDesign')!;
     const decision = pane.querySelector<HTMLElement>('.decision')!;
@@ -542,6 +629,7 @@ export async function mountBoard(
       decision.textContent = `${strategyNames[strategy]} · ${strategy === plan.recommended ? '추천 제안' : '직접 선택'}`;
       const contract = source.guardrail?.contract;
       guardrail.textContent = [
+        `구현 세대 · ${generationLabel(source.generation)}`,
         source.guardrail?.reason ?? '행동 근거 미확인',
         contract
           ? `행동 근거 · 역할 ${contract.role} · 동작 ${contract.action} · 결과 ${contract.result}`
@@ -573,19 +661,13 @@ export async function mountBoard(
           ? ids.filter((v) => screenFor(grouped, v) === screenFor(grouped, part))
           : ids;
         const observations = grouped ? localIds.reduce((n, v) => n + input.groups[v].count, 0) : source.count;
-        summary.textContent = `${screens && !grouped ? '전체 ' : ''}${observations}회 관찰 · ${label} ${localIds.length}종 · 스타일 보기`;
+        summary.textContent = `${screens && !grouped ? '전체 ' : ''}${observations}회 관찰 · ${label} ${localIds.length}종`;
         evidence.replaceChildren();
-        const fill = () => {
-          if (!details.open || evidence.childElementCount) return;
-          const variants = grouped ? new Set(input.groups[part].parts) : [part];
-          for (const v of variants) {
-            const sample = document.createElement('div');
-            if (childPicture(sample, id, v)) evidence.append(sample);
-            else evidence.append(preview(false, v));
-          }
-        };
-        details.ontoggle = fill;
-        fill();
+        if(grouped)for(const v of new Set(input.groups[part].parts)){
+          const sample = document.createElement('div');
+          if (childPicture(sample, id, v)) evidence.append(sample);
+          else evidence.append(preview(false, v));
+        }
       }
       function selectScreen() {
         const selectedScreen = Number(screen.value);
@@ -644,6 +726,7 @@ export async function mountBoard(
           const c = review.candidates[id];
           return (
             c.title.toLowerCase().includes(query) ||
+            generationLabel(c.generation).includes(query) ||
             review.plans[id].name.toLowerCase().includes(query) ||
             branches.get(id)?.some((child) => review.candidates[child].title.toLowerCase().includes(query)) ||
             c.groups.some((g) => input.groups[g].links?.some((l) => l.label?.toLowerCase().includes(query)))
@@ -678,6 +761,12 @@ export async function mountBoard(
       const issue = card.querySelector<HTMLElement>('.approval-issue')!;
       issue.hidden = !approvalIssue;
       issue.textContent = approvalIssue ? `승인 불가 · ${approvalIssue}` : '';
+      const editStory = card.querySelector<HTMLButtonElement>('.editStory')!;
+      if (row.story) {
+        showStory(card, row.story);
+        editStory.textContent = '결정 기록 수정';
+      }
+      editStory.onclick = () => openStory(i, position);
       const split = card.querySelector<HTMLButtonElement>('.split')!;
       card.classList.toggle('merged', merged);
       split.hidden = !merged;
@@ -736,7 +825,8 @@ export async function mountBoard(
         primary.picker.addEventListener('change', refreshComparison);
       }
       split.onclick = () => {
-        review.split(i);
+        if (row.story && !window.confirm(storyRemovalWarning)) return;
+        review.split(i, !!row.story);
         resetFilters();
         void update(`${row.title} → 원본 ${row.sources.length}개로 분리했습니다. 다시 검토해 주세요.`);
       };
@@ -819,8 +909,11 @@ export async function mountBoard(
       return;
     }
     const target = Math.min(...selected);
+    const indexes = [...selected];
+    const hasStory = indexes.some((index) => review.rows[index].story);
+    if (hasStory && !window.confirm(storyRemovalWarning)) return;
     try {
-      review.merge([...selected], name.value);
+      review.merge(indexes, name.value, hasStory);
     } catch (error) {
       merge.close();
       get('notice').textContent = `합칠 수 없습니다: ${error instanceof Error ? error.message : String(error)}`;
@@ -873,4 +966,20 @@ export async function mountBoard(
     void update('검토 기록을 불러왔습니다.');
   };
   draw(notice);
+  browse(families,input,(sample)=>{
+    if(sample.source==='piece')return -1;
+    return review.rows.findIndex(row=>row.sources.some(id=>{
+      const proposal=review.candidates[id];
+      return sample.source==='group'?proposal.groups.includes(sample.id):
+        !proposal.groups.length&&proposal.variants.includes(sample.id);
+    }));
+  },(index)=>{
+    resetFilters();
+    draw('');
+    const card=grid.children[index];
+    card.scrollIntoView({block:'center'});
+    card.querySelector('input')?.focus({preventScroll:true});
+  });
+  // The initial view scrolls to the top after loading saved reviews.
+  document.querySelector('#tokenPanel:target, #tokenPanel .ramp:target')?.scrollIntoView();
 }

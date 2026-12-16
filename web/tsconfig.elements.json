@@ -6,6 +6,6 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["site.ts", "gallery-client.ts", "catalog-client.ts", "cases/*/*.ts", "styles.d.ts"],
+  "include": ["site.ts", "gallery-client.ts", "catalog-client.ts", "landing-client.ts", "cases/*/*.ts", "styles.d.ts"],
   "exclude": ["dist", "node_modules", "cases/*/capture-*.ts"]
 }

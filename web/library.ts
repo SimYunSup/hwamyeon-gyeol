@@ -1,8 +1,12 @@
 import archive from './cases/archive.json' with {type:'json'};
 import clubs from './cases/kbo/kbo-clubs.json' with {type:'json'};
+import baseball from './cases/kbo/kbo-baseball.json' with {type:'json'};
 import aladin from './cases/aladin/aladin.json' with {type:'json'};
 import danawa from './cases/danawa/danawa.json' with {type:'json'};
 import {esc} from './escape.ts';
+import {previewDocument} from './preview-document.ts';
+import {analysisStamp} from './cases/run-dates.ts';
+import {hasAlternatives,modelFor,type Model} from './cases/models.ts';
 import type {ProfileId} from './cases/profile-registry.ts';
 import {additional,studies,type Example} from './cases/screens-registry.ts';
 
@@ -10,51 +14,68 @@ const byId = Object.fromEntries(archive.map(item=>[item.id,item]));
 export type Service = {slug:ProfileId; screens:Example[]};
 export const services:Service[] = [
   ...Object.entries(studies).map(([slug,study])=>({slug:slug as ProfileId,screens:study.screens})),
-  {slug:'kbo',screens:[clubs,byId.baseball]},
+  {slug:'kbo',screens:[clubs,baseball]},
   {slug:'aladin',screens:[aladin,additional.books]},
   {slug:'danawa',screens:[danawa,additional.coffee]},
   {slug:'boardlife',screens:[byId.filter,additional.game]},
   {slug:'garden',screens:[byId.garden,additional.branches]},
 ];
 export const cases = services.flatMap(service=>service.screens);
-export const screenName = (item: Example) => item.id === 'baseball' ? '팀 순위' : item.category;
+export const screenName = (item:Example)=>item.category;
 export const serviceFor = (item:Example) => services.find(s=>s.screens.includes(item))!;
-export const catalogUrl = (item:Example) => `/components/${serviceFor(item).slug}`;
+export const catalogUrl = (item:Example,model:Model='astra') => `/components/${serviceFor(item).slug}${model==='astra'?'':`?model=${model}`}`;
 const domain = (host:string)=>host.toLowerCase().replace(/^www\./,'');
 const catalogs = new Map(services.flatMap(service=>service.screens.map(screen=>
   [domain(new URL(screen.url).hostname),`/components/${service.slug}`] as const)));
 export const catalogForHost=(host:string)=>catalogs.get(domain(host));
 
-export function frame(item:Example, passive=false) {
-  return `<gyol-screen-frame><iframe class="screen-frame" src="/preview/${item.id}" title="${esc(item.name+' '+screenName(item))} 미리보기" ${passive?'inert tabindex="-1" aria-hidden="true"':''} scrolling="no" loading="lazy"></iframe></gyol-screen-frame>`;
+export function frame(item:Example, passive=false, model:Model='astra', loading:'lazy'|'eager'='lazy') {
+  const query=model==='astra'?'':`?model=${model}`;
+  return `<gyol-screen-frame><iframe class="screen-frame" src="/preview/${item.id}${query}" title="${esc(item.name+' '+screenName(item))} 미리보기" ${passive?'inert tabindex="-1" aria-hidden="true"':''} scrolling="no" loading="${loading}"></iframe></gyol-screen-frame>`;
 }
 
 // Keep published links stable while naming source folders and browser bundles after the actual sites.
 export const siteNames:Record<ProfileId,string>={
+  elice:'elice',zighang:'zighang',seoulyeyak:'seoulyeyak',naver:'naver',kasi:'kasi',guysome:'guysome',
   kbo:'kbo',aladin:'aladin',danawa:'danawa',boardlife:'boardlife',garden:'secret-garden',
   indie:'your-mind',cinema:'megabox',travel:'visit-busan',museum:'mmca',events:'dev-event',
   fonts:'noonnu',outdoors:'jeju-olle',kongjak:'kongjak',
   poclanos:'poclanos',siff:'siff',
+  nosearch:'nosearch','llm-community':'llm-community',
+  ekara:'ekara',wtable:'wtable',krdict:'krdict',ulrt:'ulrt',
+  typographyseoul:'typographyseoul',mmmg:'mmmg',botanicpark:'botanicpark',jeongdong:'jeongdong',
 };
 export function scriptFor(item: Example) {
   const {slug} = serviceFor(item);
   const site=siteNames[slug];
+  if(item.entry)return `${site}-${item.entry}`;
   return Object.hasOwn(studies,slug)||slug==='garden'||item.id===slug ? site : `${site}-${item.id}`;
 }
 
-export function preview(item:Example) {
-  const script = scriptFor(item);
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(item.name+' '+screenName(item))}</title>
-    <style>body{margin:0;padding:16px;background:white}gyol-${item.id}{display:block} @media(max-width:500px){body{padding:8px}}</style>
-    <script src="/${script}.js" defer></script></head><body><gyol-${item.id}></gyol-${item.id}></body></html>`;
+export function previewParts(item:Example,requestedModel:string|null=null) {
+  const {id}=item;
+  const element=`<gyol-${id}></gyol-${id}>`;
+  if(!hasAlternatives(id))return {markup:element,scripts:[scriptFor(item)]};
+  const site=siteNames[serviceFor(item).slug];
+  const model=modelFor(id,requestedModel);
+  return {
+    markup:`<gyol-${site}-context screen="${id}" data-model="${model}">${element}</gyol-${site}-context>`,
+    scripts:[`${site}-context`,`${site}-${model}`],
+  };
+}
+export function preview(item:Example,requestedModel:string|null=null) {
+  const {markup,scripts}=previewParts(item,requestedModel);
+  return previewDocument(markup,`<title>${esc(item.name+' '+screenName(item))}</title>`+
+    scripts.map(script=>`<script src="/${script}.js" defer></script>`).join(''));
 }
 
-function tile({screens:[item]}:Service,position:number) {
+function tile({slug,screens:[item]}:Service,position:number) {
   const href=`/?case=${item.id}`;
   const host=domain(new URL(item.url).hostname);
   return `<article class="tile">
     <div class="tile-heading"><span class="serial">${String(position).padStart(2,'0')}</span>
-      <h2><a href="${href}">${esc(item.name)}</a></h2>${host===item.name?'':`<small>${esc(host)}</small>`}</div>
+      <h2><a href="${href}">${esc(item.name)}</a></h2>
+      <small>${host===item.name?'':esc(host)}${analysisStamp(slug)}</small></div>
     <div class="preview"><div class="canvas">${frame(item,true)}</div><div class="preview-cover" aria-hidden="true"></div></div>
     <div class="caption"><a href="${href}&amp;view=live">화면 보기 <span aria-hidden="true">↗</span></a>
       <a href="${href}">전후 비교</a><a href="${href}&amp;view=proof">변경 근거</a>
@@ -67,7 +88,7 @@ const pages=Math.ceil(services.length/pageSize);
 export function libraryPage(value:string|null){
   return value && /^[1-9]\d*$/.test(value) ? Math.min(Number(value),pages) : 1;
 }
-export const libraryPath=(page:number)=>page===1?'/':`/?page=${page}`;
+export const libraryPath=(page:number)=>`/?page=${page}`;
 function pagination(current:number){
   if(pages<2)return '';
   const link=(n:number,label:string,rel:string)=>`<a rel="${rel}" href="${libraryPath(n)}">${label}</a>`;
@@ -77,12 +98,15 @@ function pagination(current:number){
     ${current<pages?link(current+1,'다음 →','next'):''}
   </gyol-case-pages>`;
 }
-export function library(form: string, current:number) {
+export const repository=`<a class="repository" href="https://github.com/SimYunSup/hwamyeon-gyeol" target="_blank" rel="noopener noreferrer">
+  <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg>
+  GitHub에서 보기 <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg>
+</a>`;
+export function library(current:number) {
   const start=(current-1)*pageSize;
   return `<gyol-case-library id="library" role="region" aria-labelledby="library-title">
-    <div class="intro"><div><h1 id="library-title">사례 둘러보기</h1>
-      <p>국내 웹사이트의 원본과 개선안을 나란히 놓고, 화면을 이루는 부품을 기록합니다.</p>
-      <p class="desktop-note"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="1"/><path d="M12 17v4m-5 0h10"/></svg>정확한 화면 비교와 컴포넌트 확인은 데스크톱을 권장합니다.</p></div>${form}</div>
+    <div class="intro"><h1 id="library-title">사례 둘러보기</h1>
+      <p>서비스별 디자인 시스템과 실제 화면을 살펴보세요. 데스크톱에서 원본 크기로 비교할 수 있습니다.</p></div>
     <div class="library-tools"><strong>서비스 ${services.length}개 <span>/</span> 화면 ${cases.length}개</strong>
       <gyol-layout-switch></gyol-layout-switch>
     </div>

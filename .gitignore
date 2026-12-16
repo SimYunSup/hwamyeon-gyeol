@@ -11,9 +11,14 @@ node_modules/
 /build/
 /dist/
 /web/public/*.js
-/web/cases/*/*-data.json
+# Site implementations, captures and registries live in the example store.
+/web/cases/*
+!/web/cases/assets.json
+!/web/cases/bundle.ts
+!/web/cases/prepare.ts
+!/web/cases/shared.ts
+!/web/cases/models.ts
 /web/public/og/*.jpg
-/web/cases/assets.json.tmp
 /web/dist/
 .wrangler/
 .dev.vars*
@@ -26,7 +31,3 @@ node_modules/
 *.tsbuildinfo
 *.log
 *.tgz
-__pycache__/
-.pytest_cache/
-.venv/
-*.egg-info/

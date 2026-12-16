@@ -1,0 +1,27 @@
+.token-sheet {container-type:inline-size;min-width:0;padding:4px 0 18px;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.token-sheet h4 {margin:0;font-size:16px;line-height:1.5}
+.token-sheet p {margin:0 0 14px;color:var(--muted)}
+.token-sheet .token-key {margin:20px 0 0;padding-block:14px;border-top:1px solid var(--line)}
+.token-key strong,.token-scale [data-observed=true],.token-scale [data-base] {color:var(--ink);font-weight:750;text-decoration:underline 2px;text-underline-offset:4px}
+.token-scale {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px 5px}
+.token-scale+.token-scale {margin-top:24px}
+.token-scale h4,.token-readout {grid-column:1/-1}
+.token-scale h4 {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.token-scale h4 span {font-size:15px;font-weight:500;letter-spacing:normal}
+.token-scale label {position:relative;display:grid;gap:3px;cursor:pointer;text-align:center;color:var(--muted);padding-bottom:4px}
+.token-scale input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.token-scale .sample-value {display:grid;place-items:center;height:48px;background:var(--wash);border-radius:5px;overflow:hidden;color:var(--ink)}
+.token-scale i {font-style:normal;font-size:22px;line-height:1}
+.token-scale .token-color {width:100%;height:100%;box-shadow:inset 0 0 0 1px #0002}
+.token-scale [data-base] .sample-value {border:3px double var(--paper);box-shadow:0 0 0 2px var(--ink)}
+.token-scale input:checked+.sample-value,.token-scale label:hover .sample-value {outline:2px solid var(--ink);outline-offset:1px}
+.token-scale input:focus-visible+.sample-value {outline:3px solid var(--accent);outline-offset:2px}
+.token-scale:is([data-family=radius],[data-family=radius-percent]) i {width:80%;height:36px;border:solid var(--ink);border-width:2px 0 0 2px}
+.token-scale[data-family=stroke] i {width:78%;border-top:solid var(--ink)}
+.token-scale[data-family=leading] i {width:65%;border-block:2px solid var(--ink);background:var(--line)}
+.token-scale[data-family=inset] i {height:22px;background:var(--line);box-shadow:-2px 0 var(--ink),2px 0 var(--ink)}
+.token-readout {display:none;order:1;align-items:baseline;flex-wrap:wrap;gap:3px 12px;letter-spacing:normal}
+.token-scale label:has(:checked)+.token-readout {display:flex}
+.token-readout code {font:14px/1.5 ui-monospace,Consolas,monospace;color:var(--muted)}
+@container (max-width:620px){.token-scale {grid-template-columns:repeat(6,minmax(0,1fr))}}
+@container (max-width:260px){.token-scale {grid-template-columns:repeat(4,minmax(0,1fr))}}

@@ -3,8 +3,10 @@ import { resolve4, resolve6 } from 'node:dns/promises';
 import { observeScreen, type Snapshot } from '../src/screen/observe-screen.ts';
 import { buildScales, type ObservedToken } from '../src/screen/screen-scales.ts';
 import { transitionTargets } from '../src/screen/transition-targets.ts';
+import { pieceLabel } from '../src/screen/screen-inventory.ts';
 
 export interface Study {
+  pieces?: {kind:string;variant:string;count:number}[];
   roles: { role: string; count: number; styles: number }[];
   colors: { value: string; count: number }[];
   scales: { title: string; values: string[] }[];
@@ -67,7 +69,7 @@ async function publicHost(host: string): Promise<boolean> {
 
 const roles = [
   'tab', 'menuitem', 'icon', 'toggle', 'select', 'button', 'link', 'heading', 'checkbox', 'radio',
-  'textarea', 'input', 'label', 'summary', 'progress', 'table', 'cell', 'navigation', 'dialog',
+  'textarea', 'input', 'label', 'summary', 'progress', 'meter', 'statusHistoryBar', 'table', 'cell', 'navigation', 'dialog',
   'card', 'group', 'text', 'image', 'notice',
 ];
 const kinds = ['comparison', 'terms', 'period', 'carousel', 'steps', 'image-strip'];
@@ -78,18 +80,20 @@ const dimensions = Object.entries({
 
 interface Measurements {
   viewport: Snapshot['viewport'];
-  variants: Pick<Snapshot['variants'][number], 'role' | 'count' | 'style'>[];
+  variants: Pick<Snapshot['variants'][number], 'role' | 'count' | 'style' | 'segmentColors'>[];
   targets: Study['targets'];
+  pieces: Study['pieces'];
 }
 
 // Like the harness observers, this runs in the document. Do not transfer whole snapshots,
 // font names, labels, groups, sample runs, image sources or target coordinates to the Worker.
 function measure(observe: typeof observeScreen, transitions: typeof transitionTargets): Measurements {
-  const { variants, viewport } = observe(false, false);
+  const { variants, viewport, pieces } = observe(false, false);
   return {
     viewport,
-    variants: variants.slice(0, 4096).map(({ role, count, style }) => ({
-      role, count,
+    pieces:pieces?.slice(0,128).map(({kind,variant,count})=>({kind,variant,count})),
+    variants: variants.filter(v=>!v.contextOnly).slice(0, 4096).map(({ role, count, style, segmentColors }) => ({
+      role, count, segmentColors,
       style: {
         color: style.color,
         'background-color': style['background-color'],
@@ -129,13 +133,15 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
   const counts = new Map<string, Study['roles'][number]>();
   const colors = new Map<string, Study['colors'][number]>();
   const tokens = new Map<string, ObservedToken>();
-  for (const { role, count, style } of variants) {
+  for (const { role, count, style, segmentColors } of variants) {
     if (!roles.includes(role) || !validCount(count) || !style || typeof style !== 'object') continue;
     const entry = counts.get(role) ?? { role, count: 0, styles: 0 };
     entry.count += count;
     entry.styles++;
     counts.set(role, entry);
-    for (const raw of [style.color, style['background-color'], style['border-color']]) {
+    const palette=[style.color, style['background-color'], style['border-color']];
+    if(role==='statusHistoryBar'&&Array.isArray(segmentColors)&&segmentColors.length<=366)palette.push(...segmentColors);
+    for (const raw of palette) {
       const value = color(raw);
       if (!value) continue;
       const existing = colors.get(value);
@@ -159,7 +165,14 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
       }
     }
   }
-  if (!counts.size) throw Error('관찰할 수 있는 화면 요소가 없습니다.');
+  const pieces:NonNullable<Study['pieces']>=[];
+  if(Array.isArray(result.pieces)&&result.pieces.length<=128){
+    for(const row of result.pieces){
+      if(!row||typeof row.kind!=='string'||typeof row.variant!=='string'||!validCount(row.count)||!pieceLabel(row.kind,row.variant))continue;
+      pieces.push({kind:row.kind,variant:row.variant,count:row.count});
+    }
+  }
+  if (!counts.size&&!pieces.length) throw Error('관찰할 수 있는 화면 요소가 없습니다.');
   const measured: Study['targets'] = [];
   for (const { kind, count, minHeight, fontSize } of targets) {
     if (kinds.includes(kind) && validCount(count) && validCount(minHeight) &&
@@ -167,11 +180,13 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
       measured.push({ kind, count, minHeight, fontSize: Math.round(fontSize * 100) / 100 });
   }
   return {
-    roles: [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 16),
+    // The role allowlist bounds this list. Rare indicators are still evidence.
+    roles: [...counts.values()].sort((a, b) => b.count - a.count),
     colors: [...colors.values()].sort((a, b) => b.count - a.count).slice(0, 16),
     scales: buildScales([...tokens.values()]).map(({ title, steps }) => ({
       title, values: steps.filter((step) => step.observed).map((step) => step.value),
     })),
+    ...(pieces.length?{pieces}:{}),
     targets: measured,
     viewport: [viewport[0], viewport[1]],
   };

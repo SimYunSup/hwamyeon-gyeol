@@ -40,6 +40,7 @@
         </div>
       </section>
       <div class="palette" id="palette"></div>
+      <div id="brand-scale" role="group" aria-label="기본색 12단계"></div>
       <div class="meta">
         <output id="contrast" for="hex color"></output
         ><button class="ds-button" data-variant="ghost" data-size="sm" id="reset">초기화</button>
@@ -60,9 +61,14 @@
             <p>오류는 해당 입력과 연결하고, 다시 입력하면 해제합니다.</p>
           </article>
           <article>
-            <h3>선택과 상태 <code>chips · badge</code></h3>
+            <h3>칩 <code>chips · removableChip</code></h3>
             <div class="stage" id="options"></div>
-            <p>선택은 칩, 읽기 전용 상태는 배지로 표시합니다.</p>
+            <p>선택한 조건은 아래에 나타납니다. ×를 누르면 위의 선택도 해제됩니다.</p>
+          </article>
+          <article>
+            <h3>배지 <code>badge</code></h3>
+            <div class="stage" id="badges"></div>
+            <p>조작 없이 상태를 알려 줍니다.</p>
           </article>
           <article>
             <h3>카드와 확인 창 <code>card · confirmDialog</code></h3>
@@ -78,6 +84,16 @@
             <h3>평균과 내 별점 <code>rating · ratingInput</code></h3>
             <div class="stage" id="scores"></div>
             <p>평균은 읽기 전용입니다. 내 별점은 방향키로도 선택할 수 있습니다.</p>
+          </article>
+          <article>
+            <h3>조건 선택과 해제 <code>stepSlider · removableChip</code></h3>
+            <div class="stage" id="level-filter"></div>
+            <p>눈금을 선택하면 해제 칩이 나타납니다. 칩을 누르면 전체로 돌아갑니다.</p>
+          </article>
+          <article>
+            <h3>추천 문서 <code>carousel</code></h3>
+            <div class="stage" id="featured"></div>
+            <p>버튼이나 방향키로 이동합니다. 한 묶음이면 이동 도구를 숨깁니다.</p>
           </article>
         </div>
       </section>

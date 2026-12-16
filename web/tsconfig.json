@@ -6,13 +6,10 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "types": [
-      "node",
-      "@cloudflare/workers-types"
-    ],
+    "types": ["node"],
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
   "include": ["*.ts", "cases/*/capture-*.ts", "cases/*.ts"],
-  "exclude": ["node_modules", "dist", "catalog-client.ts", "examples.ts"]
+  "exclude": ["node_modules", "dist", "catalog-client.ts", "landing-client.ts", "examples.ts", "worker.ts", "notify.ts", "notify.test.ts", "upload.ts"]
 }

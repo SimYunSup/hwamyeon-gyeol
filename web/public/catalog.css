@@ -4,8 +4,12 @@
 #service-picker h2 {font-size:20px}
 #find-service {width:100%;background:var(--wash);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:12px 0}
 #service-picker nav {display:grid;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain}
-#service-picker a {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-radius:6px;padding:12px}
+#service-picker a {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 10px;border-radius:6px;padding:10px 12px}
+#service-picker small {grid-column:1}
+#service-picker .analysis-date {grid-area:1/2/3/3;font-size:13px}
 #service-picker a:hover,#service-picker a:focus-visible {background:var(--wash);text-decoration:none;outline-offset:-2px}
+#service-picker .service-name {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
+#service-picker .model-count {color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper));border-radius:var(--pill);font-size:12px;line-height:1.5;font-weight:700;white-space:nowrap;padding:2px 7px}
 #service-picker [aria-current] strong::after {content:'현재';margin-left:8px;font-size:12px;color:var(--accent)}
 #service-picker small,#no-service {color:var(--muted)}
 #no-service {padding:16px 0;text-align:center}
@@ -17,8 +21,27 @@
 .manual aside a:hover,.manual aside a[aria-current] {background:var(--wash);color:var(--ink);text-decoration:none}
 .manual aside a[aria-current] {font-weight:700}
 .docs {min-width:0}
-.docs h1 {font-size:clamp(32px,4.2vw,56px);letter-spacing:-.06em;line-height:1.2}
+.catalog-heading {display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap}
+.docs h1 {font-size:clamp(32px,3.6vw,46px);letter-spacing:-.06em;line-height:1.2}
 .docs p {color:var(--muted);margin-top:10px}
+.catalog-purpose {margin-top:16px;max-width:820px}
+.catalog-purpose>p {font-size:17px;color:var(--ink);line-height:1.65;text-wrap:pretty}
+.catalog-purpose h2 {font-size:clamp(20px,1.75vw,26px);letter-spacing:-.045em;margin:26px 0 10px}
+.catalog-purpose strong {display:block;font-size:18px;line-height:1.5;margin-top:12px}
+.model-credit strong {color:var(--ink);margin-left:5px}
+.catalog-tabs {display:flex;gap:clamp(18px,3vw,44px);border-bottom:1px solid var(--line);margin-top:18px}
+.catalog-tabs a {display:block;white-space:nowrap;padding:12px 0;border-bottom:3px solid transparent;color:var(--muted);font-size:17px;font-weight:600}
+.catalog-tabs a:hover,.catalog-tabs [aria-selected=true] {color:var(--ink);text-decoration:none}
+.catalog-tabs [aria-selected=true] {border-color:var(--ink);font-weight:750}
+.catalog-tabs b {display:none}
+.catalog-tabs a:focus-visible {outline-offset:3px}
+gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
+@media(max-width:1020px){
+  .catalog-tabs {max-width:480px;gap:0}
+  .catalog-tabs a {flex:1;text-align:center;padding-inline:2px;font-size:clamp(13px,3.8vw,16px)}
+  .catalog-tabs span {display:none}
+  .catalog-tabs b {display:inline;font-weight:inherit}
+}
 .doc-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:22px;border-bottom:1px solid var(--line)}
 .doc-controls a {font-size:14px;font-weight:600}
 .doc-controls input {min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:10px 14px;height:46px}
@@ -33,17 +56,58 @@
 .spec-sources {display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-weight:650;font-size:13px}
 .spec-view {order:-1;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper)}
 .spec-view>* {min-width:0}
+.spec-view:has(>:nth-child(2)) {gap:18px}
+/* Inline-size containment belongs on the cell: a fit-content query container
+   measures its own contents as zero, forcing short labels to wrap per glyph. */
+#badge .spec-view {container-type:inline-size;justify-items:start}
+#badge .spec-view>* {container-type:normal;width:fit-content;max-width:100%}
+.sample-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:0;container-type:inline-size}
+.sample-slot {min-width:0;padding:0 9px;display:grid;align-content:center;justify-items:start;gap:6px}
+.sample-slot+.sample-slot {border-left:1px solid var(--line);padding-left:16px}
+.sample-slot>a {font-size:13px;font-weight:650;color:var(--muted);padding-block:4px}
+.sample-slot>a:hover {color:var(--accent)}
+.sample-slot>* {min-width:0;max-width:100%}
+#price:has(.sample-pair) {grid-column:1/-1}
+#price .sample-pair {align-items:start;row-gap:24px}
+#price .sample-slot:nth-child(odd) {border-left:0;padding-left:9px}
+@container (max-width:405px){
+  .sample-slot {grid-column:1/-1;padding:10px 2px}
+  .sample-slot+.sample-slot {padding:12px 2px 10px;border:0;border-top:1px solid var(--line)}
+  #price .sample-slot:nth-child(odd) {padding-left:2px}
+}
 .spec:target .spec-view {border-color:var(--ink)}
-.special {grid-column:1/-1}
-.special .spec-view {overflow:auto;max-height:65vh;align-content:start;gap:16px}
+.spec .spec-view {align-content:center}
+.spec:is(#button,#navigation,#crossTable,#lineChart,#barChart,#groupedBarChart,#comparisonTable,#datePicker,#timePicker,#dataTable,[data-preview]) {grid-column:1/-1}
+.spec[data-model-part]:is(#listItem,#serviceStatus,#callout,#orderedList) {grid-column:1/-1}
+.spec-view:has(>.original-choice),#crossTable .spec-view,#comparisonTable .spec-view,#dataTable .spec-view {overflow:auto;max-height:65vh;align-content:start}
 .original-choice {font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer}
 .original-choice input {width:18px;height:18px;accent-color:var(--ds-brand)}
-.special .spec-view:has(iframe) {padding:0;max-height:none;overflow:clip}
+.spec[data-preview] {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 14px}
+.spec[data-preview] h3,.spec[data-preview] .spec-sources,.spec[data-preview] p {margin:0}
+.spec[data-preview] .spec-sources {font-size:15px}
+.spec[data-preview] .spec-sources a {color:var(--ink)}
+.spec[data-preview] p {grid-column:1/-1;order:1}
+.spec[data-preview] .spec-view {grid-column:1/-1;order:2;margin-top:8px}
+.spec[data-preview] .spec-view {padding:0;overflow:clip}
 .spec-view iframe {width:100%;height:60vh;border-radius:inherit}
 #carousel {grid-column:1/-1}
-#carousel .spec-view {order:1;margin-top:14px;background:var(--wash)}
-#carousel h3 {margin:0}
+#carousel .spec-view {background:var(--wash)}
 #carousel gyol-example {width:min(640px,100%);margin:auto}
+.spec .decision-rule {color:var(--ink);font-weight:600;line-height:1.55;margin-top:7px}
+.spec .decision-reason {margin-top:5px}
+gyol-token-panel {display:block;min-width:0;margin-top:48px;scroll-margin-top:16px;border-block:1px solid var(--line);padding-bottom:12px}
+.spec .spec-sources {margin:8px 0 3px}
+.spec .spec-sources a {color:var(--muted)}
+.spec .spec-sources a:hover {color:var(--accent)}
+.spec:has(.decision-context) {grid-column:1/-1}
+.decision-context {font-size:14px;border-top:1px solid var(--line);margin-top:14px;padding-top:14px;overflow-wrap:anywhere}
+.decision-context h4 {font-size:16px;margin:0 0 5px}
+.decision-context a {color:var(--accent)}
+.decision-context dl {margin:0}
+.decision-context dl>div {padding:6px 0;display:grid;grid-template-columns:minmax(82px,22%) 1fr;gap:6px 10px}
+.decision-context dt {color:var(--muted)}
+.decision-context dd {margin:0;min-width:0}
+.decision-context a {display:inline-block;margin-top:10px;font-weight:650}
 @media(max-width:760px){
   .manual {display:flex;flex-direction:column;gap:20px;padding-top:18px}
   .manual aside {border:0;position:static;align-self:stretch;padding:0}
@@ -59,6 +123,15 @@
   .spec h3 {margin:8px 0 0;gap:4px 10px}
   .spec-grid {grid-template-columns:minmax(0,1fr);gap:24px}
   .spec-view {padding:12px;min-height:132px}
-  .special .spec-view:not(:has(iframe)){max-height:none}
-  #service-picker a {align-items:start;flex-direction:column;gap:2px}
+  .spec-view:has(>.original-choice),#crossTable .spec-view,#comparisonTable .spec-view,#dataTable .spec-view {max-height:none}
+  .spec[data-preview] {grid-template-columns:minmax(0,1fr)}
+  #service-picker a {padding-inline:6px;column-gap:6px}
+  #service-picker .service-name {grid-column:1/-1}
+  #service-picker .analysis-date {grid-area:2/2;font-size:12px}
+  #service-picker small {font-size:12px}
+}
+@media(max-width:365px){
+  #service-picker {max-width:calc(100vw - 24px);padding:14px}
+  #service-picker a {display:flex;flex-wrap:wrap;padding-inline:3px}
+  #service-picker .service-name {width:100%}
 }

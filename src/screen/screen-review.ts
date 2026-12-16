@@ -1,14 +1,17 @@
+import type { DecisionStory } from '../../system/decision.ts';
 import type { Snapshot } from './observe-screen.ts';
 import type { ObservedToken, Scale } from './screen-scales.ts';
 import type { Strategy, Plan } from './screen-structure.ts';
 import { matchScreens } from './screen-matches.ts';
+import { generationBoundary, groupGeneration, type generationIndex } from './screen-generations.ts';
 import { guardrail } from './screen-evidence.ts';
 import type { Disposition, Guardrail } from './screen-evidence.ts';
-import { linkListTitle } from './screen-children.ts';
+import { groupKind } from './screen-inventory.ts';
 import type { ChildSource } from './screen-children.ts';
 
 export interface Candidate {
   title: string;
+  generation?: 'legacy' | 'modern' | 'mixed';
   screenIds?: number[];
   controlRole?: string;
   child?: ChildSource;
@@ -26,9 +29,11 @@ interface Decision {
   strategies: Strategy[];
   status: Status;
   disposition: Disposition;
+  story?: DecisionStory;
 }
 export interface ReviewInput {
   fingerprint: string;
+  generations?: ReturnType<typeof generationIndex>;
   project?: string;
   screens?: string[];
   variantScreens?: number[];
@@ -45,47 +50,47 @@ export interface ReviewInput {
 const names: Record<string, string> = {
   card: '카드 목록',
   media: '이미지 바로가기',
-  menu: '링크 목록',
-  search: '검색 영역',
+  menu: '메뉴',
   form: '입력 양식',
   navigation: '탐색 영역',
-  toolbar: '작업 도구',
+  toolbar: '조작 그룹',
+  buttonGroup: '선택 버튼 그룹',
   dialog: '대화상자',
   section: '콘텐츠 영역',
   tabs: '탭 목록',
 };
 
-export function groupKind(g: Snapshot['groups'][number], variants: Snapshot['variants']) {
-  if (g.kind !== 'card' || g.regions || g.parts.some((i) => variants[i].sample)) return g.kind;
-  const roles = g.parts.map((i) => variants[i].role);
-  if (
-    roles.includes('image') &&
-    roles.includes('link') &&
-    roles.every((r) => ['text', 'image', 'link'].includes(r)) &&
-    roles.filter((r) => r === 'text').length <= 1
-  )
-    return g.parts.length > 6 ? 'menu' : 'media';
-  return g.kind;
-}
 export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, string>) {
   const { variants, groups } = snapshot;
   const families = new Map<string, Candidate>();
   const covered = new Set<number>();
   for (const [i, g] of groups.entries()) {
-    // Older captures have no DOM boundary. Do not infer one from the site's vocabulary.
+    // Keep search as source context, not a reusable boundary. Its controls remain eligible.
+    if (g.kind === 'search') continue;
+    // Recorded child decisions need their original parent and occurrence IDs.
+    const recorded = g.behavior || g.partBehavior?.some(Boolean);
+    let kind = groupKind(g, variants);
+    if (kind === null) {
+      if (!recorded) continue;
+      kind = g.kind;
+    }
     const roles = [...new Set(g.parts.map((part) => variants[part].role))];
-    const kind = groupKind(g, variants);
+    if (!recorded && roles.every(role => ['text','heading','notice','label','image','icon','cell'].includes(role))) continue;
     const local = g.family === undefined ? 'roles:' + roles.join(',') : `family:${g.family}:${kind}`;
     const actions = [...new Set(g.links?.map((link) =>
       JSON.stringify([link.action, link.newWindow, link.samePath, link.expanded !== undefined])))].sort();
-    const boundary = JSON.stringify(['group', kind ?? roles, actions]);
+    const generation = groupGeneration(snapshot, g);
+    const boundary = generationBoundary(
+      JSON.stringify(['group', kind ?? roles, actions]), g.generation,
+      generation === 'mixed' || (!generation && g.parts.some(part => variants[part].generation)) ? i : undefined,
+    );
     const key = JSON.stringify([g.screen ?? 0, local, boundary, guardrail([g.behavior]).key,
       g.behavior && [g.behavior.contract.role, g.behavior.contract.action, g.behavior.contract.result]]);
     const title =
       kind && Object.hasOwn(names, kind) ? names[kind] : roles.map((role) => labels.get(role)).join(' · ');
     let c = families.get(key);
     if (!c) {
-      c = { title, boundary, groups: [], variants: [], count: 0 };
+      c = { title, boundary, generation, groups: [], variants: [], count: 0 };
       families.set(key, c);
     }
     c.groups.push(i);
@@ -95,8 +100,8 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
       if (!c.variants.includes(id)) c.variants.push(id);
     }
   }
-  // A style outside a group is not by itself a component boundary.
-  // Only controls can stand alone; structural wrappers and content stay in the inventory.
+  // A chart or meter keeps its own meaning inside a larger component.
+  const indicators = new Set(['progress', 'meter', 'statusHistoryBar']);
   const standalone = [
     'button',
     'link',
@@ -107,18 +112,20 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
     'select',
     'textarea',
     'summary',
-    'progress',
     'tab',
     'menuitem',
   ];
   for (const [id, v] of variants.entries()) {
-    if (covered.has(id) || !standalone.includes(v.role)) continue;
+    if (v.contextOnly || (!indicators.has(v.role) && (covered.has(id) || !standalone.includes(v.role)))) continue;
     const rule = guardrail([v.behavior]);
-    const boundary = JSON.stringify(['control', v.role]);
-    const key = JSON.stringify([v.screen ?? 0, boundary, rule.key ?? id]);
+    const boundary = generationBoundary(JSON.stringify(['control', v.pattern ?? v.role]), v.generation);
+    // Different readings of the same display are samples, not separate decisions.
+    // Keep distinct measurements, and never infer a shared behavior across screens.
+    const sample = indicators.has(v.role) && !v.behavior ? v.style : id;
+    const key = JSON.stringify([v.screen ?? 0, boundary, rule.key ?? sample]);
     let c = families.get(key);
     if (!c) {
-      c = { title: labels.get(v.role)!, boundary, groups: [], variants: [], count: 0 };
+      c = { title: v.pattern ?? labels.get(v.role)!, boundary, generation: v.generation?.kind, groups: [], variants: [], count: 0 };
       families.set(key, c);
     }
     c.variants.push(id);
@@ -138,15 +145,7 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
       const kind = groupKind(group, variants);
       const roles = group.parts.map((i) => variants[i].role);
       const box = group.box;
-      if (kind === 'menu' && box) {
-        if (roles.includes('heading') && roles.includes('text') && box[2] >= snapshot.viewport[0] * 0.9)
-          c.title = '정보와 링크 목록';
-        else if (box[3] > box[2]) c.title = '세로 링크 목록';
-        else if (box[2] >= box[3] * 5) c.title = '가로 링크 목록';
-      } else if (kind === 'media' && box && box[2] > box[3] * 5) c.title = '띠 배너';
-      else if (kind === 'toolbar' && roles.every((role) => role === 'button')) c.title = '버튼 그룹';
-      else if (kind === 'toolbar' && roles.every((r) => r === 'link')) c.title = '동작 링크 모음';
-      else if (kind === 'card' && c.count > 1)
+      if (kind === 'card' && c.count > 1)
         c.title = roles.includes('checkbox')
           ? '선택형 카드 목록'
           : box && box[2] > box[3] * 1.5
@@ -157,16 +156,6 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
         c.title = '입력·실행 도구';
     }
     c.groups.sort((a, b) => groups[b].count - groups[a].count);
-    const primary = groups[c.groups[0]];
-    if (primary && ['menu', 'navigation', 'tabs'].includes(primary.kind ?? '')) {
-      const label = linkListTitle(primary);
-      if (label) c.title = label;
-      const anchors = primary.links
-        ?.map((l) => l.label)
-        .filter((text): text is string => !!text && text.length <= 12 && !/^\d+$/.test(text));
-      if (anchors && anchors.length >= 2 && label?.includes('메뉴') && label !== '계정·회원 메뉴')
-        c.title += ` · ${anchors.slice(0, 2).join(' / ')}`;
-    }
     c.variants.sort((a, b) => variants[b].count - variants[a].count);
     const number = (totals.get(c.title) ?? 0) + 1;
     totals.set(c.title, number);
@@ -192,7 +181,7 @@ export function createReview(input: ReviewInput, assess = guardrail) {
         candidate.child?.parent !== first.child?.parent ||
         candidate.child?.area !== first.child?.area ||
         (candidate.child !== undefined) !== (first.child !== undefined);
-    })) throw Error('경계·회차·역할·동작·결과가 확인된 동일 후보만 합칠 수 있습니다.');
+    })) throw Error('구현 세대·경계·회차·역할·동작·결과가 확인된 동일 후보만 합칠 수 있습니다.');
     return assess(sources.flatMap((id) => candidates[id].guardrail!.evidence));
   }
   function original(id: number, strategy: Strategy): Decision {
@@ -208,6 +197,35 @@ export function createReview(input: ReviewInput, assess = guardrail) {
   function validateStrategy(id: number, strategy: Strategy) {
     if (typeof strategy !== 'string' || !Object.hasOwn(plans[id].options, strategy))
       throw Error('이 후보에 사용할 수 없는 구성 방식입니다.');
+  }
+  const recordKeys = [
+    'trigger', 'alternatives', 'evidence', 'cost', 'outcome', 'revisit', 'owner', 'reviewDate',
+  ] as const;
+  function checkedStory(value: DecisionStory): DecisionStory {
+    function text(field: string | undefined, message: string) {
+      const trimmed = typeof field === 'string' && field.trim();
+      if (!trimmed) throw Error(message);
+      return trimmed;
+    }
+    const story: DecisionStory = {
+      rule: text(value?.rule, '규칙을 입력하세요.'),
+      reason: text(value?.reason, '짧은 이유를 입력하세요.'),
+    };
+    if (value.record !== undefined) {
+      const record = {} as NonNullable<DecisionStory['record']>;
+      for (const key of recordKeys) {
+        const field = value.record?.[key];
+        if (key === 'owner' || key === 'reviewDate') {
+          if (field === undefined) continue;
+          record[key] = text(field, '담당자와 검토일에는 빈 값 대신 내용을 입력하거나 항목을 생략하세요.');
+        } else record[key] = text(field, '결정 배경을 기록하려면 계기부터 재검토 조건까지 모두 입력하세요.');
+      }
+      const date = record.reviewDate;
+      if (date && (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date).toJSON()?.slice(0, 10) !== date))
+        throw Error('검토일은 유효한 날짜(YYYY-MM-DD)로 입력하세요.');
+      story.record = record;
+    }
+    return story;
   }
   let rows = input.candidates.map((_, i) => original(i, plans[i].recommended));
   const history: Decision[][] = [];
@@ -245,10 +263,11 @@ export function createReview(input: ReviewInput, assess = guardrail) {
       const rule = policy(sources);
       const requested = row.disposition ?? rule.allowed[0];
       const disposition = rule.allowed.includes(requested) ? requested : 'hold';
-      const decision = {
+      const decision: Decision = {
         title: row.title, status: row.status, sources, disposition,
         strategies: strategies ?? sources.map((id) => plans[id].recommended),
       };
+      if (row.story !== undefined) decision.story = checkedStory(row.story);
       if (decision.status === 'approved' && approvalIssue(decision, rule)) decision.status = 'pending';
       return decision;
     });
@@ -292,6 +311,20 @@ export function createReview(input: ReviewInput, assess = guardrail) {
     dispositions(index: number) {
       return policy(rows[index].sources).allowed;
     },
+    setStory(index: number, value?: DecisionStory) {
+      const row = rows[index];
+      if (!row) throw Error('검토할 후보를 선택하세요.');
+      const story = value === undefined ? undefined : checkedStory(value);
+      if (
+        row.story?.rule === story?.rule &&
+        row.story?.reason === story?.reason &&
+        recordKeys.every((key) => row.story?.record?.[key] === story?.record?.[key])
+      ) return;
+      const next = { ...row };
+      if (story) next.story = story;
+      else delete next.story;
+      commit(rows.with(index, next));
+    },
     setDisposition(index: number, disposition: Disposition) {
       const row = rows[index];
       if (!policy(row.sources).allowed.includes(disposition)) throw Error('이 판정을 뒷받침할 근거가 없습니다.');
@@ -320,13 +353,14 @@ export function createReview(input: ReviewInput, assess = guardrail) {
       const strategies = row.strategies.with(position, strategy);
       commit(rows.with(index, { ...row, strategies, status: 'pending' }));
     },
-    merge(indexes: number[], name: string) {
+    merge(indexes: number[], name: string, discardStories = false) {
       const selected = new Set(indexes);
       if (selected.size < 2 || !name.trim() || indexes.some((i) => !rows[i]))
         throw Error('후보 두 개 이상과 이름이 필요합니다.');
       const merged: Decision = { title: name.trim(), sources: [], strategies: [], status: 'pending', disposition: 'hold' };
       for (const [i, row] of rows.entries()) {
         if (!selected.has(i)) continue;
+        if (row.story && !discardStories) throw Error('합치기 전에 기존 결정 기록의 삭제를 확인하세요.');
         merged.sources.push(...row.sources);
         merged.strategies.push(...row.strategies);
       }
@@ -334,9 +368,10 @@ export function createReview(input: ReviewInput, assess = guardrail) {
       const first = Math.min(...selected);
       commit(rows.flatMap((row, i) => (i === first ? [merged] : selected.has(i) ? [] : [row])));
     },
-    split(index: number) {
+    split(index: number, discardStory = false) {
       const row = rows[index];
       if (!row || row.sources.length < 2) throw Error('합친 후보만 분리할 수 있습니다.');
+      if (row.story && !discardStory) throw Error('분리하기 전에 병합한 후보의 결정 기록 삭제를 확인하세요.');
       const originals = row.sources.map((id, i) => original(id, row.strategies[i]));
       const next = rows.filter((_, i) => i !== index).concat(originals);
       commit(next.sort((a, b) => a.sources[0] - b.sources[0]));
@@ -363,6 +398,7 @@ export function createReview(input: ReviewInput, assess = guardrail) {
               return {
                 source: id,
                 title: candidates[id].title,
+                generation: candidates[id].generation ?? 'unknown',
                 child: candidates[id].child,
                 controlRole: candidates[id].controlRole,
                 screens: candidates[id].screenIds?.map((screen) => ({

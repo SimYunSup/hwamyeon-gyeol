@@ -1,23 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 412" role="img" aria-labelledby="title desc">
-  <title id="title">화면결 — 화면을 나누고, 동작을 비교합니다</title>
-  <desc id="desc">원본을 그린 선과 개선한 화면을 주황색 비교 손잡이가 가릅니다.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">화면결 · 웹사이트에 맞는 디자인 시스템</title>
+  <desc id="desc">전자책 상세의 표식, 금액, 구매 동작을 배지와 가격, 버튼으로 나눈 예시입니다. 가격에는 정가와 판매가의 차이를 할인율과 원 단위로 표시합니다.</desc>
   <defs>
-    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.1" fill="#cfccc2"/></pattern>
-    <g id="cover"><path fill="#ede8dc" d="M0 0h112v126H0z"/><path d="M27 16h58v94H27z"/><circle cx="56" cy="59" r="18" fill="#f7f5ef"/><path d="M39 29h34M39 33h21" stroke="#f7f5ef" stroke-width="2"/></g>
-    <g id="book"><path d="M0 0h156v126H0zM0 143h118v10H0zM0 165h80v6H0z" fill="none" stroke="#8d8a81"/><path d="m0 126 156-126M0 0l156 126" stroke="#c4c2bb"/></g>
-    <clipPath id="left"><rect x="510" y="0" width="315" height="412"/></clipPath>
-    <clipPath id="right"><rect x="825" width="375" height="412"/></clipPath>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="19" height="19"><circle cx="1" cy="1" r="1" fill="#d8d6cc"/></pattern>
+    <clipPath id="book"><rect x="464" y="143" width="112" height="165"/></clipPath>
   </defs>
-  <path fill="#f6f4ed" d="M0 0h1200v412H0z"/><path fill="url(#grid)" d="M475 0h725v412H475z"/>
-  <g fill="#191915" font-family="Pretendard, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
-    <path d="M58 57h17v56H58zm23 0h17v34H81zm23 0h17v56h-17z"/><path fill="#d53b17" d="M81 97h17v16H81z"/>
-    <text x="52" y="236" font-size="108" font-weight="900" letter-spacing="-8">화면결</text>
-    <text x="58" y="297" font-size="26" font-weight="600" letter-spacing="-1.2">화면을 나누고, 동작을 비교합니다.</text>
-    <text x="59" y="358" font-size="15" font-family="monospace" letter-spacing="2.5">GYOL  /  INTERFACE STUDIES</text>
+  <path fill="#f7f6f0" d="M0 0h1200v420H0z"/>
+  <path fill="url(#dots)" d="M402 0h798v420H402z"/>
+  <g font-family="Pretendard, Apple SD Gothic Neo, Malgun Gothic, Noto Sans CJK KR, sans-serif" fill="#1b1c18">
+    <path d="M51 56h15v49H51zm21 0h15v30H72zm21 0h15v49H93z"/><path fill="#c83a17" d="M72 92h15v13H72z"/>
+    <text x="125" y="91" font-size="21" font-weight="700" letter-spacing="3">GYOL</text>
+    <text x="43" y="238" font-size="104" letter-spacing="-8" font-weight="900">화면결</text>
+    <g font-size="27" font-weight="600" letter-spacing="-1"><text x="51" y="309">실제 화면에서 시작하는</text><text x="51" y="348">서비스별 디자인 시스템</text></g>
+    <rect x="437" y="60" width="368" height="300" fill="white" stroke="#262820" stroke-width="2"/>
+    <path stroke="#262820" stroke-width="1.5" d="M437 96H805"/>
+    <circle cx="457" cy="78" r="4"/><circle cx="472" cy="78" r="4"/><circle cx="487" cy="78" r="4"/>
+    <text x="778" y="83" text-anchor="end" font-size="14" font-weight="600">상품 상세</text>
+    <g clip-path="url(#book)">
+      <rect x="464" y="143" width="112" height="165" fill="#133f35"/>
+      <circle cx="566" cy="233" r="69" fill="#e6ac48"/><circle cx="566" cy="233" r="48" fill="#133f35"/>
+      <path d="M470 143v165M464 264h112" stroke="#fcf5d6" stroke-opacity=".6"/>
+      <text x="481" y="189" fill="#fffdf2" font-size="40" font-family="Georgia, serif" font-style="italic">Aa</text>
+      <path d="M481 281h44m-44 7h26" stroke="#fcf5d6" stroke-width="2"/>
+    </g>
+    <g fill="#51564f" font-size="14"><text x="603" y="160">대여</text><text x="644" y="160">ePub</text></g>
+    <path d="M598 186h140m-140 17h84" stroke="#22241f" stroke-width="7"/><path d="M598 226h166" stroke="#d8d6cc"/>
+    <text x="601" y="253" font-size="14" fill="#66675f">20,000원</text><path d="M600 248h60" stroke="#66675f"/>
+    <text x="752" y="254" text-anchor="end" font-size="18" font-weight="700">18,000원</text>
+    <rect x="600" y="285" width="151" height="37" fill="#484a45"/><text x="675" y="310" text-anchor="middle" font-size="16" font-weight="700" fill="white">바로구매</text>
+    <g stroke="#c83a17" stroke-width="2" fill="none">
+      <rect x="593" y="137" width="95" height="32" rx="3"/><rect x="593" y="232" width="169" height="34" rx="3"/><rect x="593" y="278" width="165" height="51" rx="3"/>
+      <path d="M688 153H789C854 153 848 91 914 91M762 249H802C859 249 854 215 914 215M758 304H810C858 304 849 340 914 340"/>
+    </g>
+    <g fill="#c83a17"><circle cx="914" cy="91" r="4"/><circle cx="914" cy="215" r="4"/><circle cx="914" cy="340" r="4"/></g>
+    <g font-weight="700" font-size="19"><text x="937" y="63">배지</text><text x="937" y="172">가격</text><text x="937" y="298">버튼</text></g>
+    <g fill="#e1eee5"><rect x="937" y="75" width="65" height="32" rx="4"/><rect x="1010" y="75" width="72" height="32" rx="4"/></g>
+    <g font-size="17" font-weight="700" fill="#164838" text-anchor="middle"><text x="969" y="97">대여</text><text x="1046" y="97">ePub</text></g>
+    <text x="936" y="218" font-size="37" font-weight="800" letter-spacing="-1">18,000<tspan font-size="23">원</tspan></text>
+    <text x="937" y="248" fill="#ab2e13" font-size="19" font-weight="700">10% · 2,000원 할인</text>
+    <rect x="937" y="313" width="205" height="54" rx="5" fill="#164838"/>
+    <text x="1039" y="347" text-anchor="middle" fill="white" font-size="20" font-weight="700">바로구매</text>
   </g>
-  <rect x="532" y="51" width="586" height="310" fill="white" stroke="#25251f" stroke-width="2"/>
-  <path stroke="#25251f" stroke-width="2" d="M532 87h586"/><g fill="#22221f"><circle cx="553" cy="69" r="4"/><circle cx="568" cy="69" r="4"/><circle cx="583" cy="69" r="4"/></g>
-  <g clip-path="url(#left)"><path d="M557 111h167v21H557zM557 146h112v7H557z" fill="#dad9d4"/><use href="#book" x="557" y="168"/><use href="#book" x="735" y="168"/></g>
-  <g clip-path="url(#right)"><text x="842" y="141" font-family="Georgia,serif" font-size="42" font-style="italic" fill="#191915">Books</text><path d="M825 153h268" stroke="#25251f"/><use href="#cover" x="842" y="168" fill="#d53b17"/><use href="#cover" x="975" y="168" fill="#25463d"/><path d="M842 308h97v9h-97zm133 0h82v9h-82zm-133 20h57v5h-57zm133 0h45v5h-45z" fill="#25251f"/></g>
-  <path stroke="#d53b17" stroke-width="4" d="M825 21v370"/><circle cx="825" cy="205" r="27" fill="#d53b17" stroke="white" stroke-width="3"/><path d="m818 198-7 7 7 7m14-14 7 7-7 7" fill="none" stroke="white" stroke-width="3"/>
 </svg>

@@ -6,14 +6,16 @@
   "scripts": {
     "prepare:cases": "node cases/prepare.ts",
     "check:cases": "node check-cases.ts",
-    "assets:pull": "bun example-assets.ts pull",
+    "check:studies": "node cases/check-study-flow.ts",
+    "assets:pull": "node example-assets.ts pull",
     "assets:push": "node example-assets.ts push",
     "assets:verify": "node example-assets.ts verify",
     "upload:cases": "node upload.ts",
     "prepare:og": "node share.ts",
+    "prepare:models": "node cases/capture-models.ts",
     "build": "bun run assets:pull && bun run bundle",
     "bundle": "bun cases/bundle.ts",
-    "typecheck": "bun run assets:pull && tsc --noEmit && tsc -p tsconfig.elements.json",
+    "typecheck": "bun run assets:pull && tsc --noEmit && tsc -p tsconfig.elements.json && tsc -p tsconfig.worker.json",
     "test": "node --test *.test.ts",
     "admin": "node admin.ts"
   },

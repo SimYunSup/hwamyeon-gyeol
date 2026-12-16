@@ -1,0 +1,93 @@
+
+const clamp=(value:number,max=1)=>Math.max(0,Math.min(value,max));
+
+class StudyScroll extends HTMLElement {
+  private stage!:HTMLElement;
+  private link!:HTMLAnchorElement;
+  private slides!:HTMLElement[];
+  private chapters!:HTMLElement[];
+  private reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  private resize=new ResizeObserver(()=>this.measure());
+  private frame=0;
+  private active=-1;
+  private stops:number[]=[];
+  private offset=0;
+  private readingLine=0;
+  private limit=0;
+
+  connectedCallback(){
+    this.stage=this.querySelector('.study-stage')!;
+    this.link=this.stage.querySelector('a')!;
+    this.slides=[...this.stage.querySelectorAll<HTMLElement>('[data-slide]')];
+    this.chapters=[...this.querySelectorAll<HTMLElement>('.chapter')];
+    for(const [index,chapter] of this.chapters.entries()){
+      const frame=this.slides[index].querySelector('iframe');
+      if(!frame)continue;
+      const specimen=chapter.querySelector<HTMLElement>('.live-part > *')!;
+      // The user changes one offer. Let the untouched, same-origin page handle
+      // its own radio change so its order amount and action stay in sync.
+      const sync=()=>{
+        const target=frame.contentDocument?.querySelector('gyol-aladin')?.shadowRoot;
+        const choices=target?.querySelectorAll<HTMLInputElement>('[data-measure=choice] input[type=radio]');
+        const control=choices?.[specimen.hasAttribute('renting')?0:1];
+        if(control&&!control.checked)control.click();
+      };
+      frame.onload=sync;
+      specimen.addEventListener('offer-change',sync);
+    }
+    for(const element of [this,this.stage,...this.chapters])this.resize.observe(element);
+    window.addEventListener('scroll',this.schedule,{passive:true});
+    window.addEventListener('resize',this.measure);
+    window.addEventListener('pageshow',this.measure);
+    this.reduced.addEventListener('change',this.schedule);
+    this.measure();
+  }
+  disconnectedCallback(){
+    this.resize.disconnect();
+    window.removeEventListener('scroll',this.schedule);
+    window.removeEventListener('resize',this.measure);
+    window.removeEventListener('pageshow',this.measure);
+    this.reduced.removeEventListener('change',this.schedule);
+    cancelAnimationFrame(this.frame);
+    this.frame=0;
+  }
+  private measure=()=>{
+    const mobile=getComputedStyle(this).getPropertyValue('--stacked').trim()==='1';
+    const height=this.stage.offsetHeight;
+    const frame=this.stage.querySelector('iframe')!;
+    this.stage.style.setProperty('--preview-scale',String(this.slides[0].getBoundingClientRect().width/Number(frame.width)));
+    this.offset=mobile?0:Math.max(16,(innerHeight-height)/2);
+    this.readingLine=mobile?height+(innerHeight-height)*.42:innerHeight/2;
+    this.limit=this.clientHeight-height;
+    const top=this.getBoundingClientRect().top;
+    this.stops=this.chapters.slice(1).map(item=>item.getBoundingClientRect().top-top);
+    this.schedule();
+  };
+  private schedule=()=>{
+    if(!this.frame)this.frame=requestAnimationFrame(this.paint);
+  };
+  private paint=()=>{
+    this.frame=0;
+    const top=this.getBoundingClientRect().top;
+    const y=clamp(this.offset-top,this.limit);
+    this.stage.style.transform=`translate3d(0,${y}px,0)`;
+    // The incoming image fades over the opaque previous image. No white flash,
+    // timers or direction state, even when scrolling backwards or jumping by hash.
+    const position=this.readingLine-top;
+    const range=this.reduced.matches?0:Math.min(140,innerHeight*.16);
+    let current=0;
+    while(current<this.stops.length&&position>=this.stops[current])current++;
+    for(const [index,slide] of this.slides.entries()){
+      const opacity=index===0?1:range?clamp(.5+(position-this.stops[index-1])/(2*range)):Number(index<=current);
+      if(slide.style.opacity!==String(opacity))slide.style.opacity=String(opacity);
+    }
+    if(current===this.active)return;
+    this.active=current;
+    const slide=this.slides[current];
+    for(const item of this.slides)item.setAttribute('aria-hidden',String(item!==slide));
+    this.link.href=slide.dataset.link!;
+    this.link.setAttribute('aria-label',`${this.chapters[current].querySelector('h3')!.textContent} 전후 비교`);
+    this.stage.dataset.current=slide.dataset.slide;
+  };
+}
+customElements.define('gyol-study-scroll',StudyScroll);

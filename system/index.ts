@@ -1,5 +1,8 @@
+import { tabTarget } from './tab-target.ts';
+
 export type ButtonVariant = 'primary' | 'outline' | 'soft' | 'ghost' | 'danger';
-export type Size = 'sm' | 'md' | 'lg' | 'xl';
+export const buttonSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+export type Size = (typeof buttonSizes)[number];
 export type Tone = 'brand' | 'success' | 'danger' | 'neutral' | 'attention';
 export interface ButtonOptions {
   icon?: Element;
@@ -376,7 +379,7 @@ export function chips(name: string, label: string, choices: readonly Choice[], m
   }
   return root;
 }
-export function selection(label: string, items: readonly string[], onSelect: (index: number) => void) {
+export function selection(label: string, items: readonly string[], onSelect: (index: number) => void, initial = 0) {
   const root = document.createElement('div');
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', label);
@@ -389,7 +392,7 @@ export function selection(label: string, items: readonly string[], onSelect: (in
       },
     });
     el.className = 'ds-tab';
-    el.setAttribute('aria-pressed', String(index === 0));
+    el.setAttribute('aria-pressed', String(index === initial));
     root.append(el);
     return el;
   });
@@ -417,16 +420,9 @@ export function tabs(label: string, items: readonly { label: string; panel: HTML
     trigger.setAttribute('aria-controls', panel.id);
     trigger.onclick = () => activate(index);
     trigger.onkeydown = (event) => {
-      const count = items.length;
-      const next = {
-        ArrowRight: (index + 1) % count,
-        ArrowLeft: (index + count - 1) % count,
-        Home: 0,
-        End: count - 1,
-      };
-      if (!Object.hasOwn(next, event.key)) return;
+      const target = tabTarget(event.key, index, items.length);
+      if (target === undefined) return;
       event.preventDefault();
-      const target = next[event.key as keyof typeof next];
       activate(target);
       triggers[target].focus();
     };

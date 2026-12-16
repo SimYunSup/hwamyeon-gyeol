@@ -1,0 +1,28 @@
+gyol-button-gallery{display:block;min-width:0;font-size:14px}
+gyol-button-gallery::part(live){border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+gyol-button-gallery>:not([slot]){display:inline-block;vertical-align:middle;max-width:100%;margin:8px;background:var(--bg-surface);border-radius:8px}
+.bg-picker,.bg-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.bg-picker button{border-radius:7px;padding:6px 11px;border:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+.bg-picker button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.bg-picker span::before{content:' · '}
+@media(max-width:580px){
+  .bg-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+  .bg-picker button{padding:6px 0;line-height:1.4}
+  .bg-picker span{display:block;font-size:12px;font-weight:500}
+  .bg-picker span::before{content:none}
+}
+.bg-inventory>p{font-size:13px;margin-top:10px}
+.bg-inventory strong{display:block;margin:18px 0 6px}
+.bg-row{gap:10px}
+.bg-row .bg-sample{flex:none;max-width:100%;height:var(--bg-height);padding-block:0;white-space:nowrap;line-height:1.2;box-shadow:none}
+.bg-row .bg-sample[data-variant=outline]:enabled{color:var(--ds-ink);border-color:var(--ds-muted)}
+.bg-row .bg-sample[data-selected]:enabled{background:var(--ds-subtle);color:var(--ds-accent-ink);border-color:currentColor}
+.bg-row .bg-sample[data-icon-only]{width:var(--bg-height);padding:0}
+.bg-row .bg-sample:focus-visible{outline-offset:2px}
+.bg-row .bg-content{display:inline-flex;align-items:center;justify-content:center;gap:.4em;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.bg-content :is(img,.bg-art){display:block;flex:none;width:1.25em;height:1.25em;object-fit:contain}
+.bg-row .bg-sample[data-icon-only] .bg-content{display:inline-flex;width:calc(var(--bg-height)*.56);height:calc(var(--bg-height)*.56);line-height:1;font-size:calc(var(--bg-height)*.5)}
+.bg-row [data-icon-only] .bg-content :is(img,.bg-art):only-child{width:100%;height:100%}
+.bg-row [data-icon-only] .bg-content .bg-chevron:only-child{width:.5em;height:.5em}
+.bg-row [data-icon-only] .bg-content:has(.bg-art+.bg-art){flex-direction:column;gap:2px}
+.bg-row [data-icon-only] .bg-content .bg-art:not(:only-child){width:100%;height:2px}

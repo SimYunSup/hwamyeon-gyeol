@@ -41,6 +41,7 @@
   --ds-radius-md: 12px;
   --ds-radius-lg: 16px;
   --ds-pill: 999px;
+  --ds-xs: 24px;
   --ds-sm: 32px;
   --ds-md: 40px;
   --ds-lg: 48px;
@@ -98,6 +99,12 @@
   background: var(--ds-brand);
   box-shadow: var(--ds-shadow-1);
 }
+.ds-button[data-size='xs'] {
+  min-height: var(--ds-xs);
+  padding: 2px var(--ds-space-2);
+  gap: var(--ds-space-1);
+  font-size: 12px;
+}
 .ds-button[data-size='sm'] {
   min-height: var(--ds-sm);
   padding: 4px 12px;
@@ -118,6 +125,9 @@
   padding: 0;
   aspect-ratio: 1;
   height: var(--ds-md);
+}
+.ds-button[data-icon-only][data-size='xs'] {
+  height: var(--ds-xs);
 }
 .ds-button[data-icon-only][data-size='sm'] {
   height: var(--ds-sm);
@@ -816,6 +826,11 @@ textarea.ds-input {
 }
 .ds-badge {
   cursor: default;
+  flex: none;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  place-self: center start;
+  word-break: keep-all;
   border-radius: var(--ds-badge-radius, var(--ds-pill));
   min-height: 24px;
   font-size: 13px;

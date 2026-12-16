@@ -17,7 +17,10 @@
             <path fill="#ab87ff" d="m16 9 15 9-15 1z" /></svg
           >화면결
         </div>
-        <div class="crumb"><span id="project"></span><span class="slash">/</span> 화면 구성 검토</div>
+        <div class="crumb"><span id="project"></span></div>
+        <div class="board-mode" role="group" aria-label="검토 작업">
+          <button id="browseMode">구성 목록</button><button id="reviewMode">후보 검토</button>
+        </div>
         <div class="row file-actions">
           <input type="file" hidden id="import" accept=".json" />
           <button id="load">불러오기</button><button id="save">검토 JSON</button>
@@ -26,6 +29,43 @@
           </button>
         </div>
       </header>
+      <section id="inventory" aria-label="화면 구성 목록" hidden>
+        <aside class="inventory-rail">
+          <input id="inventorySearch" type="search" aria-label="구성·변형 찾기" placeholder="구성·변형 찾기">
+          <button id="inventoryAll">전체 보기</button>
+          <nav id="inventoryNav" aria-label="용도별 구성"></nav>
+        </aside>
+        <div class="inventory-body">
+          <div class="page-title">
+            <div><h1>화면 구성 목록</h1><p id="inventoryCount" role="status"></p></div>
+            <div class="row">
+              <a href="#tokenPanel">공통 토큰</a>
+              <select id="inventorySource" aria-label="표본 출처"><option value="">모든 화면</option></select>
+            </div>
+          </div>
+          <!-- capture-mode -->
+          <div id="inventoryGrid"></div>
+          <p id="inventoryEmpty" hidden>조건에 맞는 구성이 없습니다.</p>
+        </div>
+        <template id="inventoryCard">
+          <button class="inventory-card" type="button" aria-haspopup="dialog">
+            <span class="inventory-thumb"></span>
+            <span class="inventory-name"><strong></strong><small></small></span>
+            <span class="inventory-variants"></span>
+          </button>
+        </template>
+        <dialog id="inventoryDetail" aria-labelledby="inventoryTitle">
+          <div class="page-title">
+            <div><small id="inventoryType"></small><h2 id="inventoryTitle"></h2></div>
+            <button id="inventoryClose" autofocus>닫기</button>
+          </div>
+          <select id="inventorySample" aria-label="관찰한 변형과 출처"></select>
+          <div id="inventoryFull"></div>
+          <p id="inventoryMeta"></p>
+          <p id="inventoryBoundary"></p>
+          <button id="inventoryReview" class="primary">연결된 후보 검토</button>
+        </dialog>
+      </section>
       <aside class="rail">
         <h2>검토 상태</h2>
         <nav id="statuses" aria-label="검토 상태">
@@ -50,11 +90,11 @@
             <p id="count"></p>
           </div>
           <div class="row">
-            <button id="showTokens">토큰 <span id="tokenCount"></span></button
-            ><button id="undo">되돌리기</button>
+            <a href="#tokenPanel">공통 토큰</a>
+            <button id="undo">되돌리기</button>
           </div>
         </div>
-        <div id="tokenPanel" hidden><!-- scales --></div>
+        <!-- generations -->
         <div class="tools">
           <label class="search"
             ><svg viewBox="0 0 20 20">
@@ -107,6 +147,7 @@
             <p class="approval-issue" role="status" hidden></p>
             <div class="panes"></div>
             <div class="actions">
+              <button class="editStory" aria-haspopup="dialog">결정 기록 추가</button>
               <button class="compare" aria-expanded="false" hidden>화면 비교</button>
               <button class="split" hidden>병합 해제</button>
               <button data-action="pending">대기로</button><button data-action="rejected">거절</button
@@ -114,6 +155,16 @@
             </div>
           </article></template
         >
+        <template id="story">
+          <div class="story">
+            <b></b>
+            <p></p>
+            <section hidden>
+              <h3>결정 배경</h3>
+              <dl></dl>
+            </section>
+          </div>
+        </template>
         <template id="pane">
           <div class="pane">
             <select class="member" aria-label="병합한 원본" hidden></select>
@@ -131,10 +182,8 @@
               <div class="child-menu"></div>
             </div>
             <div class="link-list"></div>
-            <details>
-              <summary></summary>
-              <div class="evidence"></div>
-            </details>
+            <p class="observation-count"></p>
+            <div class="evidence"></div>
           </div>
         </template>
         <dialog id="design" aria-labelledby="designTitle">
@@ -180,6 +229,34 @@
             <footer class="row"><button id="applyDesign" class="primary">적용하고 대기로</button></footer>
           </form>
         </dialog>
+        <dialog id="storyDialog" aria-labelledby="storyTitle">
+          <form>
+            <h2 id="storyTitle">결정 기록</h2>
+            <p id="storyTarget"></p>
+            <label>규칙<textarea name="rule" required placeholder="무엇을 결정했나요?"></textarea></label>
+            <label>짧은 이유<textarea name="reason" required placeholder="왜 이 방식을 선택했나요?"></textarea></label>
+            <section>
+              <h3>결정 배경</h3>
+              <p>선택 사항입니다. 기록하려면 계기부터 재검토 조건까지 모두 입력하세요.</p>
+              <div class="story-fields">
+                <label>계기<textarea name="trigger"></textarea></label>
+                <label>검토한 대안<textarea name="alternatives"></textarea></label>
+                <label>판단 근거<textarea name="evidence"></textarea></label>
+                <label>감수한 비용<textarea name="cost"></textarea></label>
+                <label>결과<textarea name="outcome"></textarea></label>
+                <label>재검토 조건<textarea name="revisit"></textarea></label>
+                <label>담당자<input name="owner" placeholder="선택" /></label>
+                <label>검토일<input name="reviewDate" type="date" aria-description="선택" /></label>
+              </div>
+            </section>
+            <p id="storyError" role="alert"></p>
+            <div class="actions">
+              <button type="button" id="removeStory">기록 삭제</button>
+              <button type="button" id="cancelStory">취소</button>
+              <button class="primary">저장</button>
+            </div>
+          </form>
+        </dialog>
         <dialog id="mergeDialog" aria-labelledby="mergeTitle">
           <form>
             <h2 id="mergeTitle">하나의 후보로 합치기</h2>
@@ -197,6 +274,20 @@
           없는 기록은 측정값과 예시로 표시합니다. 승인은 묶음 전체에 적용됩니다.
         </p>
       </div>
+      <section id="tokenPanel" tabindex="-1" aria-labelledby="tokenTitle">
+        <div class="tokens">
+          <div class="row">
+            <h2 id="tokenTitle">공통 토큰</h2>
+            <div class="row">
+              <button id="tokenJson">토큰 JSON</button>
+              <button id="tokenCss">전체 토큰 CSS</button>
+            </div>
+          </div>
+          <!-- scales -->
+          <a href="#top">맨 위로</a>
+        </div>
+      </section>
     </main>
+    <!-- board-script -->
   </body>
 </html>

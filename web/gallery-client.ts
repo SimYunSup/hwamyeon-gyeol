@@ -3,6 +3,11 @@ class Comparison extends HTMLElement {
   connectedCallback(){
     this.slider=this.querySelector('input')!;
     this.slider.oninput=this.slide;
+    const scopes=this.querySelectorAll<HTMLButtonElement>('[data-scope]');
+    for(const button of scopes)button.onclick=()=>{
+      this.toggleAttribute('data-focused',button.dataset.scope==='part');
+      for(const item of scopes)item.ariaPressed=String(item===button);
+    };
     for(const control of this.querySelectorAll<HTMLElement>('[data-split]')){
       control.onclick=event=>{
         if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
@@ -28,8 +33,33 @@ class Comparison extends HTMLElement {
 }
 
 class Playground extends HTMLElement {
+  private frames=new Map<string,HTMLElement>();
+  private current!:HTMLElement;
   connectedCallback(){
-    this.querySelector('button')!.onclick=()=>this.querySelector('iframe')!.contentWindow?.location.reload();
+    const demo=this.querySelector<HTMLElement>('#demo')!;
+    this.current=demo.querySelector<HTMLElement>('gyol-screen-frame')!;
+    this.frames.set(demo.dataset.initial!,this.current);
+    this.querySelector('button')!.onclick=()=>this.current.querySelector('iframe')!.contentWindow?.location.reload();
+  }
+  // A model is a separate application, not a stylesheet. Keep its own local state on return.
+  select(model:string){
+    let frame=this.frames.get(model);
+    if(frame===this.current)return;
+    this.current.hidden=true;
+    if(!frame){
+      frame=document.createElement('gyol-screen-frame');
+      const iframe=this.current.querySelector('iframe')!.cloneNode(false) as HTMLIFrameElement;
+      const url=new URL(iframe.src);
+      if(model==='astra')url.searchParams.delete('model');
+      else url.searchParams.set('model',model);
+      iframe.src=url.href;
+      iframe.removeAttribute('style');
+      frame.append(iframe);
+      this.current.parentElement!.append(frame);
+      this.frames.set(model,frame);
+    }
+    frame.hidden=false;
+    this.current=frame;
   }
 }
 
@@ -64,7 +94,7 @@ class CaseZoom extends HTMLElement {
       this.percent.value='';
     };
     this.dialog.onkeydown=event=>{
-      if(event.ctrlKey||event.metaKey||event.altKey)return;
+      if(event.ctrlKey||event.metaKey||event.altKey||event.target instanceof HTMLSelectElement)return;
       switch(event.key){
         case '+':case '=':this.plus.click();break;
         case '-':this.minus.click();break;
@@ -94,18 +124,20 @@ class CaseZoom extends HTMLElement {
   open(comparison:Comparison){
     this.comparison=comparison;
     this.dialog.showModal();
-    this.image.onload=()=>{
-      this.image.onload=null;
-      this.resize(Math.min(this.image.naturalWidth,this.pan.clientWidth*1.5));
-      this.pan.scrollTo(0,0);
-    };
-    this.showVersion(comparison.version);
+    this.showVersion(comparison.version,true);
   }
-  private showVersion(version:string){
+  showVersion(version:string,initial=false){
     for(const button of this.querySelectorAll<HTMLButtonElement>('[data-version]')){
       button.setAttribute('aria-pressed',String(button.dataset.version===version));
     }
     const source=this.comparison.image(version);
+    this.image.onload=()=>{
+      if(initial)this.resize(Math.min(this.image.naturalWidth,this.pan.clientWidth*1.5));
+      if(this.comparison.hasAttribute('data-focused')){
+        const scale=this.image.width/this.image.naturalWidth;
+        this.pan.scrollTo(Number(this.comparison.dataset.x)*scale,Number(this.comparison.dataset[version])*scale);
+      }else if(initial)this.pan.scrollTo(0,0);
+    };
     this.image.alt=source.alt;
     this.image.src=source.src;
   }
@@ -124,6 +156,26 @@ class CaseZoom extends HTMLElement {
   }
 }
 
+class CasePicker extends HTMLElement {
+  connectedCallback(){
+    const list=this.querySelector<HTMLElement>('.case-thumbs')!;
+    const pages=this.querySelectorAll('template');
+    const buttons=[...this.querySelectorAll<HTMLButtonElement>('.picker-pages button')];
+    let current=buttons.findIndex(button=>button.hasAttribute('aria-current'));
+    buttons.forEach((button,index)=>{
+      button.onclick=()=>{
+        if(index===current)return;
+        // Keep off-page iframes inert in templates, not running behind display:none.
+        pages[current].content.replaceChildren(...list.children);
+        list.replaceChildren(pages[index].content);
+        buttons[current].removeAttribute('aria-current');
+        button.setAttribute('aria-current','page');
+        current=index;
+      };
+    });
+  }
+}
+
 class CaseGallery extends HTMLElement {
   connectedCallback(){
     const comparison=this.querySelector<Comparison>('gyol-comparison')!;
@@ -131,6 +183,49 @@ class CaseGallery extends HTMLElement {
     const zoomButton=this.querySelector<HTMLButtonElement>('#open-zoom')!;
     zoomButton.onclick=()=>zoom.open(comparison);
     const views=this.querySelectorAll<HTMLAnchorElement>('[data-view]');
+    const choices=this.querySelectorAll<HTMLAnchorElement>('a[data-model]');
+    const zoomModel=this.querySelector<HTMLSelectElement>('#zoom-model');
+    const playground=this.querySelector<Playground>('gyol-playground')!;
+    const updateLinks=(selector:string,param:string,value:string)=>{
+      for(const link of document.querySelectorAll<HTMLAnchorElement>(selector)){
+        const url=new URL(link.href);
+        if(param==='model'&&value==='astra')url.searchParams.delete(param);
+        else url.searchParams.set(param,value);
+        link.href=url.href;
+      }
+    };
+    const select=(link:HTMLAnchorElement)=>{
+      const key=link.dataset.model!;
+      for(const other of choices)other.removeAttribute('aria-current');
+      link.setAttribute('aria-current','true');
+      const name=link.textContent!;
+      const credit=this.querySelector<HTMLElement>('.case-credit b')!;
+      credit.textContent=name;
+      credit.dataset.modelVersion=link.dataset.modelVersion!;
+      const story=this.querySelector<HTMLAnchorElement>('.read-story');
+      if(story)story.hash=key;
+      this.querySelector('#case-title')!.textContent=link.dataset.title!;
+      document.title=`${this.dataset.serviceName} · ${link.dataset.title} · 화면결`;
+      for(const content of this.querySelectorAll<HTMLElement>('[data-review]'))content.hidden=content.dataset.review!==key;
+      const after=comparison.image('after');
+      const side=comparison.querySelector<HTMLAnchorElement>('[data-split="0"]')!;
+      side.textContent=name;
+      after.alt=`${this.dataset.serviceName} ${name} 수정 제안`;
+      after.src=side.href=link.dataset.after!;
+      zoomModel!.value=key;
+      playground.select(key);
+      updateLinks('[data-view],.screen-switch a,[data-catalog-link]','model',key);
+      history.replaceState(history.state,'',link.href);
+    };
+    for(const link of choices)link.onclick=event=>{
+      if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      if(!link.hasAttribute('aria-current'))select(link);
+    };
+    if(zoomModel)zoomModel.onchange=()=>{
+      select(this.querySelector<HTMLAnchorElement>(`a[data-model="${zoomModel.value}"]`)!);
+      zoom.showVersion('after');
+    };
     for(const view of views)view.onclick=event=>{
       if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
       event.preventDefault();
@@ -139,14 +234,10 @@ class CaseGallery extends HTMLElement {
       view.setAttribute('aria-current','true');
       const mode=view.dataset.view!;
       comparison.hidden=zoomButton.hidden=mode!=='compare';
-      this.querySelector<HTMLElement>('gyol-playground')!.hidden=mode!=='live';
+      playground.hidden=mode!=='live';
       this.querySelector<HTMLElement>('#case-proof')!.hidden=mode!=='proof';
       history.replaceState(history.state,'',view.href);
-      for(const link of this.querySelectorAll<HTMLAnchorElement>('.screen-switch a')){
-        const url=new URL(link.href);
-        url.searchParams.set('view',mode);
-        link.href=url.href;
-      }
+      updateLinks('.screen-switch a,a[data-model]','view',mode);
     };
     document.addEventListener('keydown',this.navigate);
   }
@@ -161,4 +252,5 @@ class CaseGallery extends HTMLElement {
 customElements.define('gyol-comparison',Comparison);
 customElements.define('gyol-playground',Playground);
 customElements.define('gyol-case-zoom',CaseZoom);
+customElements.define('gyol-case-picker',CasePicker);
 customElements.define('gyol-case-gallery',CaseGallery);

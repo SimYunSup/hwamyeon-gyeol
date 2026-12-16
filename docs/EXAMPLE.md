@@ -4,13 +4,13 @@
 
 | 영역 | 소유 파일 | 근거와 인수 기준 |
 |---|---|---|
-| preserve: 탐색·셸 | `navigation.py`, `index.html` | BASE의 링크 이름·순서·대상과 공통 렌더러를 보존. `Navigation`이 목적지가 HTML에 있는지도 검사한다. |
-| replace: 우선순위 표 | `inventory.py` | 기존 헤더와 셀을 유지하고 부족량 기준으로 행만 재배열. `InventoryOrder`가 동률과 흑자 품목을 포함한 전체 표를 비교한다. |
-| create: 발주 요약 | `summary.py` | BASE에 없는 모듈을 신설. 기존 `title/columns/rows` 형식으로 부족 SKU 수와 부족 수량을 반환. `ReorderSummary`가 경계값과 빈 재고를 검사한다. |
+| preserve: 탐색·셸 | `navigation.ts`, `index.html` | `Navigation`은 링크 이름과 순서, 목적지가 그대로인지 확인한다. |
+| replace: 우선순위 표 | `inventory.ts` | `InventoryOrder`는 헤더와 셀을 보존하면서 부족량순으로 정렬하는지 검사한다. |
+| create: 발주 요약 | `summary.ts` | `ReorderSummary`는 부족 품목 수와 수량을 대조한다. 경계값과 빈 재고도 검사한다. |
 
 ## 두 커밋 만들기 (Rocky/Linux, Bash)
 
-`hwamyeon-gyeol`가 PATH에 설치되어 있고 `python3`와 Git이 있어야 한다. **하네스 저장소 루트에서** 다음 블록들을 같은 셸에 실행한다. 새 임시 디렉터리만 사용한다. `example/base/`는 원본 제품과 변경 **전** 확정한 인수 검사를 포함한다. 정렬·요약 인수 검사는 BASE에서 아직 만족하지 않는 요구사항이다. `example/change/`는 계약·검사 파일이 아닌 변경 구현 두 개만 담는다.
+Node.js 22.18 이상과 Git이 필요하다. 화면결 루트에서 `npm link`로 `hwamyeon-gyeol`을 등록한 뒤 같은 셸에서 실행한다. 실습은 새 임시 디렉터리에서 진행한다. `example/base/`에는 제품 원본과 변경 전에 정한 인수 검사가 있다. 정렬과 요약 검사는 아직 실패한다. `example/change/`에는 이 검사를 통과하는 구현만 담았다.
 
 ```bash
 set -eu
@@ -28,8 +28,8 @@ git tag demo-base "$base"
 # 구현 전에 BASE의 컴포넌트 목록에서 stock-table의 사용·회피 조건을 읽고 원본을 확인한다.
 hwamyeon-gyeol search "$base" table
 git show "${base}:index.html"
-cp "$fixture/change/inventory.py" "$fixture/change/summary.py" .
-git add inventory.py summary.py && git commit -qm 'Prioritize shortages and append reorder summary'
+cp "$fixture/change/inventory.ts" "$fixture/change/summary.ts" .
+git add inventory.ts summary.ts && git commit -qm 'Prioritize shortages and append reorder summary'
 good=$(git rev-parse HEAD)
 git tag demo-allowed "$good"
 # 기대: 종료 0. 보고서의 base/head를 아래 SHA와 대조한다.
@@ -37,7 +37,7 @@ hwamyeon-gyeol verify "$base" "$good" > "$work/allowed.json"
 cat "$work/allowed.json"
 ```
 
-BASE 근거는 생성 시 출력 가능한 **커밋 SHA + 파일 경로**다. 태그는 편의를 위한 이름일 뿐 신뢰 기준이 아니다. `git show "${base}:index.html"`, `git show "${base}:.design/contract.json"`, `git show "${base}:test_board.py"`로 셸·계약·인수 기준을 당시 상태 그대로 읽는다. 출력된 JSON은 외부 임시 디렉터리에 두므로 제품 커밋에 섞이지 않는다.
+태그 대신 커밋 SHA와 경로로 원본을 확인한다. `git show "${base}:index.html"`, `git show "${base}:.design/contract.json"`, `git show "${base}:board.test.ts"`로 당시 화면, 계약과 검사를 읽을 수 있다. 결과 JSON은 제품 저장소 밖에 저장한다.
 
 ## 반례: 정책 링크 대상을 실수로 바꾼 경우
 
@@ -63,7 +63,7 @@ git bundle create "$work/stock-board.bundle" refs/tags/demo-base refs/tags/demo-
 printf 'BASE=%s\nALLOWED=%s\nREJECTED=%s\n' "$base" "$good" "$bad"
 ```
 
-인수자는 **검토된 다른 채널에서** 위 세 SHA와 하네스 버전을 확인한다. 번들과 태그만으로 누가 계약을 승인했는지는 알 수 없다. 출력된 `BASE`, `ALLOWED`, `REJECTED`를 셸 변수로 설정한 뒤, 수신한 번들의 절대 경로를 `BUNDLE`에 지정한다. 제품 검사에서 Python 코드가 실행되므로 자격증명·민감 파일이 없는 격리 환경에서 진행한다. clean checkout 자체는 보안 샌드박스가 아니다.
+받는 사람은 별도의 신뢰할 수 있는 경로로 세 SHA와 화면결 버전을 확인한다. 번들과 태그만으로는 승인자를 알 수 없다. `BASE`, `ALLOWED`, `REJECTED`를 셸 변수로 설정하고 번들의 절대 경로를 `BUNDLE`에 지정한다. 제품 코드를 실행하므로 자격증명과 민감한 파일이 없는 격리 환경을 사용한다.
 
 ```bash
 set -eu
@@ -82,4 +82,4 @@ if hwamyeon-gyeol verify "$BASE" "$REJECTED"; then echo 'unexpected acceptance' 
 
 ## 브라우저로 따로 확인할 것
 
-허용 커밋의 체크아웃에서 `python3 -B board.py > board.json` 후 `python3 -m http.server 8000 --bind 127.0.0.1`을 실행하고 `http://127.0.0.1:8000/`을 연다. 첫 행은 TAPE-25, 요약은 부족 SKU 2개·부족 수량 12개여야 한다. `Stock policy`를 누르면 같은 문서의 정책 절로 이동해야 한다. 서버는 Ctrl-C로 종료한다. 생성한 `board.json`은 테스트 산출물이며 커밋하지 않는다. **자동 검사가 보증하는 것은 뷰 모델의 값·순서, 링크 계약 및 경계뿐이다.** 실제 브라우저 렌더링, 시각적 회귀, 키보드 접근성 또는 디자인 시안과의 일치는 검사하지 않는다. 필요하면 뷰포트·브라우저 버전·스크린샷을 별도 리뷰 증거로 남긴다.
+허용한 커밋에서 `node board.ts --serve`를 실행하고 `http://127.0.0.1:8000/`을 연다. 첫 행은 TAPE-25, 요약은 부족 품목 2개와 부족 수량 12개여야 한다. `Stock policy`를 누르면 같은 문서의 정책 절로 이동한다. 서버는 Ctrl+C로 종료한다. JSON만 필요하면 `node board.ts`를 실행한다. 자동 검사는 값과 순서, 링크, 변경 범위만 확인한다. 화면 모양과 키보드 접근성은 브라우저에서 따로 확인한다.

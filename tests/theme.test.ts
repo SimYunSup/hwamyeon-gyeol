@@ -30,6 +30,19 @@ test('정상 배경과 오버 배경의 명도가 경계를 넘으면 글자색�
   assert.equal(tokens['--ds-on-hover'], '#FFFFFF');
 });
 
+test('기본색이 흰색이나 검정이어도 서로 다른 12단계와 입력색을 그대로 내보낸다', () => {
+  for (const color of ['#FFFFFF', '#000000', '#000001', '#888888', '#FF0080', '#00FF00']) {
+    const { steps, css } = createTheme(color);
+    assert.equal(new Set(steps.map((step) => step.background)).size, 12);
+    assert.equal(steps.filter((step) => step.background === color).length, 1);
+    for (const [index, step] of steps.entries()) {
+      if (index) assert.ok(light(step.background) < light(steps[index - 1].background));
+      assert.ok(css.includes(`--scale-brand-${String(index + 1).padStart(2, '0')}: ${step.background};`));
+      assert.ok(step.ratio >= 4.5);
+    }
+  }
+});
+
 test('불완전한 HEX나 임의 CSS는 내보내지 않는다', () => {
   for (const value of ['#fff', '#ffffff00', 'yellow', '#abcdef; color:red']) {
     assert.throws(() => createTheme(value), TypeError);

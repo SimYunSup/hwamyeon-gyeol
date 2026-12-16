@@ -25,15 +25,20 @@
     "./styles.css": "./system/styles.css"
   },
   "bin": {
-    "design-spec": "./src/cli/design-spec.ts"
+    "design-spec": "./src/cli/design-spec.ts",
+    "hwamyeon-gyeol": "./src/cli/hwamyeon-gyeol.ts"
   },
   "files": [
     "src/",
     "docs/",
-    "skills/design-change/SKILL.md",
+    "example/",
+    "skills/design-change/",
     "tests/fixtures/field-*",
     "dist/",
     "system/*.css",
+    "system/index.ts",
+    "system/tab-target.ts",
+    "system/theme.ts",
     "system/index.html"
   ],
   "devDependencies": {
@@ -42,6 +47,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "axe-core": "4.11.1",
     "playwright": "^1.66.0"
   }
 }

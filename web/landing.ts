@@ -1,0 +1,98 @@
+import {esc} from './escape.ts';
+import {harnessDiagram} from './harness-diagram.ts';
+import {frame,libraryPath,repository,services} from './library.ts';
+import {requestStarter} from './requests.ts';
+import {modelKeys,modelLabel,modelQuery,type Model} from './cases/models.ts';
+import {review} from './cases/model-reviews.ts';
+import {analysisStamp} from './cases/run-dates.ts';
+import {modelParts} from './cases/aladin/aladin-catalog.ts';
+import {componentRole} from './component-index.ts';
+
+const original='/media/aladin/before.webp?v=8';
+const link=(model:Model,view='compare')=>`/?case=aladin&amp;view=${view}${modelQuery(model)}`;
+const sourceWidth=1680,sourceHeight=1570;
+// Rectangles are in the original capture's coordinates, not the resized landing page.
+const regions=[
+  {id:'badge',x:305,y:253,w:162,h:32,demo:'<gyol-aladin-catalog-badge model="astra" detail></gyol-aladin-catalog-badge>'},
+  {id:'price',x:974,y:704,w:375,h:69,demo:'<gyol-aladin-astra-price sample="purchase"></gyol-aladin-astra-price>'},
+  {id:'rating',x:865,y:1019,w:299,h:32,demo:'<gyol-aladin-catalog-rating model="astra" detail></gyol-aladin-catalog-rating>'},
+  {id:'button',x:866,y:1193,w:222,h:66,demo:'<gyol-aladin-astra-button cart></gyol-aladin-astra-button><gyol-aladin-astra-button></gyol-aladin-astra-button>'},
+];
+const crop={x:292,y:107,w:1096,h:1168};
+const cropSvg=(view:string,label:string)=>`<svg role="img" aria-label="${esc(label)}" viewBox="${view}"><use href="#aladin-capture"/></svg>`;
+function diagram(){
+  const lines=regions.map(({x,y,w,h},index)=>{
+    const start=x+w-crop.x,top=y+h/2-crop.y,end=crop.h*(index+.5)/regions.length;
+    return `<g><path d="M${start} ${top} H${crop.w} C1250 ${top} 1250 ${end} 1400 ${end}"/><circle cx="1400" cy="${end}" r="6"/></g>`;
+  }).join('');
+  const examples=regions.map(({id,demo},i)=>`<div class="extracted">
+    <a href="/components/aladin#${id}"><span>${i+1}</span>${componentRole(id).name} ↗</a>
+    <div class="map-demo">${demo}</div></div>`).join('');
+  return `<figure class="component-map" aria-label="알라딘 전자책 상세 원본과 개선한 컴포넌트">
+    <figcaption><span>알라딘 · 기존 화면</span><span>개선한 컴포넌트</span></figcaption>
+    <div class="map-layout">
+    <a class="map-source" href="${link('astra')}" aria-label="알라딘 전자책 상세 전후 비교">
+      <svg viewBox="${crop.x} ${crop.y} ${crop.w} ${crop.h}" role="img" aria-label="알라딘 전자책 상세 원본">
+        <defs><image id="aladin-capture" width="${sourceWidth}" height="${sourceHeight}" href="${original}"/></defs>
+        <use href="#aladin-capture"/>
+        ${regions.map(({x,y,w,h},i)=>`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5"/><g class="map-index" transform="translate(${x+w+62>crop.x+crop.w?x-34:x+w+34} ${y+h/2})"><circle r="28"/><text y="12" text-anchor="middle">${i+1}</text></g></g>`).join('')}
+      </svg>
+    </a>
+    <svg class="leaders" viewBox="0 0 2320 ${crop.h}" aria-hidden="true">${lines}</svg>
+    <div class="map-items">${examples}</div>
+    </div></figure>`;
+}
+function introduction(){
+  return `<section class="landing-intro" aria-labelledby="lead-title">
+    <div class="welcome"><div><h1 id="lead-title">디자인 시스템 하네스</h1>
+      <p>화면결은 실제 웹사이트를 분석해 서비스에 맞는 디자인 시스템을 제안합니다.</p></div>
+      <div class="welcome-actions"><a href="${libraryPath(1)}">사례 둘러보기 ↗</a>${repository}${requestStarter()}</div></div>
+    ${harnessDiagram}
+    ${diagram()}
+  </section>`;
+}
+function chapter(model:Model){
+  const part=modelParts[model].find(p=>p.sources.includes('aladin')&&(p.id==='radio'||p.id==='comparisonTable'))!;
+  const label=modelLabel(model);
+  return `<article class="chapter" id="${model}" aria-labelledby="${model}-title"><div>
+    <h3 id="${model}-title">${label}</h3><p>${esc(review('aladin',model).title)}</p>
+    <div class="live-part"><${part.tag} model="${model}"></${part.tag}></div>
+    <nav aria-label="${label} 시안"><a href="/components/aladin?model=${model}#${part.id}">컴포넌트</a><a href="${link(model)}">전후 비교</a><a href="${link(model,'live')}">미리보기</a><a href="${link(model,'proof')}">변경 근거</a></nav>
+  </div></article>`;
+}
+export function landing(){
+  const slides=modelKeys.map(key=>`<div class="study-slide" data-slide="${key}" data-link="${link(key)}" aria-hidden="true">
+    <iframe src="/preview/aladin?model=${key}" title="${modelLabel(key)} 알라딘 전자책 상세" width="${sourceWidth}" height="${sourceHeight}" loading="lazy" inert tabindex="-1" scrolling="no"></iframe>
+  </div>`).join('');
+  return `<div class="landing">${introduction()}
+    <section id="designs" aria-labelledby="designs-title">
+      <div class="study-head"><h2 id="designs-title">모델별 화면 비교</h2><span>알라딘 · 전자책 상세　${analysisStamp('aladin')}</span></div>
+      <gyol-study-scroll>
+        <div class="study-stage"><a class="study-window" href="${link('astra')}">
+          <div class="study-slide" data-slide="original" data-link="${link('astra')}"><img src="${original}" alt="알라딘 전자책 상세 원본" width="${sourceWidth}" height="${sourceHeight}"></div>${slides}
+        </a></div>
+        <div class="study-steps">
+          <article class="chapter brief" id="original"><div><h3>원본 화면</h3><p>대여료와 판매가는 표에 있고, 이용 방식을 고르는 버튼은 평점 아래에 있습니다.</p>
+            <div class="live-part">${cropSvg('864 1140 514 123','원본의 대여·구매 선택과 상품금액')}</div>
+            <nav><a href="${link('astra')}">전후 비교</a></nav></div></article>
+          ${modelKeys.map(chapter).join('')}
+        </div>
+      </gyol-study-scroll>
+    </section>
+  </div>`;
+}
+
+export function moreCases(){
+  const pool=services.filter(service=>service.slug!=='aladin');
+  const pages=Array.from({length:Math.min(3,pool.length)},()=>{
+    const index=Math.floor(Math.random()*pool.length);
+    const [{screens}]=pool.splice(index,1);
+    return screens[Math.floor(Math.random()*screens.length)];
+  });
+  return `<section class="other-cases" aria-labelledby="more-title"><div class="more-head">
+    <h2 id="more-title"><a href="${libraryPath(1)}">다른 사례 살펴보기</a></h2><a href="${libraryPath(1)}">전체 ${services.length}개 서비스 ↗</a></div>
+    <div class="other-grid">${pages.map(item=>`<article><a class="page-link" href="/?case=${item.id}&amp;view=live">
+      <div class="canvas">${frame(item,true)}<div class="preview-cover" aria-hidden="true"></div></div>
+      <h3>${esc(item.category.startsWith(item.name)?item.category:`${item.name} · ${item.category}`)} ↗</h3></a></article>`).join('')}</div>
+  </section>`;
+}

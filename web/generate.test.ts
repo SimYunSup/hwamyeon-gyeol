@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { publicUrl, studyPage } from './generate.ts';
+import { reportView } from './requests.ts';
 
 test('신청 주소는 공개 HTTPS 절대 주소로 정규화한다', () => {
   assert.equal(publicUrl('HTTPS://SHOP.Example.org:443'), 'https://shop.example.org/');
@@ -42,8 +43,54 @@ test('실제 브라우저에서 관찰한 역할·색·척도·전환 대상만 
   assert.ok(!study.colors.some(({ value }) => value === 'rgba(0, 0, 0, 0)'));
   assert.ok(study.scales.find(({ title }) => title === '글자 크기')?.values.includes('17px'));
   assert.deepEqual(study.scales.find(({ title }) => title === '모서리')?.values, ['8px']);
+  await page.setContent(reportView(study));
+  const radius=page.locator('dl>div').filter({has:page.locator('dt',{hasText:'모서리'})});
+  assert.equal(await radius.locator('.study-step').count(),12);
+  assert.deepEqual(await radius.locator('.observed code').allTextContents(),['8px']);
+  assert.equal(await page.locator('.study-step.observed[title="rgb(171, 205, 239)"]').count(),1);
   assert.deepEqual(study.targets, [{ kind: 'period', count: 2, minHeight: 44, fontSize: 17 }]);
   assert.doesNotMatch(JSON.stringify(study), /홍길동|개월|비공개|별도기록|민감한본문|example\.org|https:|data:|svg|\/private/);
+});
+
+test('공개 보고서는 단색 이력·측정·진행 막대를 따로 세고 날짜·이름·값은 내보내지 않는다', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ offline: true });
+  await page.setContent(`<style>
+    .bar { display:flex; gap:2px; width:180px }
+    .bar > * { height:12px; flex:1; background:teal }
+  </style>
+  <span role="group" class="bar" tabindex="0" aria-label="비공개 최근 30일 — 화살표로 날짜 이동">
+    ${'<i title="2026-12-12"></i>'.repeat(30)}
+  </span>
+  <div role="img" aria-labelledby="name" class="bar">${'<span></span>'.repeat(7)}</div>
+  <h2 id="name">Private uptime last 7 days</h2>
+  <meter value="0.3827" aria-label="secret@example.org"></meter>
+  <div role="meter" aria-valuenow="72.18" aria-valuetext="민감한 정보" style="height:10px"></div>
+  <progress value="0.3321"></progress><div role="progressbar" style="height:10px"></div>`);
+  const study = await studyPage(page);
+  const report = reportView(study);
+  for (const [role, label] of [['statusHistoryBar', '상태 이력 막대'], ['meter', '측정 막대'], ['progress', '진행 막대']]) {
+    assert.equal(study.roles.find(item => item.role === role)?.count, 2);
+    assert.ok(report.includes(`<th scope="row">${label}</th><td>2</td>`));
+  }
+  assert.ok(!study.roles.some(item => ['icon', 'group', 'link'].includes(item.role)));
+  assert.ok(study.colors.some(item => item.value === 'rgb(0, 128, 128)' && item.count === 2));
+  assert.doesNotMatch(JSON.stringify(study) + report, /비공개|화살표|Private|secret@|민감한|2026-12-12|0\.3827|72\.18|0\.3321/);
+});
+
+test('공개 분석에는 관찰한 표의 변형과 개수만 포함하고 캡처·행 내용은 남기지 않는다', async t => {
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true,javaScriptEnabled:false});
+  await page.setContent(`<style>tr:nth-child(even){background:#eee}</style>
+    <table><tr><th>개인 식별자</th><th>값</th></tr>
+    ${'<tr><td>비공개 주문</td><td>6419054</td></tr>'.repeat(4)}</table>`);
+  const study=await studyPage(page);
+  assert.deepEqual(study.pieces,[{kind:'table',variant:'striped',count:1}]);
+  const html=reportView(study);
+  assert.ok(html.includes('표</th><td>줄무늬</td><td>1'));
+  assert.doesNotMatch(JSON.stringify(study)+html,/비공개 주문|개인 식별자|6419054|data:image/);
 });
 
 test('페이지가 브라우저 API를 변조해도 공개 값에 임의 문자열을 넣을 수 없다', async (t) => {

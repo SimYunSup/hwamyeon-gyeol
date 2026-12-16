@@ -9,8 +9,9 @@ import { openReview, serveReview } from './review-server.ts';
 import { captureScreen } from '../screen/capture-screen.ts';
 import { readScreens, combineScreens } from '../screen/screen-system.ts';
 
-const usage = `node src/review/review.ts [SNAPSHOT.json | --url URL] [--out DIR] [--port PORT] [--no-open]
+const usage = `node src/review/review.ts [SNAPSHOT.json | --url URL] [--out DIR] [--port PORT] [--no-open] [--hide-ads]
   --url URL: 여러 번 지정하면 공개 화면을 순서대로 수집해 비교합니다.
+  --hide-ads: --url 수집 시 명시된 광고 영역을 측정과 캡처에서 제외합니다.
   --screen 이름=FILE: 저장한 관찰 기록을 두 개 이상 지정해 서로 비교합니다.
   로컬 웹 검토를 시작합니다. 파일을 생략하면 브라우저에서 관찰 JSON을 선택합니다.
 node src/review/review.ts SNAPSHOT.json [--out DIR] COMMAND
@@ -33,6 +34,7 @@ async function main() {
       labels: { type: 'boolean' },
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
+      'hide-ads': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -41,6 +43,7 @@ async function main() {
     return;
   }
   if ([!!path, !!values.url, !!values.screen].filter(Boolean).length > 1) throw Error(usage);
+  if (values['hide-ads'] && !values.url) throw Error('--hide-ads는 --url로 원본을 수집할 때만 사용할 수 있습니다.');
   const snapshot: Snapshot | undefined = values.screen
     ? readScreens(values.screen)
     : path
@@ -65,7 +68,7 @@ async function main() {
         console.log(`화면 ${i + 1}/${urls.length} 수집 중`);
         captures.push({
           name: `화면 ${i + 1} · ${new URL(url).pathname}`,
-          snapshot: await captureScreen(url, values.channel, values.labels),
+          snapshot: await captureScreen(url, values.channel, values.labels, values['hide-ads']),
         });
       }
       data = captures.length === 1 ? captures[0].snapshot : combineScreens(captures);
@@ -82,8 +85,9 @@ async function main() {
       const roles = new Set(variants.map((id) => snapshot!.variants[id].role));
       const screens = new Set(row.sources.flatMap((id) => review.candidates[id].screenIds ?? []));
       const origin = screens.size ? `  |  ${[...screens].map((i) => input.screens![i]).join(' / ')}` : '';
+      const generation = review.candidates[row.sources[0]].generation ?? 'unknown';
       console.log(
-        `#${row.sources[0] + 1}  ${stripVTControlCharacters(row.title)}  ·  ${statusLabel[row.status]} · ${row.disposition}  |  관찰 ${count}회 · 구성 ${groups.length}종 · 스타일 ${variants.length}종  |  ${[...roles].join(' / ')}${origin}`,
+        `#${row.sources[0] + 1}  ${stripVTControlCharacters(row.title)}  ·  ${statusLabel[row.status]} · ${row.disposition} · ${generation}  |  관찰 ${count}회 · 구성 ${groups.length}종 · 스타일 ${variants.length}종  |  ${[...roles].join(' / ')}${origin}`,
       );
     }
   }
@@ -110,6 +114,7 @@ async function main() {
       const candidate = review.candidates[source];
       return {
         component: plan.name,
+        generation: candidate.generation ?? 'unknown',
         observations: candidate.count,
         screens: candidate.screenIds?.length ?? 1,
         strategy: row.strategies[position],
@@ -126,6 +131,7 @@ async function main() {
     const row = review.rows[indexes[0]];
     const { groups, variants } = review.resolve(row);
     console.log(`#${row.sources[0] + 1} ${stripVTControlCharacters(row.title)} · ${statusLabel[row.status]} · ${row.disposition}`);
+    console.log('구현 세대:', review.candidates[row.sources[0]].generation ?? 'unknown');
     const issue = review.approvalIssue(indexes[0]);
     if (issue) console.log(issue);
     for (const id of groups)
