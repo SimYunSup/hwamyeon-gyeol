@@ -12,14 +12,14 @@ class CaseFeedback extends LitElement {
     :host{display:block}button,textarea,select{color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
     button{background:none;border:0;padding:8px 0;font-weight:650}
     button:hover{text-decoration:underline;text-underline-offset:4px}
-    button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-    dialog{border:0;width:min(500px,92vw);box-sizing:border-box;padding:24px;color:var(--ink);border-radius:6px;max-height:92dvh}
+    button:focus-visible{outline:2px solid var(--gyol-page-accent);outline-offset:3px}
+    dialog{border:0;width:min(500px,92vw);box-sizing:border-box;padding:24px;color:var(--gyol-ink);border-radius:6px;max-height:92dvh}
     dialog::backdrop{background:#1119}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h2{font:700 22px/1.4 var(--font-heading);margin:0}header button{font-size:26px;line-height:1}
-    p{margin:8px 0;color:var(--muted)}label{display:block;margin-top:18px;font-weight:650}
+    p{margin:8px 0;color:var(--gyol-muted)}label{display:block;margin-top:18px;font-weight:650}
     select,textarea{display:block;width:100%;border:1px solid #999;border-radius:4px;box-sizing:border-box;padding:10px;background:white;margin:6px 0;font-weight:400}
-    textarea{resize:vertical;cursor:text}small{color:var(--muted)}[role=alert]{color:var(--accent)}
-    .submit{background:var(--ink);color:white;width:100%;padding:12px;margin-top:12px;border-radius:4px}
-    .trigger{color:var(--accent);font-size:14px}button:disabled{opacity:.6}
+    textarea{resize:vertical;cursor:text}small{color:var(--gyol-muted)}[role=alert]{color:var(--gyol-page-accent)}
+    .submit{background:var(--gyol-ink);color:white;width:100%;padding:12px;margin-top:12px;border-radius:4px}
+    .trigger{color:var(--gyol-page-accent);font-size:14px}button:disabled{opacity:.6}
   `;
   private async open(){
     this.sent=false;

@@ -36,6 +36,7 @@ export function frame(item:Example, passive=false, model:Model='astra', loading:
 
 // Keep published links stable while naming source folders and browser bundles after the actual sites.
 export const siteNames:Record<ProfileId,string>={
+  seouldata:'seouldata',beautifulfund:'beautifulfund',
   elice:'elice',zighang:'zighang',seoulyeyak:'seoulyeyak',naver:'naver',kasi:'kasi',guysome:'guysome',
   kbo:'kbo',aladin:'aladin',danawa:'danawa',boardlife:'boardlife',garden:'secret-garden',
   indie:'your-mind',cinema:'megabox',travel:'visit-busan',museum:'mmca',events:'dev-event',

@@ -2,6 +2,7 @@ import { esc } from './escape.ts';
 import type { Study } from './generate.ts';
 import { pieceLabel } from '../src/screen/screen-inventory.ts';
 import { reportScales } from '../src/screen/screen-scales.ts';
+import {colorsFor,rankColors} from './color-usage.ts';
 
 const labels: Record<string, string> = {
   tab: '탭', menuitem: '메뉴 항목', icon: '아이콘', toggle: '토글', select: '선택 상자', button: '버튼',
@@ -22,10 +23,10 @@ export function dateStamp(seconds: number) {
   return `<time datetime="${date.toISOString()}">${calendar.format(date)}</time>`;
 }
 
-function swatch(value: string) {
-  // SVG paint can reference external resources. Only the measured RGB syntax is a paint.
-  if (!/^rgba?\(\d{1,3}, \d{1,3}, \d{1,3}(?:, (?:0(?:\.\d+)?|1))?\)$/.test(value)) return '';
-  return `<svg aria-hidden="true" width="20" height="20"><rect width="20" height="20" fill="${esc(value)}"/></svg>`;
+function swatch(value:string,usage?:string) {
+  // SVG paint can reference external resources. Accept literal measured colors only.
+  if (!/^(?:#[\da-f]{6}|rgba?\(\d{1,3}, \d{1,3}, \d{1,3}(?:, (?:0(?:\.\d+)?|1))?\))$/i.test(value)) return '';
+  return `<svg aria-hidden="true" width="20" height="20">${usage?`<title>${esc(value)} · ${esc(usage)}</title>`:''}<rect width="20" height="20" fill="${esc(value)}"/></svg>`;
 }
 
 
@@ -56,7 +57,11 @@ export function reportView({ roles, colors, scales, targets, viewport, pieces }:
 }
 
 export function publishedStudy(id: string, host: string, updated: number, study: Study, catalog?:string) {
-  const heading=`<strong>${esc(host)}</strong><span class="study-palette">${study.colors.slice(0, 6).map(color => swatch(color.value)).join('')}</span>${dateStamp(updated)}`;
+  const shared=catalog?rankColors(colorsFor(catalog.slice('/components/'.length)).counts):[];
+  const palette=shared.length
+    ?shared.slice(0,6).map(([value,n])=>swatch(value,`제안 컴포넌트 ${n}종`))
+    :study.colors.toSorted((a,b)=>b.count-a.count).slice(0,6).map(c=>swatch(c.value,`원본 ${c.count}회`));
+  const heading=`<strong>${esc(host)}</strong><span class="study-palette">${palette.join('')}</span>${dateStamp(updated)}`;
   if(catalog)return `<a class="published-study" data-study="${esc(id)}" href="${esc(catalog)}">${heading}<span>컴포넌트 탐방 ↗</span></a>`;
   return `<article class="published-study" data-study="${esc(id)}">
     <header>${heading}</header>${reportView(study)}

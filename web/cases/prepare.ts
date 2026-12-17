@@ -17,4 +17,5 @@ for(const slug of slugs){
     if(file.startsWith('capture-')&&file.endsWith('.ts'))capture(`${dir}/${file}`);
   }
 }
-if(!requested.length||modelExamples.some(example=>requested.includes(example.site)))capture('cases/capture-models.ts');
+const compared=requested.filter(site=>modelExamples.some(example=>example.site===site));
+if(!requested.length||compared.length)capture('cases/capture-models.ts',...compared);

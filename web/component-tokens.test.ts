@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {chromium} from 'playwright';
 import {componentTokens} from './component-tokens.ts';
+import {frequentAccent,rankColors} from './color-usage.ts';
+
+test('회색·상태색·한 번만 쓰인 색을 제외하고 동작에 반복된 강조색을 고른다',()=>{
+  const counts={'#ffffff':30,'#535968':17,'#2e7d32':14,'#7353ea':7,'#205cbd':3,'#ef3c26':1};
+  const actions=['#535968','#ffffff','#205cbd','#ef3c26','#7353ea'];
+  assert.equal(frequentAccent({counts,actions},'#6040d9'),'#7353ea');
+  assert.equal(frequentAccent({counts,actions:['#ffffff','#535968','#ef3c26']},'#6040d9'),'#6040d9');
+  const tied={...counts,'#205cbd':7};
+  for(const order of [actions,actions.toReversed()])assert.equal(frequentAccent({counts:tied,actions:order},'#205cbd'),'#205cbd');
+  assert.deepEqual(rankColors(counts).slice(0,3),[['#ffffff',30],['#535968',17],['#2e7d32',14]]);
+  // A common deep navy action must not be dropped in favor of a rarer bright link.
+  assert.equal(frequentAccent({counts:{'#06285d':7,'#064787':4},actions:['#064787','#06285d']},'#064787'),'#06285d');
+});
 
 test('컴포넌트 토큰은 현재 예시의 렌더링과 캐스케이드를 따른다',async t=>{
   const browser=await chromium.launch();
@@ -14,6 +27,10 @@ test('컴포넌트 토큰은 현재 예시의 렌더링과 캐스케이드를 �
   </style><main style="--space:3px;--radius:5px;--fallback:var(--space)">
     <div class="spec-view" id="status"><label class="original-choice">비교</label><demo-group></demo-group></div>
     <div class="spec-view" id="image"><demo-picture></demo-picture></div>
+    <div id="gallery"><gyol-button-gallery>
+      <div slot="inventory" class="bg-inventory"><button style="background:#f00">xl</button></div>
+      <demo-action></demo-action>
+    </gyol-button-gallery></div>
     <div class="spec-view"><other-example>다른 예시</other-example></div>
   </main>`);
   await page.evaluate(()=>{
@@ -51,6 +68,11 @@ test('컴포넌트 토큰은 현재 예시의 렌더링과 캐스케이드를 �
         this.innerHTML='<status-row style="--ds-brand:#19734d"></status-row>';
       }
     });
+    customElements.define('demo-action',class extends HTMLElement{
+      connectedCallback(){
+        this.attachShadow({mode:'open'}).innerHTML='<button style="background:#155cd7;color:white">복사</button>';
+      }
+    });
     customElements.define('demo-picture',class extends HTMLElement{
       connectedCallback(){
         this.attachShadow({mode:'open'}).innerHTML=`<style>
@@ -62,6 +84,12 @@ test('컴포넌트 토큰은 현재 예시의 렌더링과 캐스케이드를 �
       }
     });
   });
+  const gallery=page.locator('#gallery');
+  const initial=await gallery.evaluate(componentTokens);
+  assert(initial.actionColors.includes('rgb(21, 92, 215)'));
+  assert(!initial.actionColors.includes('rgb(255, 0, 0)'));
+  await gallery.locator('demo-action').evaluate(host=>host.style.backgroundColor='#f5f7fc');
+  assert.deepEqual(await gallery.evaluate(componentTokens),initial);
   const status=page.locator('#status');
   const first=await status.evaluate(componentTokens);
   const variables=first.variables.map(({name,value})=>`${name}:${value}`).sort();
@@ -71,6 +99,8 @@ test('컴포넌트 토큰은 현재 예시의 렌더링과 캐스케이드를 �
     '--status-gap:3px','--fallback:3px','--space:3px','--ink:#111222',
   ].sort());
   const values=Object.fromEntries(first.measurements.map(({name,values})=>[name,values]));
+  assert(first.actionColors.includes('rgb(17, 18, 34)'));
+  assert(!first.actionColors.includes('rgb(255, 204, 0)'));
   assert(values['색상'].includes('rgb(255, 204, 0)'));
   assert(!values['색상'].includes('rgb(255, 0, 0)'));
   assert.deepEqual(values['간격'],['3px']);

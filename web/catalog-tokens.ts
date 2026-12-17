@@ -10,12 +10,19 @@ const families:Record<string,string>={
 
 function commonScales(scope:Element){
   const counts=new Map<string,Map<string,number>>();
+  const actions=new Set<string>();
   for(const view of scope.querySelectorAll('.spec:not([hidden],[data-preview]) .spec-view')){
     // One vote per example, even for the same width on several borders or gaps.
     const seen=new Map<string,Set<string>>();
-    for(const {name,values} of componentTokens(view).measurements){
+    const {measurements,actionColors}=componentTokens(view);
+    const generated=view.querySelector(':scope > gyol-example');
+    if(!generated)for(const value of actionColors)actions.add(value);
+    for(const {name,values} of measurements){
       const kind=families[name];
       if(!kind)continue;
+      // Generated examples inherit the proposed palette. Feeding their colors
+      // back into the next measurement would make the proposed color vote for itself.
+      if(kind==='color'&&generated)continue;
       let unique=seen.get(kind);
       if(!unique)seen.set(kind,unique=new Set());
       for(const value of values){
@@ -34,7 +41,11 @@ function commonScales(scope:Element){
   for(const [kind,values] of counts)for(const [value,count] of values){
     if(count>1)tokens.push({name:`--sample-${kind}-${tokens.length+1}`,value,count});
   }
-  return buildScales(tokens);
+  const colors=counts.get('color')??new Map<string,number>();
+  const scales=buildScales(tokens);
+  const frequency=(scale:Scale)=>Math.max(...scale.steps.map(s=>s.observed?colors.get(s.value)??0:0));
+  scales.sort((a,b)=>frequency(b)-frequency(a));
+  return {scales,colors,actions};
 }
 
 function brandScale(scope:Element){
@@ -44,7 +55,7 @@ function brandScale(scope:Element){
     const name=`--scale-brand-${String(index+1).padStart(2,'0')}`;
     return {name,value:style.getPropertyValue(name).trim(),observed:false};
   });
-  return {name:'brand',title:'브랜드 색상',steps,base};
+  return {name:'brand',title:'대표 색상',steps,base};
 }
 
 function preview(kind:string,value:string){
@@ -60,17 +71,20 @@ function preview(kind:string,value:string){
 }
 
 type Palette=Pick<Scale,'name'|'title'|'steps'>&{base?:string};
-function scaleRow({name,title,steps,base}:Palette){
+function scaleRow({name,title,steps,base}:Palette,{colors,actions}:ReturnType<typeof commonScales>){
   const label=name==='inset'?'여백과 간격':title;
-  const selected=steps.findIndex(step=>base?step.value===base:step.observed);
+  const count=(i:number)=>steps[i]?.observed?colors.get(steps[i].value)??0:0;
+  let selected=steps.findIndex(step=>base?step.value===base:step.observed);
+  if(!base)for(let i=0;i<steps.length;i++)if(count(i)>count(selected))selected=i;
   return html`<div class="token-scale" data-family=${name} role="radiogroup" aria-label=${label}>
     <h4>${label}${base?html`<span>기준색 ${base}</span>`:nothing}</h4>
     ${steps.map(({value,observed,name:variable},index)=>{
       const number=variable.slice(-2);
       const original=!!base&&index===selected;
-      const status=original?'기준색':observed?'공통 실측':'생성';
+      const uses=count(index);
+      const status=original?'기준색':uses?`컴포넌트 ${uses}종`:observed?'공통 실측':'생성';
       const caption=`${number}단계 · ${status} · ${value}`;
-      return html`<label data-step=${number} data-observed=${observed} ?data-base=${original} title=${caption}>
+      return html`<label data-step=${number} data-observed=${observed} data-uses=${uses||nothing} ?data-action-color=${!!uses&&actions.has(value)} ?data-base=${original} title=${caption}>
         <input type="radio" name=${`scale-${name}`} aria-label=${caption} .checked=${index===selected}>
         <span class="sample-value" aria-hidden="true">${preview(name,value)}</span>
         ${number}
@@ -81,11 +95,11 @@ function scaleRow({name,title,steps,base}:Palette){
 }
 
 function sharedSheet(scope:Element){
-  const scales=commonScales(scope);
-  return html`<p>12단계 중 하나를 선택하면 값과 토큰 이름을 볼 수 있습니다.</p>
-    ${scaleRow(brandScale(scope))}
-    ${scales.length?html`<p class="token-key">서로 다른 예시 두 곳 이상에서 측정한 값은 <strong>밑줄</strong>로 표시합니다. 나머지는 비교를 위해 생성한 값입니다.</p>
-      ${repeat(scales,scale=>scale.name,scaleRow)}`:html`<p>현재 목록에서 두 예시 이상에 공통으로 쓰인 실측값이 없습니다.</p>`}`;
+  const measured=commonScales(scope);
+  return html`<p>버튼과 링크 등에서 확인한 강조색 중 여러 컴포넌트에 자주 쓰인 색을 고릅니다. 반복된 강조색이 없으면 서비스의 지정색을 유지합니다.</p>
+    ${scaleRow(brandScale(scope),measured)}
+    ${measured.scales.length?html`<p class="token-key">자주 쓰인 색부터 보여 줍니다. <strong>밑줄</strong>은 두 종류 이상의 컴포넌트에서 확인한 값이고, 나머지는 생성한 값입니다.</p>
+      ${repeat(measured.scales,scale=>scale.name,scale=>scaleRow(scale,measured))}`:html`<p>현재 목록에서 두 예시 이상에 공통으로 쓰인 실측값이 없습니다.</p>`}`;
 }
 
 class TokenPanel extends HTMLElement{

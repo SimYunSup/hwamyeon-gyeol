@@ -1,5 +1,6 @@
 import {componentCode,componentId,componentRole,components} from './component-index.ts';
 import {createTheme} from '../system/theme.ts';
+import {colorsFor,frequentAccent} from './color-usage.ts';
 import {esc} from './escape.ts';
 import {frame,services,screenName,type Service} from './library.ts';
 import {profiles} from './cases/profile-registry.ts';
@@ -133,7 +134,8 @@ export function catalog(service:Service,model:Model,desktop:boolean) {
   const purpose=purposes[slug];
   const variant=variantFor(slug);
   const system=variant&&systems[slug as SampleSite][model];
-  const theme=Object.entries(createTheme(variant?.modelColors[model]??color).tokens).map(([key,value])=>`${key}:${value}`).join(';');
+  const accent=frequentAccent(colorsFor(slug,model),variant?.modelColors[model]??color);
+  const theme=Object.entries(createTheme(accent).tokens).map(([key,value])=>`${key}:${value}`).join(';');
   const groups=Array.from(inventory(service,model));
   const list=groups.map(([label,items])=>`<strong>${esc(label)}</strong>${items.map(c=>`<a href="#${c.id}">${esc(c.name)}</a>`).join('')}`).join('');
   const tokens=`<gyol-token-panel id="tokens" role="region" aria-labelledby="token-heading">

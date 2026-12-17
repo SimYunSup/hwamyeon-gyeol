@@ -3,6 +3,7 @@
 export function componentTokens(view:Element):{
   variables:{name:string;value:string}[];
   measurements:{name:string;values:string[]}[];
+  actionColors:string[];
 }{
   type Scope=Document|ShadowRoot;
   type Rule={selector:string;weight:number;style:CSSStyleDeclaration;container?:CSSContainerRule};
@@ -16,6 +17,7 @@ export function componentTokens(view:Element):{
   const traced=new Map<CSSStyleDeclaration,Set<string>>();
   const tokens=new Map<string,Set<string>>();
   const groups=new Map<string,Set<string>>();
+  const actionColors=new Set<string>();
   const scratch=document.createElement('div').style;
   function computed(el:Element){
     let style=styles.get(el);
@@ -277,6 +279,12 @@ export function componentTokens(view:Element):{
     }
     const color=(value:string)=>measure('색상',value);
     color(s.backgroundColor);
+    if(!pseudo&&el.matches('a[href],button,input,select,summary,[role=button],[role=tab],[role=switch]')&&
+      !el.matches(':disabled,[aria-disabled=true]')){
+      actionColors.add(s.backgroundColor);
+      actionColors.add(s.color);
+      if(el.matches('input:checked'))actionColors.add(s.accentColor);
+    }
     const text=pseudo?pseudo==='::placeholder'||pseudo==='::marker'||/^['"].+['"]$/.test(s.content):
       !el.shadowRoot&&([...el.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent?.trim())||
         el.matches('select,input:not([type=radio],[type=checkbox],[type=range],[type=color],[type=image]),textarea')&&!el.matches(':placeholder-shown'));
@@ -316,6 +324,17 @@ export function componentTokens(view:Element):{
   }
   function visit(el:Element){
     if(el.matches('.original-choice,.bg-inventory,[hidden],dialog:not([open]),style,script,template,iframe'))return;
+    // Gallery chrome includes the backdrop applied to each demo host when its
+    // preview iframe loads. Measure the actual buttons, not that async backdrop.
+    if(el.localName==='gyol-button-gallery'){
+      for(const demo of el.children){
+        if(demo.hasAttribute('slot'))continue;
+        if(demo.shadowRoot){
+          for(const child of demo.shadowRoot.children)visit(child);
+        }else visit(demo);
+      }
+      return;
+    }
     const s=computed(el);
     if(s.display==='none'||s.opacity==='0'||s.contentVisibility==='hidden'||s.clipPath==='inset(50%)'||s.clipPath==='inset(0px 100% 0px 0px)')return;
     const rect=el.getBoundingClientRect();
@@ -338,5 +357,6 @@ export function componentTokens(view:Element):{
   return {
     variables:Array.from(tokens,([name,values])=>Array.from(values,value=>({name,value}))).flat(),
     measurements:Array.from(groups,([name,values])=>({name,values:[...values]})),
+    actionColors:[...actionColors],
   };
 }

@@ -4,14 +4,14 @@ import {decisionsFor} from './cases/decisions.ts';
 import {models,modelLabel,modelKeys,modelFor,hasAlternatives,modelQuery,afterFile,type Model} from './cases/models.ts';
 import {review,modelProof} from './cases/model-reviews.ts';
 import {purposes} from './cases/purposes.ts';
-import {analysisStamp} from './cases/run-dates.ts';
+import {analysisStamp,runDates} from './cases/run-dates.ts';
 import type {ScreenId} from './cases/screens-registry.ts';
 import {esc} from './escape.ts';
 
 type Example = typeof cases[number];
 const number = (n: number) => String(n).padStart(2, '0');
 const href = (item: Example) => `/?case=${encodeURIComponent(item.id)}`;
-const media = (item: Example) => `/media/${encodeURIComponent(item.id)}`;
+const media = (item:Example,name:string) => `/media/${encodeURIComponent(item.id)}/${name}?v=${runDates[serviceFor(item).slug]}`;
 
 function icon(path: string) {
   return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -47,7 +47,7 @@ function picker(index: number) {
   </gyol-case-picker>`;
 }
 
-const afterUrl=(item:Example,key:Model)=>`${media(item)}/${afterFile(key)}?v=8`;
+const afterUrl=(item:Example,key:Model)=>media(item,afterFile(key));
 function modelChoices(item:Example,current:Model,view:string){
   const {id}=item;
   if(!hasAlternatives(id))return '';
@@ -73,7 +73,7 @@ function stage(item: Example, view: string, model:Model) {
   const {id}=item;
   const variants=hasAlternatives(id);
   const focus=item.comparisonFocus;
-  const before = `${media(item)}/before.webp?v=8`;
+  const before = media(item,'before.webp');
   // A clipped, offset original may never intersect Chromium's lazy-load viewport.
   const loading=view==='compare'||focus?'eager':'lazy';
   const after = afterUrl(item,model);

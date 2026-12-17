@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync}from'node:fs';
+import {readFileSync,readdirSync,writeFileSync}from'node:fs';
+import {colorsFor,frequentAccent,rankColors,type PaletteUsage} from './color-usage.ts';
+import {profiles} from './cases/profile-registry.ts';
+import {variantFor} from './cases/catalog-registry.ts';
 import {chromium,type Page} from 'playwright';
 import {cases,preview,services,siteNames} from './library.ts';
 import {page as render} from './page.ts';
 import {reasons} from './cases/reasons-registry.ts';
 import {auditCatalog,catalogLabels} from './catalog-audit.ts';
 import {decisionsFor} from './cases/decisions.ts';
+import {readyForCapture} from './cases/ready-for-capture.ts';
 import {afterFile,hasAlternatives,modelKeys,modelLabel,models,type Model} from './cases/models.ts';
 import {modelProof} from './cases/model-reviews.ts';
 import {purposes} from './cases/purposes.ts';
@@ -13,7 +17,10 @@ import {luminance,type RGB} from '../system/theme.ts';
 
 process.chdir(import.meta.dirname);
 const catalogOnly=process.argv.includes('--catalog-only');
-const selected=process.argv.slice(2).filter(arg=>arg!=='--catalog-only');
+const recordColors=process.argv.includes('--record-colors');
+const selected=process.argv.slice(2).filter(arg=>arg!=='--catalog-only'&&arg!=='--record-colors');
+const colors:Record<string,PaletteUsage>={};
+if(recordColors)assert(catalogOnly&&!selected.length,'전체 카탈로그를 대상으로 --catalog-only --record-colors를 실행하세요.');
 if(catalogOnly&&!selected.length)selected.push(...Object.values(siteNames));
 assert(selected.length,'검증할 서비스 이름을 지정하세요. 예: bun run check:cases your-mind');
 const origin='https://gyol.test';
@@ -56,8 +63,7 @@ async function checkStoredImages(tab:Page,site:string){
   }
 }
 async function ready(tab:Page){
-  await tab.locator('img').evaluateAll(images=>Promise.all(images.map(img=>(img as HTMLImageElement).decode())));
-  await tab.evaluate(async()=>{await document.fonts.ready});
+  await readyForCapture(tab);
   assert.deepEqual(errors,[]);
   const layout=await tab.evaluate(()=>{
     const {margin,padding}=getComputedStyle(document.body);
@@ -175,6 +181,32 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
   }
   const brand=tokens.locator('[data-family=brand]');
   assert.equal(await brand.locator('[data-base]').count(),1,`${help}: 기준 색상 누락`);
+  const usage=await tokens.locator('.token-scale:has([data-uses])').evaluateAll(rows=>{
+    const uses:Record<string,number>={};
+    const actions:string[]=[];
+    for(const row of rows){
+      const labels=[...row.querySelectorAll<HTMLElement>('label[data-uses]')];
+      const max=Math.max(...labels.map(label=>Number(label.dataset.uses)));
+      if(Number(row.querySelector<HTMLElement>('label:has(input:checked)')?.dataset.uses)!==max)
+        throw Error(`${row.getAttribute('data-family')}: 가장 자주 쓰인 색이 선택되지 않았습니다.`);
+      for(const label of labels){
+        const value=getComputedStyle(label.querySelector('i')!).backgroundColor;
+        if(!value.startsWith('rgb('))continue;
+        const hex='#'+value.match(/\d+/g)!.map(n=>Number(n).toString(16).padStart(2,'0')).join('');
+        uses[hex]=Number(label.dataset.uses);
+        if(label.hasAttribute('data-action-color'))actions.push(hex);
+      }
+    }
+    return {counts:uses,actions:actions.sort()};
+  });
+  if(recordColors)colors[help]={counts:Object.fromEntries(rankColors(usage.counts)),actions:usage.actions};
+  else{
+    assert.deepEqual(colorsFor(slug,model),usage,`${help}: 실측 색상이 바뀌었습니다. --catalog-only --record-colors로 갱신하세요.`);
+    const accent=await brand.locator('[data-base] .token-color').evaluate(n=>getComputedStyle(n).backgroundColor);
+    const hex='#'+accent.match(/\d+/g)!.map(n=>Number(n).toString(16).padStart(2,'0')).join('');
+    const configured=variantFor(slug)?.modelColors[model]??profiles[slug].color;
+    assert.equal(hex,frequentAccent(usage,configured),`${help}: 자주 쓰인 강조색이 아닙니다.`);
+  }
   await brand.locator('[data-step=\"12\"]').click();
   assert.match(await brand.locator('.token-readout:visible').innerText(),/--scale-brand-12/);
   for(const width of slug==='aladin'?[1440,1100,768,390,320]:[1440,390]){
@@ -354,6 +386,10 @@ try{
         await tab.goto(`${origin}/preview/${item.id}?model=${model}`);
         await tab.locator(`gyol-${item.id}`).waitFor({timeout:5000});
         await checkPair(tab,item,model);
+        if(service.slug==='elice'){
+          const {checkElice}=await import('./cases/check-elice.ts');
+          await checkElice(tab,item.id,model);
+        }
         for(const width of [390,815,1080]){
           await tab.setViewportSize({width,height:900});
           await ready(tab);
@@ -362,4 +398,5 @@ try{
     }
     await tab.close();
   }
+  if(recordColors)writeFileSync('cases/color-usage.json',JSON.stringify(colors,null,2)+'\n');
 }finally{await browser.close()}

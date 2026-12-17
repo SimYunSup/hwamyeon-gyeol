@@ -29,11 +29,15 @@ function groupOf(path:string):Group|undefined{
 }
 async function localFiles(){
   // This registry does not exist on a clean checkout until pull has restored it.
-  const {cases,services}=await import('./library.ts');
+  const {cases,services,siteNames}=await import('./library.ts');
   const {comparisonFiles}=await import('./cases/models.ts');
+  const registered=new Set<string>(services.map(({slug})=>siteNames[slug]));
   const files:Record<Group,Members>={sources:{},data:{},images:{}};
   for(const entry of readdirSync('cases',{recursive:true,encoding:'utf8'}).sort()){
     const path='cases/'+entry.replaceAll('\\','/');
+    // Do not mix a work-in-progress service into a release of the existing catalog.
+    const folderEnd=path.indexOf('/',6);
+    if(folderEnd!==-1&&!registered.has(path.slice(6,folderEnd)))continue;
     const group=groupOf(path);
     if(group&&lstatSync(path).isFile())files[group][path]=digest(readFileSync(path));
   }

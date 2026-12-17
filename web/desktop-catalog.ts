@@ -8,11 +8,11 @@ class DesktopCatalog extends LitElement {
   private readonly observer=new ResizeObserver(()=>this.fit());
   static styles=css`
     :host{display:none}@media(max-width:960px){:host{display:block}}
-    dialog{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:var(--ink);background:var(--wash)}
-    dialog[open]{display:flex;flex-direction:column}header{background:white;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+    dialog{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:var(--gyol-ink);background:var(--gyol-wash)}
+    dialog[open]{display:flex;flex-direction:column}header{background:white;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;border-bottom:1px solid var(--gyol-line)}
     button{font:inherit;letter-spacing:inherit;cursor:pointer;border:0;padding:10px 6px;background:none;color:inherit;font-weight:600;font-size:14px}
-    .launch{padding:10px 0;color:var(--accent);display:flex;align-items:center;gap:7px}svg{width:18px;height:18px}
-    strong{font-size:14px}button[aria-pressed=true]{background:var(--ink);color:white;border-radius:4px}
+    .launch{padding:10px 0;color:var(--gyol-page-accent);display:flex;align-items:center;gap:7px}svg{width:18px;height:18px}
+    strong{font-size:14px}button[aria-pressed=true]{background:var(--gyol-ink);color:white;border-radius:4px}
     .viewport{flex:1;overflow:auto;overscroll-behavior:contain;min-height:0}
     .sheet{position:relative;overflow:hidden}iframe{border:0;display:block;transform-origin:top left;background:white;position:absolute;inset:0}
   `;
