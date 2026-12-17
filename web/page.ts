@@ -45,6 +45,8 @@ export function page(url: URL, records: Parameters<typeof requests>[0], service?
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="화면결 · ${share ? esc(share.screens[0].name) : '서비스별'} 화면과 디자인 시스템">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}">
+<link rel="preload" href="/fonts/Paperlogy-7Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/SUITE-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/requests.css">
 ${service?'<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/token-scales.css"><link rel="stylesheet" href="/button-gallery.css">':''}
 ${home?'<link rel="stylesheet" href="/landing.css"><script type="module" src="/landing-client.js"></script>':''}

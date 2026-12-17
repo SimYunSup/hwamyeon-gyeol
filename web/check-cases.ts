@@ -33,7 +33,7 @@ await context.route('**/*',async route=>{
   if(screen)return route.fulfill({contentType:'text/html',body:preview(screen,url.searchParams.get('model'))});
   const service=services.find(item=>path===`/components/${item.slug}`);
   if(service)return route.fulfill({contentType:'text/html',body:render(url,[],service)});
-  if(/^\/[\w.-]+\.(css|js|ico|svg|png)$/.test(path))return route.fulfill({path:`public${path}`});
+  if(/^\/(?:[\w.-]+\.(css|js|ico|svg|png)|fonts\/[\w-]+\.woff2)$/.test(path))return route.fulfill({path:`public${path}`});
   return route.abort();
 });
 // Hidden slides and CSS masks may never become <img> elements during a normal visit.

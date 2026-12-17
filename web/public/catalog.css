@@ -47,7 +47,7 @@ gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
 .doc-controls input {min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:10px 14px;height:46px}
 .doc-controls input {flex:1 1 240px;max-width:480px;margin-right:auto}
 .doc-body h2 {margin:36px 0 16px;letter-spacing:-.05em}
-.doc-body small {font:500 14px system-ui;color:var(--muted)}
+.doc-body small {font:500 14px var(--font-ui);color:var(--muted)}
 .spec-grid {display:grid;gap:28px 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}
 .spec {min-width:0;display:flex;flex-direction:column;scroll-margin-top:16px}
 .spec h3 {font-size:17px;margin-top:14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}

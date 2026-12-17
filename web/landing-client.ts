@@ -11,7 +11,7 @@ class StudyScroll extends HTMLElement {
   private frame=0;
   private active=-1;
   private stops:number[]=[];
-  private offset=0;
+  private offset:number|null=null;
   private readingLine=0;
   private limit=0;
 
@@ -55,8 +55,13 @@ class StudyScroll extends HTMLElement {
     const mobile=getComputedStyle(this).getPropertyValue('--stacked').trim()==='1';
     const height=this.stage.offsetHeight;
     const frame=this.stage.querySelector('iframe')!;
-    this.stage.style.setProperty('--preview-scale',String(this.slides[0].getBoundingClientRect().width/Number(frame.width)));
-    this.offset=mobile?0:Math.max(16,(innerHeight-height)/2);
+    const bounds=this.slides[0].getBoundingClientRect();
+    const scale=Math.min(bounds.width/Number(frame.width),bounds.height/Number(frame.height));
+    this.stage.style.setProperty('--preview-scale',String(scale));
+    // Let the mobile compositor pin the frame during touch scrolling. The same
+    // chapter boundaries still drive the fade, including after a rotation.
+    this.offset=mobile?null:Math.max(16,(innerHeight-height)/2);
+    if(mobile)this.stage.style.removeProperty('transform');
     this.readingLine=mobile?height+(innerHeight-height)*.42:innerHeight/2;
     this.limit=this.clientHeight-height;
     const top=this.getBoundingClientRect().top;
@@ -69,8 +74,10 @@ class StudyScroll extends HTMLElement {
   private paint=()=>{
     this.frame=0;
     const top=this.getBoundingClientRect().top;
-    const y=clamp(this.offset-top,this.limit);
-    this.stage.style.transform=`translate3d(0,${y}px,0)`;
+    if(this.offset!==null){
+      const y=clamp(this.offset-top,this.limit);
+      this.stage.style.transform=`translate3d(0,${y}px,0)`;
+    }
     // The incoming image fades over the opaque previous image. No white flash,
     // timers or direction state, even when scrolling backwards or jumping by hash.
     const position=this.readingLine-top;
