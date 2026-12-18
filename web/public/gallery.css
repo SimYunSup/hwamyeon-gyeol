@@ -1,7 +1,7 @@
 #cases {
   --case-gap: clamp(32px, 5vw, 84px);
   --caption: .875rem;
-  --folio: 600 .8125rem/1.4 ui-monospace, Consolas, monospace;
+  --folio: 600 .8125rem/1.4 var(--font-ui);
   display: grid;
   grid-template-columns: minmax(270px, 26%) minmax(0, 1fr);
   gap: var(--case-gap);
@@ -11,7 +11,7 @@
 .case-views, #open-zoom, .case-sides, .case-sides button, .zoom-tools,
 #zoom-versions:not([hidden]), .zoom-scale { display: flex; align-items: center; }
 .case-heading p { font-size: var(--caption); font-weight: 700; gap: 12px; }
-.case-heading p span { font: var(--folio); color: var(--gyol-page-accent); letter-spacing: 0; }
+.case-heading p span { flex:none; font: var(--folio); font-variant-numeric:tabular-nums; color: var(--gyol-page-accent); letter-spacing: 0; }
 .case-heading p span::after { content: ''; display: inline-block; margin-left: 12px; width: 28px; height: 1px; background: currentColor; vertical-align: middle; }
 #case-title {
   margin-block: 20px 24px;
@@ -23,7 +23,7 @@
 .case-credit {font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 16px;color:var(--gyol-muted);margin:12px 0 16px}
 .case-credit b {color:var(--gyol-ink);font-weight:650;letter-spacing:0}
 .model-choices {margin:18px 0 4px}
-.model-choices nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.model-choices nav {display:grid;grid-template-columns:repeat(var(--models,4),minmax(0,1fr));gap:6px}
 .model-choices a {display:grid;place-items:center;text-align:center;font-size:14px;line-height:1.4;font-weight:600;letter-spacing:-.01em;border:1px solid var(--gyol-line);border-radius:var(--radius);padding:10px 4px}
 .model-choices a:hover {border-color:var(--gyol-ink);text-decoration:none}
 #zoom-model {background:var(--gyol-paper);color:var(--gyol-ink);padding:8px;border:1px solid var(--gyol-line);border-radius:var(--radius);font-size:14px}

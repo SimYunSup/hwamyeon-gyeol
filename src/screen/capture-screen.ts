@@ -9,17 +9,19 @@ import { transitionTargets } from './transition-targets.ts';
 import { withAdsHidden } from './capture-ads.ts';
 import type { Box, Snapshot } from './observe-screen.ts';
 
+export const captureSettings = {
+  viewport: { width: 1365, height: 900 },
+  deviceScaleFactor: 1,
+  locale: 'ko-KR',
+  reducedMotion: 'reduce',
+} as const;
+
 // Capture in a new, logged-out browser. The full page is never saved to disk.
 export async function captureScreen(url: string, channel?: string, labels = false, hideAds = false): Promise<Snapshot> {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw Error('HTTP 또는 HTTPS 주소가 필요합니다.');
   const browser = await chromium.launch({ channel });
   try {
-    const page = await browser.newPage({
-      viewport: { width: 1365, height: 900 },
-      deviceScaleFactor: 1,
-      locale: 'ko-KR',
-      reducedMotion: 'reduce',
-    });
+    const page = await browser.newPage(captureSettings);
     const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
     if (!response?.ok()) throw Error(`페이지 로드 실패: ${response?.status()}`);
     return await capturePage(page, labels, hideAds);

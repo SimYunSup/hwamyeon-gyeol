@@ -3,24 +3,33 @@ import {readFileSync,readdirSync,writeFileSync}from'node:fs';
 import {colorsFor,frequentAccent,rankColors,type PaletteUsage} from './color-usage.ts';
 import {profiles} from './cases/profile-registry.ts';
 import {variantFor} from './cases/catalog-registry.ts';
+import {revisionFor} from './cases/revisions.ts';
+import {analysisDay} from './cases/run-dates.ts';
 import {chromium,type Page} from 'playwright';
 import {cases,preview,services,siteNames} from './library.ts';
 import {page as render} from './page.ts';
-import {reasons} from './cases/reasons-registry.ts';
-import {auditCatalog,catalogLabels} from './catalog-audit.ts';
+
+import {auditCatalog,catalogLabels,previewBacklinks} from './catalog-audit.ts';
 import {decisionsFor} from './cases/decisions.ts';
+import {roleReasonsFor} from './cases/role-reasons.ts';
 import {readyForCapture} from './cases/ready-for-capture.ts';
-import {afterFile,hasAlternatives,modelKeys,modelLabel,models,type Model} from './cases/models.ts';
-import {modelProof} from './cases/model-reviews.ts';
+import {mediaPath} from './study-media.ts';
+import {screenFile,screenModels,isFourWay,hasAlternatives,modelKeys,modelLabel,screenLabel,screenVersion,type Model} from './cases/models.ts';
+import {proofFor} from './cases/model-reviews.ts';
 import {purposes} from './cases/purposes.ts';
+import {studies} from './cases/screens-registry.ts';
 import {luminance,type RGB} from '../system/theme.ts';
+import {hasRedesign} from './cases/ux-briefs.ts';
+import {checkLayout,exerciseRedesign} from './cases/check-redesign.ts';
+import measurements from './cases/ux-metrics.json' with {type:'json'};
 
 process.chdir(import.meta.dirname);
 const catalogOnly=process.argv.includes('--catalog-only');
 const recordColors=process.argv.includes('--record-colors');
 const selected=process.argv.slice(2).filter(arg=>arg!=='--catalog-only'&&arg!=='--record-colors');
 const colors:Record<string,PaletteUsage>={};
-if(recordColors)assert(catalogOnly&&!selected.length,'전체 카탈로그를 대상으로 --catalog-only --record-colors를 실행하세요.');
+const scopedRecording=recordColors&&selected.length>0;
+if(recordColors)assert(catalogOnly,'색상 실측은 --catalog-only --record-colors로 실행하세요.');
 if(catalogOnly&&!selected.length)selected.push(...Object.values(siteNames));
 assert(selected.length,'검증할 서비스 이름을 지정하세요. 예: bun run check:cases your-mind');
 const origin='https://gyol.test';
@@ -40,7 +49,7 @@ await context.route('**/*',async route=>{
   if(screen)return route.fulfill({contentType:'text/html',body:preview(screen,url.searchParams.get('model'))});
   const service=services.find(item=>path===`/components/${item.slug}`);
   if(service)return route.fulfill({contentType:'text/html',body:render(url,[],service)});
-  if(/^\/(?:[\w.-]+\.(css|js|ico|svg|png)|fonts\/[\w-]+\.woff2)$/.test(path))return route.fulfill({path:`public${path}`});
+  if(mediaPath.test(path)||/^\/(?:[\w.-]+\.(css|js|ico|svg|png)|fonts\/[\w-]+\.(?:woff2|ttf))$/.test(path))return route.fulfill({path:`public${path}`});
   return route.abort();
 });
 // Hidden slides and CSS masks may never become <img> elements during a normal visit.
@@ -101,27 +110,108 @@ async function checkButtonInk(tab:Page,help:string){
   },{src:'data:image/png;base64,'+png.toString('base64'),icons});
   assert.deepEqual(blank,[],`${help}: 아이콘이 보이지 않는 버튼 ${blank.join(', ')}`);
 }
+// A landmark or current-page underline is not a menu. Exercise only local
+// controls; focus links but never follow a product destination.
+async function checkNavigation(tab:Page,help:string){
+  const menu=tab.locator('#navigation .spec-view');
+  const included=await menu.count()>0;
+  const note=tab.locator('[data-navigation]');
+  assert.equal(await note.getAttribute('data-navigation'),included?'included':'excluded',`${help}: 내비게이션 판정`);
+  assert.equal(await note.locator('a[href="#navigation"]').count(),Number(included));
+  const search=tab.locator('#find-spec');
+  await search.fill('네비게이션');
+  assert(await note.isVisible()&&!await tab.locator('#no-spec').isVisible(),`${help}: 메뉴 근거 검색`);
+  const group=note.locator('..');
+  const hits=await group.locator(':scope > .spec-grid > .spec:visible').count();
+  const total=group.locator(':scope > h2 > small');
+  assert.equal(await total.isVisible(),hits>0,`${help}: 근거만 남은 분류에 개수 표시`);
+  if(hits)assert.equal(await total.innerText(),String(hits));
+  await search.fill('');
+  if(!included)return;
+  await tab.mouse.move(0,0);
+  const links=()=>menu.locator('a[href]:visible').evaluateAll(els=>els.map(a=>a.getAttribute('href')).join('\\n'));
+  for(const width of [390,1440]){
+    if(tab.viewportSize()?.width!==width)await tab.setViewportSize({width,height:900});
+    await menu.scrollIntoViewIfNeeded();
+    const initial=await links();
+    const triggers=menu.locator('button:visible,summary:visible');
+    if(await triggers.count()){
+      await triggers.first().press('Enter');
+      const changed=await links()!==initial;
+      await tab.keyboard.press('Escape');
+      if(changed)return;
+    }
+    const anchors=menu.locator('a[href]:visible');
+    for(let i=0,n=await anchors.count();i<n;i++){
+      await anchors.nth(i).focus();
+      if(await links()===initial)await tab.keyboard.press('ArrowDown');
+      if(await links()!==initial){await tab.keyboard.press('Escape');return}
+    }
+  }
+  assert.fail(`${help}: 하위 목적지를 여닫지 않는 링크 모음을 내비게이션으로 분류했습니다.`);
+}
+async function checkBoundaries(tab:Page,service:typeof services[number],model:Model){
+  const help=`${service.slug}/${model}`;
+  const expected=service.screens.flatMap(({id:screen})=>roleReasonsFor(screen,model).map(([role])=>`${screen}/${role}`));
+  const shown=await tab.locator('.spec .role-reason:visible').evaluateAll(rows=>rows.map(row=>{
+    const spec=row.closest('.spec')!,screen=row.getAttribute('data-source');
+    const source=spec.querySelector(`.spec-sources a[href*="case=${screen}&"]`);
+    return `${source?screen:'출처 누락'}/${spec.id}`;
+  }));
+  assert.deepEqual(shown.sort(),expected.sort(),`${help}: 분류 근거와 표본의 출처 불일치`);
+  for(const role of ['avatar','card','cardCheckbox','regionMap','inPageNavigation','sizeComparison']){
+    if(await tab.locator(`#${role}`).count())assert(await tab.locator(`#${role} .role-reason`).first().isVisible(),`${help}/${role}: 분류 근거 누락`);
+  }
+  const map=tab.locator('#regionMap .spec-view');
+  if(await map.count()){
+    const selected=map.getByRole('radio',{checked:true});
+    const current=await selected.getAttribute('aria-label');
+    await selected.press('ArrowRight');
+    assert.notEqual(await selected.getAttribute('aria-label'),current,`${help}: 지도 선택 고정`);
+    await selected.press('ArrowLeft');
+    assert.equal(await selected.getAttribute('aria-label'),current);
+  }
+  const card=tab.locator('#cardCheckbox .spec-view');
+  if(await card.count()){
+    const check=card.getByRole('checkbox');
+    const initial=await check.isChecked();
+    await card.locator('article').click({position:{x:8,y:8}});
+    assert.notEqual(await check.isChecked(),initial,`${help}: 카드 본문 선택 실패`);
+    await check.press('Space');
+    assert.equal(await check.isChecked(),initial,`${help}: 체크 상태 복구 실패`);
+  }
+  await checkNavigation(tab,help);
+}
 async function checkCatalog(tab:Page,service:typeof services[number],model:Model){
   const slug=service.slug;
   const help=`${slug}/${model}`;
+  service={slug,screens:service.screens.filter(item=>screenModels(item.id).includes(model))};
+  const revision=revisionFor(service.screens[0].id,model);
   const gallery=tab.locator('gyol-button-gallery[data-ready]');
   await gallery.waitFor({timeout:6000});
   await ready(tab);
-  const missing=await tab.locator('.spec-view > *, .sample-slot [sample], gyol-button-gallery > :not([slot])').evaluateAll(nodes=>nodes.filter(el=>
-    el.localName.startsWith('gyol-')&&(!customElements.get(el.localName)||!el.getBoundingClientRect().height)
-  ).map(el=>el.localName));
+  const missing=await tab.locator('.spec-view > *, .sample-slot [sample], gyol-button-gallery > :not([slot])').evaluateAll(nodes=>nodes.filter(el=>{
+    if(!el.localName.startsWith('gyol-'))return false;
+    const box=el.getBoundingClientRect();
+    return !customElements.get(el.localName)||!box.width||!box.height;
+  }).map(el=>el.localName));
   assert.deepEqual(missing,[],`${help}: 렌더링되지 않은 요소 ${missing.join(', ')}`);
   const issues=await tab.evaluate(auditCatalog,catalogLabels);
+  const redirects=await tab.locator('.spec-view :is(a,button,figcaption)').evaluateAll(previewBacklinks);
+  assert.deepEqual(redirects,[],`${help}: 원본 우회 문구 ${redirects.join(', ')}`);
   assert.deepEqual(issues,[],`${help}: ${issues.join('; ')}`);
   assert.equal(await tab.locator('.spec[data-preview]').count(),service.screens.length,`${help}: 미리보기 누락`);
   for(const {id} of service.screens){
-    const expected=`/?case=${id}&view=compare${model==='astra'?'':`&model=${model}`}`;
+    const expected=`/?case=${id}&view=compare${model==='astra'||!hasAlternatives(service.screens[0].id)?'':`&model=${model}`}`;
     assert.equal(await tab.locator(`#screen-${id} .spec-sources a`).first().getAttribute('href'),expected);
   }
-  assert.equal(await tab.locator('.catalog-tabs [role=tab]').count(),hasAlternatives(service.screens[0].id)?modelKeys.length:0);
-  assert.equal(await tab.locator('gyol-catalog').getAttribute('data-model-version'),models[model].version);
-  if(!hasAlternatives(service.screens[0].id)){
-    assert.equal(await tab.locator('.model-credit strong').innerText(),modelLabel(model));
+  const first=service.screens[0].id;
+  const tabs=tab.locator('.catalog-tabs [role=tab]');
+  assert.deepEqual(await tabs.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label'))),
+    hasAlternatives(first)?screenModels(first).map(key=>screenLabel(first,key)):[]);
+  assert.equal(await tab.locator('gyol-catalog').getAttribute('data-model-version'),screenVersion(first,model));
+  if(!hasAlternatives(first)){
+    assert.equal(await tab.locator('.model-credit strong').innerText(),screenLabel(first,model));
     const registered=await tab.evaluate(ids=>ids.filter(id=>customElements.get(`gyol-${id}`)),service.screens.map(item=>item.id));
     assert.deepEqual(registered,[],`${help}: 카탈로그가 전체 화면까지 등록했습니다.`);
   }
@@ -129,18 +219,36 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
   assert.equal(await tab.locator('.spec gyol-token-panel').count(),0);
   // Product disclosure examples live in their own shadow tree, not in the catalog chrome.
   assert.equal(await tab.evaluate(()=>document.querySelectorAll('gyol-catalog details').length),0);
-  assert(await tab.locator('.catalog-purpose').getByText(purposes[slug].goal,{exact:true}).isVisible());
+  assert(await tab.locator('.catalog-purpose').getByText(revision?.system.purpose??purposes[slug].goal,{exact:true}).isVisible());
+  if(revision){
+    assert.equal(await tab.locator('.catalog-heading time').getAttribute('datetime'),analysisDay(slug,revision.run.analyzedAt));
+    for(const {id,tag,sources}of revision.parts){
+      assert.equal(await tab.locator(`#${id} .spec-view > ${tag}`).count(),1,`${help}: ${tag} 표본 누락`);
+      for(const source of sources)assert.equal(await tab.locator(`#${id} .spec-sources a[href*="case=${source}&"]`).count(),1,`${tag}: ${source} 출처 누락`);
+    }
+  }
   for(const screen of service.screens){
-    for(const [id,story] of Object.entries(decisionsFor(screen.id)??{})){
+    for(const [id,story] of Object.entries(decisionsFor(screen.id,model)??{})){
       const demo=tab.locator(`.spec#${id}`);
-      assert.equal(await demo.locator('.decision-rule').count(),1,`${screen.id}/${id}: 설계 기준 누락`);
-      assert.equal(await demo.locator('.decision-reason').count(),1,`${screen.id}/${id}: 이유 누락`);
-      if(story.record)assert.equal(await demo.locator('.decision-context a').getAttribute('href'),`/?case=${screen.id}&view=proof${model==='astra'?'':`&model=${model}`}`);
+      assert.equal(await demo.locator(`.decision-rule[data-source=${screen.id}]`).innerText(),story.rule,`${screen.id}/${id}: 설계 기준 누락`);
+      assert.equal(await demo.locator(`.decision-reason[data-source=${screen.id}]`).innerText(),story.reason,`${screen.id}/${id}: 이유 누락`);
+      if(story.record)assert.equal(await demo.locator('.decision-context a').getAttribute('href'),`/?case=${screen.id}&view=proof${model==='astra'||!hasAlternatives(screen.id)?'':`&model=${model}`}`);
     }
   }
   const buttons=gallery.locator('.bg-sample:visible');
   const count=await buttons.count();
   assert(count>0,`${help}: 버튼 용례 없음`);
+  if(hasRedesign(first)){
+    const samples=await buttons.evaluateAll(els=>els.map(el=>[el.textContent?.trim(),el.getAttribute('data-variant')]));
+    if(slug==='lifecalc'){
+      assert.equal(samples.length,service.screens.length,`${help}: 각 계산 명령은 한 번만 노출합니다.`);
+      assert.equal(new Set(samples.map(([label])=>label)).size,samples.length);
+    }else{
+      assert(samples.some(([label,tone])=>label==='포맷 (2space)'&&tone==='primary'));
+      assert(samples.some(([label,tone])=>label==='포맷 (4space)'&&tone==='outline'));
+      assert(samples.some(([label,tone])=>label==='검증'&&tone==='outline'));
+    }
+  }
   for(const [size,height] of Object.entries({xs:24,sm:32,md:40,lg:48,xl:56})){
     await gallery.locator(`.bg-picker button[data-size=${size}]`).click();
     const failures=await buttons.evaluateAll((nodes,h)=>{
@@ -204,14 +312,14 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
     assert.deepEqual(colorsFor(slug,model),usage,`${help}: 실측 색상이 바뀌었습니다. --catalog-only --record-colors로 갱신하세요.`);
     const accent=await brand.locator('[data-base] .token-color').evaluate(n=>getComputedStyle(n).backgroundColor);
     const hex='#'+accent.match(/\d+/g)!.map(n=>Number(n).toString(16).padStart(2,'0')).join('');
-    const configured=variantFor(slug)?.modelColors[model]??profiles[slug].color;
+    const configured=revision?.color??variantFor(slug)?.modelColors[model]??profiles[slug].color;
     assert.equal(hex,frequentAccent(usage,configured),`${help}: 자주 쓰인 강조색이 아닙니다.`);
   }
   await brand.locator('[data-step=\"12\"]').click();
   assert.match(await brand.locator('.token-readout:visible').innerText(),/--scale-brand-12/);
   for(const width of slug==='aladin'?[1440,1100,768,390,320]:[1440,390]){
     if(width!==1440)await tab.setViewportSize({width,height:900});
-    const {overflow,labels,broken}=await tab.evaluate(()=>{
+    const {overflow,labels,broken,samples}=await tab.evaluate(()=>{
       const view=document.querySelector<HTMLElement>('#badge .spec-view');
       const labels:string[]=[],broken:string[]=[];
       if(view){
@@ -239,15 +347,21 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
         }
         inspect(view);
       }
-      return {overflow:document.documentElement.scrollWidth>innerWidth,labels,broken};
+      const samples=[...document.querySelectorAll('.sample-slot [sample]')].filter(el=>{
+        const rect=el.getBoundingClientRect(),slot=el.parentElement!.getBoundingClientRect();
+        return !rect.width||!rect.height||rect.left<slot.left-1||rect.right>slot.right+1;
+      }).map(el=>el.getAttribute('sample'));
+      return {overflow:document.documentElement.scrollWidth>innerWidth,labels,broken,samples};
     });
     assert(!overflow,`${help}: ${width}px 가로 넘침`);
+    assert.deepEqual(samples,[],`${help}: ${width}px 공통 표본이 사라지거나 다른 칸으로 넘어갔습니다. ${samples.join(', ')}`);
     assert.deepEqual(broken,[],`${help}: ${width}px 배지 줄바꿈 또는 늘어짐: ${broken.join(', ')}`);
     if(slug==='aladin'){
       for(const label of ['Choice','대여','ePub',...(model==='astra'?['국내도서','예약','구매 시 소득공제']:[])])
         assert(labels.includes(label),`${help}: ${width}px ${label} 배지 누락`);
     }
   }
+  await checkBoundaries(tab,service,model);
   await tab.setViewportSize({width:1440,height:1000});
   console.log(`${help}: ${await tab.locator('.spec:not([data-preview])').count()}개 역할 · ${await gallery.locator('.bg-sample').count()}개 버튼 × 5 · ${scales.length}개 계열 × 12`);
 }
@@ -258,16 +372,19 @@ async function checkServiceSearch(tab:Page){
   await tab.click('#choose-service');
   await query.fill('모델 비교');
   assert.deepEqual(await options.evaluateAll(links=>links.map(a=>(a as HTMLAnchorElement).pathname)),compared);
-  for(const model of modelKeys){
-    await query.fill(modelLabel(model));
-    assert.equal(await options.count(),model==='astra'?services.length:compared.length);
+  for(const credit of [...modelKeys.map(modelLabel),'GPT-6 Sol']){
+    await query.fill(credit);
+    const matching=services.filter(s=>s.screens.some(({id})=>screenModels(id).some(key=>screenLabel(id,key)===credit)));
+    assert.deepEqual(await options.evaluateAll(links=>links.map(a=>(a as HTMLAnchorElement).pathname)),matching.map(s=>`/components/${s.slug}`));
   }
   await query.fill('missing.invalid');
   assert(await tab.locator('#no-service').isVisible());
   await query.fill('danawa.com');
   assert.equal(await options.count(),1);
-  assert.equal(await options.locator('time').getAttribute('datetime'),'2026-12-15');
-  assert.equal(await options.locator('.model-count').count(),0);
+  const addition=revisionFor('danawa');
+  assert.equal(await options.locator('time').getAttribute('datetime'),analysisDay('danawa',addition?.run.analyzedAt));
+  if(addition)assert.equal(await options.locator('.model-count').innerText(),'2개 모델 비교');
+  else assert.equal(await options.locator('.model-count').count(),0);
   await query.fill('LLM 커뮤니티');
   assert.equal(await options.locator('time').getAttribute('datetime'),'2026-12-16');
   assert.equal(await options.locator('.model-count').innerText(),`${modelKeys.length}개 모델 비교`);
@@ -327,7 +444,7 @@ async function checkPair(tab:Page,item:typeof cases[number],model:Model){
   const {id,url}=item;
   const region=item.comparisonScope?.selector;
   const image=(name:string)=>'data:image/webp;base64,'+readFileSync(`dist/${id}/${name}`,'base64');
-  const before=image('before.webp'),after=image(afterFile(model));
+  const before=image('before.webp'),after=image(screenFile(id,model));
   const [size,original]=await tab.evaluate(async sources=>Promise.all(sources.map(async src=>{
     const img=new Image();img.src=src;await img.decode();return {width:img.width,height:img.height};
   })),[after,before]);
@@ -339,10 +456,12 @@ async function checkPair(tab:Page,item:typeof cases[number],model:Model){
     assert(focus.x>=0&&focus.x+focus.width<=size.width&&[focus.before,focus.after].every(y=>y>=0&&y+focus.height<=size.height),
       `${id}: 전후 비교 영역이 잘렸습니다.`);
   }
-  const proof=hasAlternatives(id)?modelProof(id,model,url):reasons(id);
+  const proof=proofFor(item,model);
   assert(proof.includes('<h2>'),`${id}/${model}: 변경 근거 없음`);
   await tab.setViewportSize(region?{width:1440,height:1000}:size);
   await ready(tab);
+  const redirects=await tab.locator('a,button,figcaption').evaluateAll(previewBacklinks);
+  assert.deepEqual(redirects,[],`${id}/${model}: 원본 우회 문구 ${redirects.join(', ')}`);
   const box=region?await tab.locator(region).boundingBox():null;
   if(region)assert(box,`${id}: 비교 대상이 보이지 않습니다.`);
   const clip=box?{...size,x:Math.round(box.x+(box.width-size.width)/2),y:Math.round(box.y+(box.height-size.height)/2)}:undefined;
@@ -372,31 +491,94 @@ try{
     assert.deepEqual(Object.keys(purpose.checks).sort(),service.screens.map(item=>item.id).sort(),`${slug}: 과업별 확인 기준 누락`);
     const tab=await context.newPage();
     await checkStoredImages(tab,siteNames[service.slug]);
-    for(const model of catalogOnly&&hasAlternatives(service.screens[0].id)?modelKeys:['astra'] as const){
+    const available=screenModels(service.screens[0].id);
+    const study=studies[service.slug as keyof typeof studies];
+    const taskCheck=!catalogOnly&&study&&'comparisons' in study
+      ? (await import(`./cases/${siteNames[service.slug]}/capture-checks.ts`)).check as (page:Page,id:string,model:Model)=>Promise<void>
+      : undefined;
+    for(const model of catalogOnly?available:[available[0]]){
       await tab.goto(`${origin}/components/${service.slug}?model=${model}`);
       await checkCatalog(tab,service,model);
+      if(service.slug==='danawa'&&model==='astra')await checkPriceSwitches(tab);
+      if(service.slug==='seoulyeyak'&&model==='astra')await checkCopy(tab);
     }
     if(service.slug==='aladin')await checkServiceSearch(tab);
-    if(service.slug==='danawa')await checkPriceSwitches(tab);
-    if(service.slug==='seoulyeyak')await checkCopy(tab);
     if(catalogOnly){await tab.close();continue}
     for(const item of service.screens){
       if(siteNames[service.slug]!==slug&&item.id!==slug)continue;
-      for(const model of hasAlternatives(item.id)?modelKeys:['astra'] as const){
+      const native=study&&'comparisons' in study?study.comparisons.find(s=>s.id===item.id):undefined;
+      for(const model of screenModels(item.id)){
+        if(native)await tab.setViewportSize({width:native.width,height:native.height});
         await tab.goto(`${origin}/preview/${item.id}?model=${model}`);
         await tab.locator(`gyol-${item.id}`).waitFor({timeout:5000});
         await checkPair(tab,item,model);
-        if(service.slug==='elice'){
+        const revision=revisionFor(item.id,model);
+        if(revision){
+          const {check}=await import(`./cases/${siteNames[service.slug]}/capture-${model}-checks.ts`);
+          for(const width of [item.comparisonScope?1440:revision.run.source[item.id].width,390]){
+            await tab.setViewportSize({width,height:900});
+            await tab.reload();
+            await ready(tab);
+            await check(tab,item.id);
+            await ready(tab);
+          }
+          await tab.reload();
+          console.log(`${item.id}/${model}: 실제 배포 번들의 데스크톱·모바일 과업 확인`);
+        }
+        if(model==='astra'&&hasRedesign(item.id)){
+          const id=item.id;
+          const {sourceTop,solTop,astraTop}=measurements[id];
+          const limit=Math.min(sourceTop,solTop);
+          const layout=await checkLayout(tab,id,limit);
+          assert(Math.abs(layout.result.y-astraTop)<=2,`${id}: 변경 근거의 결과 위치와 렌더링 불일치`);
+          await exerciseRedesign(tab,id);
+          await tab.reload();
+          for(const width of [320,390]){
+            await tab.setViewportSize({width,height:844});
+            await ready(tab);
+            await checkLayout(tab,id,limit);
+          }
+          await exerciseRedesign(tab,id);
+          console.log(`${id}: 과업별 읽기 순서, 값 변경과 복구, 모바일 재실행 확인`);
+        }
+        if(taskCheck&&study&&'sample' in study){
+          const sample=tab.locator(`gyol-${item.id} gyol-${service.slug}-${model}-${study.sample.component}`);
+          const excess=await tab.evaluate(()=>document.documentElement.scrollHeight-innerHeight);
+          assert(excess<=1,`${item.id}/${model}: 전후 비교 하단 ${excess}px 잘림`);
+          for(const width of [1440,390]){
+            if(width===390){
+              await tab.setViewportSize({width,height:844});
+              await tab.reload();
+              await ready(tab);
+            }
+            await taskCheck(tab,item.id,model);
+            assert(await sample.count(),`${item.id}/${model}: 카탈로그와 같은 ${study.sample.role} 구현을 쓰지 않습니다.`);
+            await ready(tab);
+          }
+          console.log(`${item.id}/${model}: 두 너비에서 실제 과업과 공통 표본 확인`);
+        }
+        if(service.slug==='elice'&&isFourWay(item.id)){
           const {checkElice}=await import('./cases/check-elice.ts');
           await checkElice(tab,item.id,model);
         }
         for(const width of [390,815,1080]){
           await tab.setViewportSize({width,height:900});
+          // A media query can replace the current image. Wait for the resize
+          // and ensuing Lit render before decoding the newly displayed source.
+          await tab.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
           await ready(tab);
         }
       }
     }
     await tab.close();
   }
-  if(recordColors)writeFileSync('cases/color-usage.json',JSON.stringify(colors,null,2)+'\n');
+  if(recordColors){
+    const path='cases/color-usage.json';
+    if(scopedRecording){
+      const previous:Record<string,PaletteUsage>=JSON.parse(readFileSync(path,'utf8'));
+      const measured=new Set(Object.keys(colors).map(key=>key.split('/')[0]));
+      for(const [key,usage] of Object.entries(previous))if(!measured.has(key.split('/')[0]))colors[key]=usage;
+    }
+    writeFileSync(path,JSON.stringify(colors,null,2)+'\n');
+  }
 }finally{await browser.close()}

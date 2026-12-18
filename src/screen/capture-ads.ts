@@ -1,10 +1,6 @@
 import type {Page} from 'playwright';
 
-// Opt in only in a disposable capture browser. No network interception, consent
-// clicks or broad matches for words like "banner" in service content.
-export async function withAdsHidden<T>(page:Page,observe:(excluded:number)=>Promise<T>):Promise<T>{
-  const changes=await page.evaluateHandle(()=>{
-    const slots=[
+export const adSlots=[
       'ins.adsbygoogle','[data-ad-slot]','[data-ad-client]','[data-ad-unit]','[data-ad-unit-id]',
       '[id^="div-gpt-ad-"]','[id^="google_ads_iframe_"]','[id^="aswift_"]',
       '[id^="pc-main-ad-div-"]','[id^="right-ad-"]','#ad_timeboard','#ad_premium_area',
@@ -16,7 +12,12 @@ export async function withAdsHidden<T>(page:Page,observe:(excluded:number)=>Prom
         `iframe[title="${name}" i]`,`iframe[aria-label="${name}" i]`,`aside[aria-label="${name}" i]`,
         `[role="complementary"][aria-label="${name}" i]`,
       ]),
-    ].join(',');
+].join(',');
+
+// Opt in only in a disposable capture browser. No network interception, consent
+// clicks or broad matches for words like "banner" in service content.
+export async function withAdsHidden<T>(page:Page,observe:(excluded:number)=>Promise<T>):Promise<T>{
+  const changes=await page.evaluateHandle((slots)=>{
     // Collapse a dedicated slot wrapper as well, but never an arbitrary parent.
     const roots:(Document|ShadowRoot)[]=[document];
     for(const root of roots)for(const el of root.querySelectorAll('*'))if(el.shadowRoot)roots.push(el.shadowRoot);
@@ -34,7 +35,7 @@ export async function withAdsHidden<T>(page:Page,observe:(excluded:number)=>Prom
       const index=root.adoptedStyleSheets.indexOf(sheet);
       if(index>=0)root.adoptedStyleSheets.splice(index,1);
     }}};
-  });
+  },adSlots);
   try{
     return await observe(await changes.evaluate(state=>state.count));
   }finally{

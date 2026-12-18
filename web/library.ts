@@ -6,7 +6,8 @@ import danawa from './cases/danawa/danawa.json' with {type:'json'};
 import {esc} from './escape.ts';
 import {previewDocument} from './preview-document.ts';
 import {analysisStamp} from './cases/run-dates.ts';
-import {hasAlternatives,modelFor,type Model} from './cases/models.ts';
+import {revisionFor} from './cases/revisions.ts';
+import {isFourWay,isPaired,modelFor,screenQuery,type Model} from './cases/models.ts';
 import type {ProfileId} from './cases/profile-registry.ts';
 import {additional,studies,type Example} from './cases/screens-registry.ts';
 
@@ -23,29 +24,23 @@ export const services:Service[] = [
 export const cases = services.flatMap(service=>service.screens);
 export const screenName = (item:Example)=>item.category;
 export const serviceFor = (item:Example) => services.find(s=>s.screens.includes(item))!;
-export const catalogUrl = (item:Example,model:Model='astra') => `/components/${serviceFor(item).slug}${model==='astra'?'':`?model=${model}`}`;
+export const catalogUrl = (item:Example,model:Model='astra') => `/components/${serviceFor(item).slug}${screenQuery(item.id,model).replace('&amp;','?')}`;
 const domain = (host:string)=>host.toLowerCase().replace(/^www\./,'');
 const catalogs = new Map(services.flatMap(service=>service.screens.map(screen=>
   [domain(new URL(screen.url).hostname),`/components/${service.slug}`] as const)));
 export const catalogForHost=(host:string)=>catalogs.get(domain(host));
 
 export function frame(item:Example, passive=false, model:Model='astra', loading:'lazy'|'eager'='lazy') {
-  const query=model==='astra'?'':`?model=${model}`;
+  const query=screenQuery(item.id,model).replace('&amp;','?');
   return `<gyol-screen-frame><iframe class="screen-frame" src="/preview/${item.id}${query}" title="${esc(item.name+' '+screenName(item))} 미리보기" ${passive?'inert tabindex="-1" aria-hidden="true"':''} scrolling="no" loading="${loading}"></iframe></gyol-screen-frame>`;
 }
 
 // Keep published links stable while naming source folders and browser bundles after the actual sites.
-export const siteNames:Record<ProfileId,string>={
-  seouldata:'seouldata',beautifulfund:'beautifulfund',
-  elice:'elice',zighang:'zighang',seoulyeyak:'seoulyeyak',naver:'naver',kasi:'kasi',guysome:'guysome',
-  kbo:'kbo',aladin:'aladin',danawa:'danawa',boardlife:'boardlife',garden:'secret-garden',
-  indie:'your-mind',cinema:'megabox',travel:'visit-busan',museum:'mmca',events:'dev-event',
-  fonts:'noonnu',outdoors:'jeju-olle',kongjak:'kongjak',
-  poclanos:'poclanos',siff:'siff',
-  nosearch:'nosearch','llm-community':'llm-community',
-  ekara:'ekara',wtable:'wtable',krdict:'krdict',ulrt:'ulrt',
-  typographyseoul:'typographyseoul',mmmg:'mmmg',botanicpark:'botanicpark',jeongdong:'jeongdong',
+const directories:Partial<Record<ProfileId,string>>={
+  garden:'secret-garden',indie:'your-mind',cinema:'megabox',travel:'visit-busan',
+  museum:'mmca',events:'dev-event',fonts:'noonnu',outdoors:'jeju-olle',
 };
+export const siteNames=Object.fromEntries(services.map(({slug})=>[slug,directories[slug]??slug])) as Record<ProfileId,string>;
 export function scriptFor(item: Example) {
   const {slug} = serviceFor(item);
   const site=siteNames[slug];
@@ -53,12 +48,32 @@ export function scriptFor(item: Example) {
   return Object.hasOwn(studies,slug)||slug==='garden'||item.id===slug ? site : `${site}-${item.id}`;
 }
 
+// The builder needs every entry; a visitor needs only the active panel's parts.
+export function catalogScripts({slug,screens}:Service,active?:Model) {
+  const site=siteNames[slug];
+  const first=screens[0].id;
+  const revision=revisionFor(first);
+  if(revision){
+    const original=screens[0].model??'astra';
+    const scripts=(active?[active]:[original,revision.model]).map(key=>`${site}-${key}-parts`);
+    if(active!=='astra'&&screens.some(screen=>screen.entry==='extra'))scripts.push(`${site}-extra-parts`);
+    return scripts;
+  }
+  const scripts=isFourWay(first)
+    ? [...new Set(screens.filter(screen=>!screen.model).map(scriptFor)),`${site}-specimens`]
+    : [`${site}-${screens[0].model??'astra'}-parts`];
+  if(screens.some(screen=>screen.entry==='extra'))scripts.push(`${site}-extra-parts`);
+  if(screens.some(screen=>isPaired(screen.id)))scripts.push(`${site}-additional-astra-parts`);
+  return scripts;
+}
+
 export function previewParts(item:Example,requestedModel:string|null=null) {
   const {id}=item;
   const element=`<gyol-${id}></gyol-${id}>`;
-  if(!hasAlternatives(id))return {markup:element,scripts:[scriptFor(item)]};
   const site=siteNames[serviceFor(item).slug];
   const model=modelFor(id,requestedModel);
+  if(revisionFor(id,model)||isPaired(id)&&model==='astra')return {markup:element,scripts:[`${site}-additional-${model}`]};
+  if(!isFourWay(id))return {markup:element,scripts:[scriptFor(item)]};
   return {
     markup:`<gyol-${site}-context screen="${id}" data-model="${model}">${element}</gyol-${site}-context>`,
     scripts:[`${site}-context`,`${site}-${model}`],
@@ -76,7 +91,7 @@ function tile({slug,screens:[item]}:Service,position:number) {
   return `<article class="tile">
     <div class="tile-heading"><span class="serial">${String(position).padStart(2,'0')}</span>
       <h2><a href="${href}">${esc(item.name)}</a></h2>
-      <small>${host===item.name?'':esc(host)}${analysisStamp(slug)}</small></div>
+      <small>${host===item.name?'':esc(host)}${analysisStamp(slug,revisionFor(item.id)?.run.analyzedAt)}</small></div>
     <div class="preview"><div class="canvas">${frame(item,true)}</div><div class="preview-cover" aria-hidden="true"></div></div>
     <div class="caption"><a href="${href}&amp;view=live">화면 보기 <span aria-hidden="true">↗</span></a>
       <a href="${href}">전후 비교</a><a href="${href}&amp;view=proof">변경 근거</a>

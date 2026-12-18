@@ -19,7 +19,7 @@
         </div>
         <div class="crumb"><span id="project"></span></div>
         <div class="board-mode" role="group" aria-label="검토 작업">
-          <button id="browseMode">구성 목록</button><button id="reviewMode">후보 검토</button>
+          <button id="browseMode">구성 목록</button><button id="researchMode" hidden>UX 근거</button><button id="reviewMode">후보 검토</button>
         </div>
         <div class="row file-actions">
           <input type="file" hidden id="import" accept=".json" />
@@ -29,6 +29,15 @@
           </button>
         </div>
       </header>
+      <!-- survey -->
+      <section id="research" aria-labelledby="researchTitle" hidden>
+        <div class="page-title">
+          <h1 id="researchTitle">UX 근거 대조</h1>
+          <select id="researchSource" aria-label="대조할 화면"></select>
+        </div>
+        <p>원본에서 찾은 구성과 관련된 질문입니다. 연구는 적용 범위를 살피고, 다른 제품은 작업 방식만 참고하세요. 어떤 결과가 나오면 시안을 버릴지 정한 뒤 직접 조작해 보세요.</p>
+        <div id="researchList"></div>
+      </section>
       <section id="inventory" aria-label="화면 구성 목록" hidden>
         <aside class="inventory-rail">
           <input id="inventorySearch" type="search" aria-label="구성·변형 찾기" placeholder="구성·변형 찾기">
@@ -44,6 +53,7 @@
             </div>
           </div>
           <!-- capture-mode -->
+          <p id="inventoryNavigation" hidden></p>
           <div id="inventoryGrid"></div>
           <p id="inventoryEmpty" hidden>조건에 맞는 구성이 없습니다.</p>
         </div>
@@ -62,6 +72,7 @@
           <select id="inventorySample" aria-label="관찰한 변형과 출처"></select>
           <div id="inventoryFull"></div>
           <p id="inventoryMeta"></p>
+          <p id="inventoryBasis" hidden></p>
           <p id="inventoryBoundary"></p>
           <button id="inventoryReview" class="primary">연결된 후보 검토</button>
         </dialog>

@@ -27,6 +27,7 @@
 .catalog-purpose {margin-top:16px;max-width:820px}
 .catalog-purpose>p {font-size:17px;color:var(--gyol-ink);line-height:1.65;text-wrap:pretty}
 .catalog-purpose h2 {font-size:clamp(20px,1.75vw,26px);letter-spacing:-.045em;margin:26px 0 10px}
+.catalog-purpose .review-link {display:inline-block;margin-top:12px;color:var(--gyol-page-accent);font-weight:650;text-underline-offset:4px}
 .catalog-purpose strong {display:block;font-size:18px;line-height:1.5;margin-top:12px}
 .model-credit strong {color:var(--gyol-ink);margin-left:5px}
 .catalog-tabs {display:flex;gap:clamp(18px,3vw,44px);border-bottom:1px solid var(--gyol-line);margin-top:18px}
@@ -48,6 +49,9 @@ gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
 .doc-controls input {flex:1 1 240px;max-width:480px;margin-right:auto}
 .doc-body h2 {margin:36px 0 16px;letter-spacing:-.05em}
 .doc-body small {font:500 14px var(--font-ui);color:var(--gyol-muted)}
+.docs .navigation-note {margin:-4px 0 22px;max-width:48em;font-size:16px;line-height:1.65;word-break:keep-all;text-wrap:pretty}
+.navigation-note strong {color:var(--gyol-ink);margin-right:.45em}
+.navigation-note a {text-decoration:underline;text-underline-offset:3px}
 .spec-grid {display:grid;gap:28px 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}
 .spec {min-width:0;display:flex;flex-direction:column;scroll-margin-top:16px}
 .spec h3 {font-size:17px;margin-top:14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -61,14 +65,13 @@ gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
    measures its own contents as zero, forcing short labels to wrap per glyph. */
 #badge .spec-view {container-type:inline-size;justify-items:start}
 #badge .spec-view>* {container-type:normal;width:fit-content;max-width:100%}
-.sample-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:0;container-type:inline-size}
-.sample-slot {min-width:0;padding:0 9px;display:grid;align-content:center;justify-items:start;gap:6px}
+.sample-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));container-type:inline-size;align-items:start;row-gap:24px}
+.sample-slot {min-width:0;padding:0 9px;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:6px}
 .sample-slot+.sample-slot {border-left:1px solid var(--gyol-line);padding-left:16px}
-.sample-slot>a {font-size:13px;font-weight:650;color:var(--gyol-muted);padding-block:4px}
+.sample-slot>a {justify-self:start;font-size:13px;font-weight:650;color:var(--gyol-muted);padding-block:4px}
 .sample-slot>a:hover {color:var(--gyol-page-accent)}
 .sample-slot>* {min-width:0;max-width:100%}
-#price:has(.sample-pair) {grid-column:1/-1}
-#price .sample-pair {align-items:start;row-gap:24px}
+.spec:has(.sample-pair) {grid-column:1/-1}
 #price .sample-slot:nth-child(odd) {border-left:0;padding-left:9px}
 @container (max-width:405px){
   .sample-slot {grid-column:1/-1;padding:10px 2px}
@@ -77,7 +80,11 @@ gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
 }
 .spec:target .spec-view {border-color:var(--gyol-ink)}
 .spec .spec-view {align-content:center}
-.spec:is(#button,#navigation,#crossTable,#lineChart,#barChart,#groupedBarChart,#comparisonTable,#datePicker,#timePicker,#dataTable,[data-preview]) {grid-column:1/-1}
+.spec:is(#button,#navigation,#inPageNavigation,#routeMap,#crossTable,#lineChart,#barChart,#groupedBarChart,#comparisonTable,#datePicker,#timePicker,#dataTable,[data-preview]) {grid-column:1/-1}
+#avatar .spec-view {justify-items:start}
+#avatar .spec-view>* {max-width:min(100%,144px)}
+#regionMap .spec-view {justify-items:center}
+#regionMap .spec-view>* {max-width:100%}
 .spec[data-model-part]:is(#listItem,#serviceStatus,#callout,#orderedList) {grid-column:1/-1}
 .spec-view:has(>.original-choice),#crossTable .spec-view,#comparisonTable .spec-view,#dataTable .spec-view {overflow:auto;max-height:65vh;align-content:start}
 .original-choice {font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer}
@@ -95,6 +102,8 @@ gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
 #carousel gyol-example {width:min(640px,100%);margin:auto}
 .spec .decision-rule {color:var(--gyol-ink);font-weight:600;line-height:1.55;margin-top:7px}
 .spec .decision-reason {margin-top:5px}
+.spec .role-reason {margin-top:9px;max-width:48em;color:var(--gyol-ink);font-size:15px;line-height:1.6;word-break:keep-all;text-wrap:pretty}
+.role-reason strong {margin-right:.4em}
 gyol-token-panel {display:block;min-width:0;margin-top:48px;scroll-margin-top:16px;border-block:1px solid var(--gyol-line);padding-bottom:12px}
 .spec .spec-sources {margin:8px 0 3px}
 .spec .spec-sources a {color:var(--gyol-muted)}

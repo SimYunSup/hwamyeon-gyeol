@@ -72,7 +72,9 @@ export function currentSystem(
         else shapes.set(id, [choice.shape]);
       }
   for (const [i, v] of variants.entries()) {
-    if (v.contextOnly) continue;
+    // Image assets and navigation landmarks are raw evidence. Only a
+    // functional role, not a tag or matching styles, warrants a family.
+    if (v.contextOnly || v.role === 'image' || v.role === 'navigation') continue;
     // Shared CSS alone does not identify a logo, glyph or other artwork.
     const key = JSON.stringify([styles[i], v.pattern, v.generation?.kind, v.radiusRole, shapes.get(i)?.sort()])
       + (graphic(v.role) ? v.image ?? '' : '');
@@ -122,6 +124,9 @@ export function currentSystem(
     if (code) set.add(code);
     if (v.pattern) set.add(v.pattern);
   }
+  for (const group of snapshot.groups) {
+    if (group.interaction === 'submenu') observed[group.screen ?? 0].components.add('Navigation');
+  }
   for (const target of snapshot.transitionTargets ?? []) {
     if (target.kind === 'carousel') observed[target.screen ?? 0].components.add('Carousel');
   }
@@ -130,6 +135,6 @@ export function currentSystem(
     observed[piece.screen??0].components.add(code);
   }
   const sources = componentSources(observed.map(({source,components})=>({source,components:[...components]})));
-  return { project: snapshot.project, screens, captures, radii, repeated, singleSource, sources, visualGroups: visualGroups(snapshot) };
+  return { project: snapshot.project, screens, survey: snapshot.survey, captures, radii, repeated, singleSource, sources, visualGroups: visualGroups(snapshot) };
 }
 export type CurrentSystem = ReturnType<typeof currentSystem>;

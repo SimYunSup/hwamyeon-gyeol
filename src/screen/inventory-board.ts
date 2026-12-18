@@ -1,9 +1,10 @@
 import type {ComponentFamily,Observation} from './screen-inventory.ts';
 import type {ReviewInput} from './screen-review.ts';
+import type {researchFor} from './ux-research.ts';
 
 // Serialized alongside mountBoard. Only captured images are labelled as originals.
 export function mountInventory(families:ComponentFamily[],input:ReviewInput,
-  candidate:(sample:Observation)=>number,review:(index:number)=>void){
+  candidate:(sample:Observation)=>number,review:(index:number)=>void, research:ReturnType<typeof researchFor>){
   const get=(id:string)=>document.getElementById(id)!;
   const control=(id:string)=>get(id) as HTMLButtonElement;
   const text=(tag:string,value:string)=>{const node=document.createElement(tag);node.textContent=value;return node};
@@ -21,11 +22,54 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
     if(group)group.push(family);
     else groups.set(family.category,[family]);
   }
-  function switchView(browse:boolean){
-    browser.hidden=!browse;work.hidden=rail.hidden=browse;
-    control('browseMode').setAttribute('aria-pressed',String(browse));
-    control('reviewMode').setAttribute('aria-pressed',String(!browse));
-    if(browse&&!list.childElementCount)draw();
+  const scope=get('researchSource') as HTMLSelectElement;
+  const criteria=get('researchList');
+  function drawResearch(){
+    const screen=research.cases[Number(scope.value)];
+    criteria.replaceChildren();
+    if(!screen.questions.length){
+      criteria.append(text('p','현재 관찰값으로 연결할 질문이 없습니다. 과업과 상태를 직접 확인하세요.'));
+      return;
+    }
+    for(const {topic,kinds} of screen.questions){
+      const study=research.sources[topic]!;
+      const section=document.createElement('section');
+      const match=document.createElement('div');
+      match.append(text('h2',study.question));
+      const examples=document.createElement('div');
+      for(const kind of kinds){
+        const family=families.find(f=>f.kind===kind)!;
+        const button=document.createElement('button');
+        button.textContent=`${family.name} ${screen.observations[kind]}개 보기`;
+        button.onclick=()=>{
+          source.value=scope.value;search.value='';
+          switchView('browse');
+          filter(family.category,kind);
+          list.querySelector('button')?.focus();
+        };
+        examples.append(button);
+      }
+      match.append(examples);
+      const evidence=document.createElement('div');
+      const link=document.createElement('a');
+      link.href=study.url;link.target='_blank';link.rel='noopener noreferrer';
+      link.textContent=`${study.kind} · ${study.title} ↗`;
+      evidence.append(link,text('p',study.finding));
+      for(const [label,value] of [['확인 방법',study.check],['적용 한계',study.limit]]){
+        const p=document.createElement('p');
+        p.append(text('strong',label),value);
+        evidence.append(p);
+      }
+      section.append(match,evidence);criteria.append(section);
+    }
+  }
+  function switchView(mode:'browse'|'review'|'research'){
+    browser.hidden=mode!=='browse';work.hidden=rail.hidden=mode!=='review';
+    get('research').hidden=mode!=='research';
+    get('tokenPanel').hidden=mode==='research';
+    for(const key of ['browse','review','research'])control(key+'Mode').setAttribute('aria-pressed',String(mode===key));
+    if(mode==='browse'&&!list.childElementCount)draw();
+    if(mode==='research')drawResearch();
     window.scrollTo(0,0);
   }
   function captured(example:Observation){
@@ -43,6 +87,8 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
   function show(family:ComponentFamily,samples:Observation[],first:Observation){
     get('inventoryTitle').textContent=family.name;
     get('inventoryType').textContent=family.category+' / '+family.kind;
+    get('inventoryBasis').textContent=family.basis?`분류 근거 · ${family.basis}`:'';
+    get('inventoryBasis').hidden=!family.basis;
     select.replaceChildren();
     samples.forEach((sample,i)=>select.add(new Option(`${i+1}. ${sample.label} · ${screens[sample.screen]} · ${sample.count}회`,String(i),false,sample===first)));
     select.hidden=samples.length===1;
@@ -53,7 +99,7 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
       get('inventoryMeta').textContent=`${screens[sample.screen]} · ${sample.label} · ${sample.count}회${size}`;
       const open=control('inventoryReview');
       const index=candidate(sample);open.hidden=index<0;
-      open.onclick=()=>{dialog.close();switchView(false);review(index)};
+      open.onclick=()=>{dialog.close();switchView('review');review(index)};
       get('inventoryBoundary').textContent=index<0?'구성 목록에서만 관찰된 항목입니다. 공용 컴포넌트로 승인된 것은 아닙니다.':'연결된 후보에서 사용 위치와 동작 근거를 검토하세요.';
     };
     select.onchange=display;display();dialog.showModal();
@@ -75,11 +121,33 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
       if(code!==name)tag.append(text('code',code));
       variants.append(tag);
     }
+    if(family.basis){
+      const basis=text('span',family.basis);
+      basis.className='inventory-basis';
+      box.append(basis);
+    }
     box.onclick=()=>show(family,samples,first);return box;
+  }
+  const navigation=screens.map(()=>({included:0,excluded:0}));
+  for(const group of input.groups){
+    const counts=navigation[group.screen??0];
+    if(group.interaction==='submenu')counts.included+=group.count;
+    else if(group.kind==='navigation'||group.kind==='menu'&&group.links?.length)counts.excluded+=group.count;
   }
   function draw(){
     const q=search.value.trim().toLowerCase();
     const scope=source.value;
+    const note=get('inventoryNavigation');
+    const reasons=[];
+    let included=0,excluded=0;
+    for(const [index,counts] of navigation.entries()){
+      if(scope&&index!==Number(scope))continue;
+      included+=counts.included;excluded+=counts.excluded;
+    }
+    if(included)reasons.push(`${included}곳 포함: 하위 링크 목록과 연결된 펼침 제어가 있습니다. 실제 여닫기와 초점 이동은 별도 확인이 필요합니다.`);
+    if(excluded)reasons.push(`${excluded}곳 제외: 하위 목록을 여닫는 구조가 확인되지 않아 링크와 버튼을 각각 기록했습니다.`);
+    note.hidden=!reasons.length;
+    note.textContent=`내비게이션 · Navigation — ${reasons.join(' ')}`;
     list.replaceChildren();
     let total=0,observations=0;
     for(const [group,items] of groups){
@@ -125,7 +193,17 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
   screens.forEach((screen,i)=>source.add(new Option(screen,String(i))));source.hidden=screens.length<2;
   source.onchange=()=>filter();search.oninput=()=>{category=selected='';draw()};
   control('inventoryClose').onclick=()=>dialog.close();
-  control('reviewMode').onclick=()=>switchView(false);control('browseMode').onclick=()=>switchView(true);
+  screens.forEach((name,i)=>scope.add(new Option(name,String(i))));
+  scope.hidden=screens.length<2;
+  scope.onchange=drawResearch;
+  const enabled=research.cases.some(c=>c.questions.length);
+  control('researchMode').hidden=!enabled;
+  control('researchMode').onclick=()=>{
+    if(!browser.hidden&&source.value)scope.value=source.value;
+    switchView('research');
+  };
+  control('reviewMode').onclick=()=>switchView('review');
+  control('browseMode').onclick=()=>switchView('browse');
   control('browseMode').disabled=!families.length;
-  switchView(!!families.length&&location.hash!=='#review');
+  switchView(enabled&&location.hash==='#research'?'research':families.length&&location.hash!=='#review'?'browse':'review');
 }

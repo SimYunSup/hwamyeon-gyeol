@@ -11,8 +11,11 @@ export function rankColors(uses:ColorUses){
   return Object.entries(uses).sort(([a,x],[b,y])=>y-x||a.localeCompare(b));
 }
 
-export function colorsFor(site:string,model:Model='astra'){
-  return catalogColors[`${site}/${model}`]??{counts:{},actions:[]};
+export function colorsFor(site:string,model?:Model){
+  // Service-level cards and OG images use the first recorded catalog. A
+  // request for a specific model must never borrow another model's colors.
+  const palette=model?catalogColors[`${site}/${model}`]:catalogColors[`${site}/astra`]??catalogColors[`${site}/sol`];
+  return palette??{counts:{},actions:[]};
 }
 
 export function frequentAccent({counts,actions}:PaletteUsage,declared:string){

@@ -90,22 +90,26 @@ test('페이지마다 같은 위치에 있는 로고와 연결 링크는 공통 
   assert.deepEqual(report.sources.Link,['상세']);
 });
 
-test('한 출처의 재촬영과 같은 스타일의 다른 그림을 공통 자산으로 합치지 않는다', () => {
+test('한 출처의 재촬영과 다른 아이콘은 구별하고 사진과 탐색 래퍼는 부품으로 나열하지 않는다', () => {
   const report = currentSystem({
     ...base,
     screens: ['첫 화면', '다시 촬영', '상세'],
     captures: ['list', 'list', 'detail'].map((source) => ({ run: 'one', source })),
     variants: [
-      { ...base.variants[0], screen: 0, image: 'logo' },
-      { ...base.variants[0], screen: 1, image: 'logo' },
+      { ...base.variants[0], screen: 0, image: 'cover' },
+      { ...base.variants[0], screen: 2, image: 'cover' },
       { ...base.variants[0], screen: 2, image: 'poster' },
+      { ...base.variants[1], screen: 2, role: 'navigation' },
+      { ...base.variants[0], screen: 0, role: 'icon', image: 'filled' },
+      { ...base.variants[0], screen: 1, role: 'icon', image: 'filled' },
+      { ...base.variants[0], screen: 2, role: 'icon', image: 'empty' },
       { ...base.variants[1], screen: 2, role: 'dialog' },
     ],
-  }, [], new Map([['image', '이미지'], ['dialog', '대화상자']]));
+  }, [], new Map([['icon', '아이콘'], ['dialog', '대화상자']]));
   assert.deepEqual(report.repeated, []);
   assert.deepEqual(report.singleSource.map((row) => [row.title, row.screens]), [
-    ['이미지', ['첫 화면', '다시 촬영']],
-    ['이미지', ['상세']],
+    ['아이콘', ['첫 화면', '다시 촬영']],
+    ['아이콘', ['상세']],
     ['대화상자', ['상세']],
   ]);
 });

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390" role="img" aria-labelledby="title desc">
-<title id="title">한 서비스의 두 화면에서 공통 컴포넌트를 찾는 과정</title>
-<desc id="desc">목록과 상세에서 동작을 관찰하고 다른 과업과 비교합니다. 근거가 있으면 재사용하거나 조합하고, 화면에만 필요한 동작은 개별 유지합니다.</desc>
+<title id="title">제품 전체에서 공통 컴포넌트를 찾는 과정</title>
+<desc id="desc">모든 경로와 상태를 목록화하고 미접근 사유를 재검토합니다. 전체 관찰에서 토큰과 변형을 도출하고 독립 사용처 최소 두 곳의 동작과 반례를 확인합니다. 사례집에는 대표 과업을 선별합니다.</desc>
 <defs>
  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10" fill="#bc3e20"/></marker>
  <g id="window"><rect width="182" height="122" fill="#fff" stroke="#282820" stroke-width="1.5"/><path d="M0 21H182" stroke="#282820"/><circle cx="13" cy="11" r="3"/><circle cx="24" cy="11" r="3"/></g>
@@ -8,7 +8,8 @@
 <rect width="1200" height="390" fill="#f6f4ed"/>
 <g font-family="Pretendard,Apple SD Gothic Neo,Malgun Gothic,sans-serif" fill="#1c1c17">
 <g font-family="monospace" font-size="17" fill="#ad3115"><text x="36" y="40">01 / CAPTURE</text><text x="394" y="40">02 / INSPECT</text><text x="836" y="40">03 / DECIDE</text></g>
-<g font-size="26" font-weight="700"><text x="36" y="82">서로 다른 화면</text><text x="394" y="82">동작과 반례 대조</text><text x="836" y="82">사람이 결정</text></g>
+<g font-size="26" font-weight="700"><text x="36" y="82">전체 화면·상태 목록</text><text x="394" y="82">동작과 반례 대조</text><text x="836" y="82">사람이 결정</text></g>
+<g font-size="17"><text x="36" y="115">라우터 · 사이트맵 · 메뉴 · 하위 링크</text><text x="36" y="368">미접근 사유 기록 · 재검토</text><text x="394" y="368">독립 사용처 최소 두 곳에서 검증</text><text x="836" y="368">사례집은 대표 과업만 선별</text></g>
 <g transform="translate(42 137)"><use href="#window"/><path d="M14 37h64v48H14zm86 0h64v48h-64z" fill="#d2d9da"/><path d="M14 96h46m40 0h46" stroke="#333" stroke-width="5"/><circle cx="69" cy="46" r="7" fill="#bc3e20"/></g>
 <g transform="translate(143 205)"><use href="#window"/><path fill="#d2d9da" d="M13 35h69v74H13z"/><path d="M95 41h44m-44 16h67m-67 12h58" stroke="#333" stroke-width="4"/><circle cx="161" cy="41" r="7" fill="#bc3e20"/><rect x="95" y="88" width="73" height="21" fill="#244439"/></g>
 <path d="M334 226H380M714 226h52V146h53M766 226h53M766 226v80h53" fill="none" stroke="#bc3e20" stroke-width="2.5" marker-end="url(#arrow)"/>

@@ -2,7 +2,7 @@
 // row instead of a column, so the diagram stays readable without horizontal pan.
 const stages = [
   {title:'분석 범위',tone:'page-accent',
-    start:['서비스 목적 정의','누가 무엇을 해야 하나?'],end:['서로 다른 과업 선택','목록 탐색 · 상세 확인']},
+    start:['서비스 목적 정의','누가 무엇을 해야 하나?'],end:['전체 화면·상태 목록','경로 · 예외 · 접근 제한']},
   {title:'원본 수집',tone:'attention',
     start:['화면과 스타일 수집','DOM · 이미지 · 실측값'],end:['동작과 상태 기록','입력 · 결과 · 초점 복귀']},
   {title:'컴포넌트 판정',tone:'page-accent',
@@ -10,7 +10,7 @@ const stages = [
   {title:'디자인 시스템',tone:'positive',
     start:['토큰 12단계 설계','색상 · 간격 · 모서리'],end:['컴포넌트 구현','변형 · 상태 · 키보드']},
   {title:'적용과 검증',tone:'page-accent',
-    start:['두 화면에 적용','전후 비교 · 접근성 검사'],end:['검토 후 공개','카탈로그 · 시안 · 근거']},
+    start:['독립 사용처 검증','최소 두 곳 · 반례 대조'],end:['대표 과업 선별','카탈로그 · 시안 · 근거']},
 ] as const;
 
 function node(x:number,y:number,width:number,lines:readonly string[],accent:boolean){
@@ -55,7 +55,7 @@ const narrow=stages.map((_,i)=>stage(i,true)).join('')+
 export const harnessDiagram=`<figure class="workflow">
   <svg role="img" aria-labelledby="flow-heading flow-description" xmlns="http://www.w3.org/2000/svg">
     <title id="flow-heading">화면결 디자인 시스템 하네스 작동 과정</title>
-    <desc id="flow-description">서비스의 목적을 정하고 두 과업의 화면과 조작을 수집합니다. 사용처와 반례를 대조해 공통 부품과 토큰을 만들고, 두 화면에서 검증한 뒤 공개합니다. 근거가 부족하면 원본을 다시 수집하고 검증에 실패하면 설계를 보완합니다.</desc>
+    <desc id="flow-description">서비스의 목적을 정하고 모든 화면과 상태를 조사합니다. 사용처와 반례를 대조해 공통 부품과 토큰을 만들고, 독립 사용처 최소 두 곳에서 검증한 뒤 대표 과업을 선별합니다. 근거가 부족하면 원본을 다시 수집하고 검증에 실패하면 설계를 보완합니다.</desc>
     <defs><marker id="flow-tip" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto" viewBox="0 0 9 9"><path d="m2 1 5 3.5L2 8" stroke="var(--gyol-ink)" stroke-width="1.2" fill="none"/></marker></defs>
     <svg class="flow-wide" viewBox="0 0 1304 389">${wide}</svg>
     <svg class="flow-narrow" viewBox="0 0 408 943">${narrow}</svg>

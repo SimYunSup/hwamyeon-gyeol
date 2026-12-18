@@ -1,6 +1,6 @@
 import { esc } from './escape.ts';
 import type { Study } from './generate.ts';
-import { pieceLabel } from '../src/screen/screen-inventory.ts';
+import { pieceLabel, roleBasis } from '../src/screen/screen-inventory.ts';
 import { reportScales } from '../src/screen/screen-scales.ts';
 import {colorsFor,rankColors} from './color-usage.ts';
 
@@ -9,7 +9,7 @@ const labels: Record<string, string> = {
   link: '링크', heading: '제목', checkbox: '체크 상자', radio: '라디오 버튼', textarea: '여러 줄 입력란',
   input: '입력란', label: '레이블', summary: '요약', progress: '진행 막대', meter: '측정 막대',
   statusHistoryBar: '상태 이력 막대', table: '표', cell: '표의 칸',
-  navigation: '탐색 메뉴', dialog: '대화 상자', card: '카드', group: '그룹', text: '텍스트', image: '이미지', notice: '안내',
+  navigation: '탐색 영역', dialog: '대화 상자', card: '카드', group: '그룹', text: '텍스트', image: '그림 자료', notice: '안내',
   comparison: '비교', terms: '약관', period: '기간 선택', carousel: '슬라이드', steps: '단계', 'image-strip': '이미지 목록',
 };
 
@@ -30,17 +30,33 @@ function swatch(value:string,usage?:string) {
 }
 
 
-export function reportView({ roles, colors, scales, targets, viewport, pieces }: Study): string {
+export function reportView({ roles, colors, scales, targets, viewport, pieces, navigation }: Study): string {
   const ramps=reportScales(colors,scales);
+  const reasons=new Map<string,string>();
+  if(navigation){
+    const {included,excluded}=navigation;
+    const managed=included?`${esc(included)}곳은 하위 링크 목록을 여는 제어가 있습니다. 실제 열기·닫기와 초점 이동은 별도로 확인해야 합니다.`:'';
+    const plain=excluded?`${esc(excluded)}곳은 하위 목록 제어가 확인되지 않아 독립 메뉴로 세지 않았습니다.`:'';
+    reasons.set('내비게이션',[managed,plain].filter(Boolean).join(' '));
+  }
   const observed=pieces?.map(({kind,variant,count})=>{
+    if(kind==='itemList'&&variant==='menu')return '';
     const match=pieceLabel(kind,variant);
+    const basis=roleBasis(kind);
+    if(match&&basis)reasons.set(match.name,basis);
     return match?`<tr><th scope="row">${match.name}</th><td>${match.label}</td><td>${esc(count)}</td></tr>`:'';
   }).join('');
+  for(const {role} of roles){
+    const basis=roleBasis(role);
+    if(basis&&Object.hasOwn(labels,role))reasons.set(labels[role],basis);
+    if(role==='image')reasons.set('그림 자료','표지·포스터 등은 원래 화면의 자료로 남깁니다. 그림 자체를 별도 컴포넌트로 세지 않습니다.');
+  }
   return `<div class="study">
     <p>분석 화면 ${esc(viewport[0])} × ${esc(viewport[1])} px · 관찰한 요소와 상위 16개 색상을 사용 횟수가 많은 순으로 표시합니다.</p>
     ${observed?`<table><caption>화면에서 찾은 구성과 변형</caption><thead><tr><th>구성</th><th>변형</th><th>개수</th></tr></thead><tbody>${observed}</tbody></table>`:''}
+    ${reasons.size?`<h3>분류 근거</h3>${[...reasons].map(([name,text])=>`<p><strong>${name}</strong> ${text}</p>`).join('')}`:''}
     <div class="study-columns">
-      <table><caption>화면 요소</caption><thead><tr><th>역할</th><th>개수</th><th>스타일 수</th></tr></thead>
+      <table><caption>원본 요소별 스타일</caption><thead><tr><th>역할</th><th>개수</th><th>스타일 수</th></tr></thead>
         <tbody>${roles.map(({ role, count, styles }) => `<tr><th scope="row">${label(role)}</th><td>${esc(count)}</td><td>${esc(styles)}</td></tr>`).join('')}</tbody>
       </table>
       ${colors.length ? `<table><caption>색상</caption><thead><tr><th>색상 값</th><th>사용 횟수</th></tr></thead>

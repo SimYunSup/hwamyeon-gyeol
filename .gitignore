@@ -11,6 +11,9 @@ node_modules/
 /build/
 /dist/
 /web/public/*.js
+/web/public/study-media/
+/web/public/prose.css
+/web/public/fonts/KoPubDotum-Medium.ttf
 # Site implementations, captures and registries live in the example store.
 /web/cases/*
 !/web/cases/assets.json

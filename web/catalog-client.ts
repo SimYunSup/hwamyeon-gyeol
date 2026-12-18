@@ -98,13 +98,20 @@ class ComponentCatalog extends HTMLElement {
     if((url.searchParams.get('model')??'astra')===this.dataset.model)return;
     const {signal}=this.pending=new AbortController();
     this.setAttribute('aria-busy','true');
-    // Keep only the active panel mounted: a catalog owns two live preview documents.
+    // Keep only the active panel mounted: each preview owns a live document.
     try{
       const response=await fetch(url,{signal});
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
       const template=document.createElement('template');
       template.innerHTML=await response.text();
       const catalog=template.content.querySelector<HTMLElement>('gyol-catalog')!;
+      // Modules are evaluated once, including when returning via Back/Forward.
+      // Wait for the selected model's custom elements before mounting its panel.
+      for(const script of template.content.querySelectorAll('script[data-catalog-script]')){
+        const source=script.getAttribute('src')!;
+        if(!/^\/[a-z0-9-]+\.js$/.test(source))throw new Error('알 수 없는 컴포넌트 경로');
+        await import(source);
+      }
       if(signal.aborted)return;
       if(push)history.pushState(null,'',url);
       const link=document.querySelector<HTMLAnchorElement>('[data-catalog-link]')!;
@@ -125,17 +132,23 @@ class ComponentCatalog extends HTMLElement {
     }
   };
   private filter(value:string){
-    const q=value.trim().toLowerCase();
+    const q=searchTerm(value).replaceAll('네비게이션','내비게이션');
     let found=false;
     for(const section of this.querySelectorAll<HTMLElement>('.doc-body>section')){
-      const group=section.querySelector('h2')!.textContent!.toLowerCase();
-      let visible=false;
+      const heading=section.querySelector('h2')!;
+      const group=searchTerm(heading.firstChild!.textContent!).includes(q);
+      const note=section.querySelector<HTMLElement>('[data-navigation]');
+      if(note)note.hidden=!group&&!searchTerm(`내비게이션 navigation ${note.textContent}`).includes(q);
+      let count=0;
       for(const spec of section.querySelectorAll<HTMLElement>('[data-search]')){
-        spec.hidden=!(group.includes(q)||spec.dataset.search!.toLowerCase().includes(q));
-        visible ||= !spec.hidden;
+        spec.hidden=!group&&!searchTerm(spec.dataset.search!).includes(q);
+        if(!spec.hidden)count++;
       }
-      section.hidden=!visible;
-      found ||= visible;
+      const total=heading.querySelector('small')!;
+      total.hidden=count===0;
+      total.textContent=String(count);
+      section.hidden=count===0&&(!note||note.hidden);
+      found ||= !section.hidden;
     }
     this.querySelector<HTMLElement>('#no-spec')!.hidden=found;
   }

@@ -44,12 +44,26 @@ export interface ObservedPiece {
   image?: string;
   screen?: number;
 }
+// A path is not necessarily a new screen. Keep discovery order and gaps
+// separate from the dense screen indexes used by component observations.
+export interface ScreenSurvey {
+  scope: 'site' | 'listed';
+  pages: {
+    name: string;
+    from?: number;
+    manual?: true;
+    result: 'captured' | 'duplicate' | 'skipped' | 'failed' | 'pending';
+    screen?: number;
+    reason?: string;
+  }[];
+}
 export interface Snapshot {
   pieces?: ObservedPiece[];
   adExclusions?: (number | null)[];
   schema: 'screen-styles/1';
   viewport: [number, number];
   screens?: string[];
+  survey?: ScreenSurvey;
   transitionTargets?: (TransitionTarget & { screen?: number })[];
   // One identity per screen; null is a static or legacy capture.
   captures?: ({ run: string; source: string } | null)[];
@@ -357,10 +371,12 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     // Only the distinct paint values leave the page, not a dated history.
     return { paint, colors: [...fills].sort() };
   }
-  const roles = {
+  const indicators = {
     meter: 'meter,[role=meter]',
     progress: 'progress,[role=progressbar]',
     statusHistoryBar: '[aria-label],[aria-labelledby],[title]',
+  };
+  const roles = {
     tab: '[role=tab]',
     menuitem: '[role=menuitem]',
     icon: geometry ? '[role=img]:not(img),svg,i:empty,[class~="icon"]:empty:not(img)' : '[role=img]:not(img),svg[aria-label]',
@@ -462,7 +478,8 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
   const variants: Snapshot['variants'] = [];
   const signatures = new Map<string, number>();
   const dimensions = new Map<number, Map<string, [number, number, number]>>();
-  for (const [role, selector] of Object.entries(roles)) {
+  const owned = new WeakSet<Element>();
+  function observeVariants(role: string, selector: string) {
     for (const element of query<HTMLElement>(selector)) {
       if (seen.has(element) || indicatorParts.has(element)) continue;
       if (role === 'statusHistoryBar' && !historyName(element)) continue;
@@ -502,7 +519,8 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       // CSS alone merges different logos and filled/empty marks. The asset key is
       // local to this capture: never return image URLs or SVG markup in the snapshot.
       let key = (pattern ?? role) + JSON.stringify(style);
-      const contextOnly = identityPart(element, role);
+      const contextOnly = identityPart(element, role) ||
+        (owned.has(element) && ['checkbox','radio','button','icon'].includes(role));
       if (contextOnly) key += ':context';
       if (history && !geometry) key += JSON.stringify(history.colors);
       if (geometry && indicator) {
@@ -546,6 +564,11 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       if (role === 'image' && Math.min(rect.width, rect.height) >= 48) pictures.add(element);
     }
   }
+  // Determine ownership before deduplicating styles. A checkbox in a card
+  // can look identical to an independent checkbox elsewhere on the page.
+  for (const [role, selector] of Object.entries(indicators)) observeVariants(role, selector);
+  const pieces = observePieces();
+  for (const [role, selector] of Object.entries(roles)) observeVariants(role, selector);
   for (const [id,sizes] of dimensions) variants[id].radiusSizes = [...sizes.values()];
   // A region is a subtree, not a run of similar styles. DOM order makes every
   // subtree contiguous, so the first and last parts identify the shared wrapper.
@@ -630,7 +653,7 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     // Keep full-size content images (such as linked card covers) as media.
     // Icons and navigation graphics belong to the action, not a second part.
     if (
-      containerRoles.includes(role) ||
+      owned.has(el) || containerRoles.includes(role) ||
       (control &&
         (!picture ||
           control.matches('button,[role=button]') ||
@@ -771,12 +794,25 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     if (selected === 1) return 'selection';
   }
   function opensSubmenu(part: Element) {
+    function hasMenu(panel: Element) {
+      for (const link of panel.querySelectorAll('a[href],[role=link],[role=menuitem]')) {
+        if (part.contains(link) || link.closest('dialog,[role=dialog],[role=alertdialog]')) continue;
+        // A disclosure containing prose with a link is not a submenu.
+        if (link.parentElement === panel || link.matches('[role=menuitem]') ||
+            panel.contains(link.closest('ul,ol,menu,nav,[role=menu],[role=list],[role=navigation]'))) return true;
+      }
+      return false;
+    }
+    if (part.matches('details > summary:first-of-type')) return hasMenu(part.parentElement!);
     if (!part.matches(controlSelector) || !part.matches('[aria-expanded=true],[aria-expanded=false]') ||
-        part.matches('[aria-haspopup=dialog]')) return false;
-    const id = part.getAttribute('aria-controls')?.trim();
-    const panel = id && referenceFor(part, id);
-    return !!panel && !panel.contains(part) && !panel.matches('dialog,[role=dialog]') &&
-      !!panel.querySelector(`${linkSelector},[role=menuitem]`);
+        part.matches('[aria-haspopup]:not([aria-haspopup=menu],[aria-haspopup=true],[aria-haspopup=false])')) return false;
+    const id = (part.getAttribute('aria-controls') || part.getAttribute('aria-owns'))?.trim();
+    const panel = id ? referenceFor(part, id) : part.nextElementSibling;
+    if (!panel || panel.contains(part) || panel.matches('dialog,[role=dialog],[role=alertdialog]')) return false;
+    // An unreferenced, adjacent block is not enough to establish ownership.
+    if (!id && !(part.parentElement?.matches('li,[role=menuitem]') &&
+        panel.matches('ul,ol,menu,[role=menu]'))) return false;
+    return hasMenu(panel);
   }
 
   // Walk outer boundaries first. A selected container owns its descendants exactly once.
@@ -798,13 +834,15 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     toolbar: 'toolbar',
     tablist: 'tabs',
     menu: 'menu',
+    menubar: 'menu',
     radiogroup: 'form',
     listbox: 'menu',
   };
   const siblings = new Map<ParentNode, Map<string, number>>();
   for (const node of query(boundaries)) {
     const tree = subtrees.get(node);
-    if (!tree || tree.size < 2 || tree.size > 80 || claimed.has(node) || collections.has(node)) continue;
+    if (!tree || tree.size > 80 || claimed.has(node) || collections.has(node)) continue;
+    if (tree.size < 2 && !node.matches('nav,header,footer,[role=navigation],[role=menubar],[role=menu]')) continue;
     if (renderedClosest(node, controlSelector)) continue;
     const tag = node.getAttribute('role') || node.localName;
     let kind = Object.hasOwn(semantic, tag) ? semantic[tag] : undefined;
@@ -886,10 +924,12 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       parts.push(id);
       partNodes.push(child);
     }
-    if (parts.length < 2) continue;
+    let interaction: Snapshot['groups'][number]['interaction'];
+    if ((kind === 'navigation' || kind === 'menu') && partNodes.some(opensSubmenu)) interaction = 'submenu';
+    // A collapsed submenu may expose only its trigger.
+    if (parts.length < 2 && !interaction) continue;
     // Repeating a row of unrelated commands does not give it a shared state.
     // Keep individual button/link variants; retain coordinated controls and actual content cards.
-    let interaction: Snapshot['groups'][number]['interaction'];
     if ((!kind || kind === 'toolbar' || kind === 'card') && rolesHere.has('button') &&
         partNodes.every(part => part.closest(controlSelector))) {
       interaction = coordinatedButtons(node, partNodes);
@@ -914,7 +954,6 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       else if (rolesHere.has('heading')) kind = 'section';
       else continue;
     }
-    if ((kind === 'navigation' || kind === 'menu') && partNodes.some(opensSubmenu)) interaction = 'submenu';
     const owner = grid ?? (repeated ? scope : node);
     let familiesHere = families.get(owner);
     if (!familiesHere) {
@@ -1002,7 +1041,12 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
           hit = inner;
         }
         const surface = el instanceof SVGElement ? el.ownerSVGElement ?? el : el;
-        if (hit && !containsRendered(surface, hit) && !containsRendered(hit, surface)) return false;
+        // Native image-map hits are retargeted to an <area> outside the image.
+        if (hit instanceof HTMLAreaElement && surface instanceof HTMLImageElement &&
+            surface.useMap === `#${hit.closest('map')?.name}`) hit = surface;
+        if (hit && !containsRendered(surface, hit) && !containsRendered(hit, surface) &&
+            !(surface instanceof SVGSVGElement && hit instanceof HTMLImageElement &&
+              surface.parentElement === hit.parentElement && getComputedStyle(surface).pointerEvents === 'none')) return false;
       }
       boxes.set(el, box);
       return true;
@@ -1218,6 +1262,117 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
         .filter(word => !word.childElementCount && text(word) && text(word).length < 32);
       if (words.length >= 5 && new Set(words.map(word => getComputedStyle(word).fontSize)).size >= 3)
         return 'wordCloud:plain';
+    }
+    // A person's identity is supplied by the page, not by a circular crop,
+    // aspect ratio, filename or an attempt to infer a face from pixels.
+    function avatar(el: Element, name: string) {
+      if (identityPart(el, 'image') || /\b(?:banner|cover|logo|icon|poster)\b|배너|표지|로고|아이콘/.test(name)) return false;
+      if (el.matches('[itemprop~=image]') && el.closest('[itemtype$="/Person"]')) return true;
+      const parent = renderedParent(el);
+      const context = parent ? `${hint(parent)} ${parent.localName.replaceAll('-', ' ')}` : '';
+      const person = /\b(?:avatar|headshot|profile (?:image|pic|picture|photo)|(?:user|player|person|author|member) (?:portrait|image|photo))\b|아바타|(?:프로필|기사|선수|저자|사용자|인물)\s*(?:사진|이미지)/;
+      if (person.test(name) || (el.parentNode instanceof ShadowRoot || parent?.childElementCount === 1) && person.test(context)) return true;
+      const label = (el.getAttribute('alt') || el.getAttribute('aria-label'))?.trim();
+      if (!label || !parent) return false;
+      return /\bportrait\b|초상화/.test(context) ||
+        /\b(?:profile|user|member|author|player|person)\b|프로필|선수|사용자|저자/.test(context) &&
+          select(parent, '[itemprop~=name],.name,strong,b,a,[role=heading]', 4).some(item => text(item) === label);
+    }
+
+    function cardChoice(el: Element) {
+      const input = el instanceof HTMLLabelElement ? el.control : el;
+      if (!input?.matches('input[type=checkbox]:is(:not([role]),[role=checkbox]),[role=checkbox][aria-checked]:not(input)') ||
+          el.matches('input')) return;
+      // A separate preview, purchase action, second option, etc. is not owned
+      // by the checkbox. A compact label or decorated checkmark is not a card.
+      const boundary = el.closest(card) ?? el;
+      for (const other of boundary.querySelectorAll(`${controlSelector},input:not([type=hidden]),select,textarea,summary,[role=checkbox],[role=radio],[role=switch],[contenteditable]`))
+        if (other !== input) return;
+      const label = text(el);
+      if (!label) return;
+      const title = select(el, 'strong,b,h1,h2,h3,h4,h5,h6,[role=heading]', 1)[0];
+      const cardSurface = boundary.matches(card) || surface(el) || /\bcard\b|카드/.test(hint(el));
+      const heading = title && text(title);
+      const rich = heading && heading !== label && (cardSurface || select(el, 'small,p,span,dd', 1).length > 0) ||
+        select(el, 'img,[role=img]', 1).some(image => {
+          const box = boxes.get(image)!;
+          return Math.min(box[2], box[3]) >= 32;
+        }) ||
+        cardSurface && samples(el.children, 8).some(child => {
+          const detail = text(child);
+          return detail && detail !== label;
+        });
+      if (!rich) return;
+      if (input instanceof HTMLInputElement) return input.indeterminate ? 'mixed' : input.checked ? 'checked' : 'unchecked';
+      const checked = input.getAttribute('aria-checked');
+      if (checked === 'true' || checked === 'false' || checked === 'mixed')
+        return checked === 'mixed' ? 'mixed' : checked === 'true' ? 'checked' : 'unchecked';
+    }
+
+    const routeMap = /\b(?:route|transit|subway|metro|railway) (?:map|diagram|line)\b|노선도/;
+    function hasRouteStops(el: Element) {
+      // A raster map or a list of nearby links does not describe a path.
+      if (el.matches('img,canvas')) return false;
+      const track = el.querySelector('svg path,svg polyline,svg line,[data-track],.track');
+      // Some maps draw the track on a direct child, with controls on top.
+      if (!track && ![el,...el.children].some(layer => getComputedStyle(layer).backgroundImage.includes('url('))) return false;
+      if (select(el, '[data-station],[data-stop]', 3).length === 3 ||
+          select(el, 'button,[role=button],[role=radio]', 3).length === 3) return true;
+      return select(el, 'circle', 3).length === 3 && select(el, 'text', 3).length === 3;
+    }
+    const geography = /\b(?:regions?|provinces?|districts?|counties|state map|geo(?:graphic)?)\b|지역|권역|시[·ㆍ ]?도|시[·ㆍ ]?군[·ㆍ ]?구|행정구역|전국\s*지도/;
+    function regionMap(el: Element, name: string) {
+      if (routeMap.test(name) || seat.test(name) || el.querySelector('[data-station],[data-stop],[data-track]')) return false;
+      const names = new Set<string>(), locations = new Set<string>();
+      if (el instanceof HTMLImageElement) {
+        // Native image maps have no CSS rectangles for their <area>s.
+        const id = el.useMap.slice(1);
+        if (!id || !el.naturalWidth) return false;
+        const map = (el.getRootNode() as Document | ShadowRoot).querySelector(`map[name="${CSS.escape(id)}"]`);
+        if (!map) return false;
+        for (const area of map.querySelectorAll<HTMLAreaElement>('area[coords]:is([href],[onclick])')) {
+          const label = (area.getAttribute('aria-label') || area.alt).trim();
+          const coords = area.coords.trim().split(/[\s,]+/).map(Number);
+          if (!label || area.matches('[hidden],[aria-disabled=true]') || !coords.every(Number.isFinite) ||
+              !(area.shape === 'poly' ? coords.length >= 6 && coords.length % 2 === 0 :
+                area.shape === 'circle' ? coords.length === 3 && coords[2] > 0 : coords.length === 4)) continue;
+          names.add(label);
+          locations.add(coords.join(','));
+        }
+        const context = `${name} ${hint(map)} ${el.parentElement ? hint(el.parentElement) : ''}`;
+        if (routeMap.test(context) || seat.test(context)) return false;
+        return names.size >= 2 && locations.size >= 2 && (geography.test(context) || names.has(el.alt.trim()));
+      } else {
+        const geographic = geography.test(name);
+        const layer = el.matches('svg') ? el : el.querySelector('svg,img,canvas');
+        if (!layer && !getComputedStyle(el).backgroundImage.includes('url(')) return false;
+        const surface = (layer ?? el).getBoundingClientRect();
+        const controls = select(el, 'button,[role=button],[role=radio],[role=option],input[type=radio]', 80).filter(node => {
+          if ((!geographic && !node.hasAttribute('data-region')) || node.matches('[disabled],[aria-disabled=true]') ||
+              !node.matches('input[type=radio],[aria-checked=true],[aria-checked=false],[aria-pressed=true],[aria-pressed=false],[aria-selected=true],[aria-selected=false]')) return false;
+          if (!node.matches('svg :is(path,polygon,rect,circle,g)')) {
+            if (getComputedStyle(node).position !== 'absolute') return false;
+            const rect = node.getBoundingClientRect();
+            if (rect.right <= surface.left || rect.left >= surface.right || rect.bottom <= surface.top || rect.top >= surface.bottom) return false;
+          }
+          const ref = node.getAttribute('aria-labelledby');
+          const label = (node.getAttribute('aria-label') || (ref && referenceFor(node, ref)?.textContent) ||
+            (node instanceof HTMLInputElement && node.labels?.[0] && text(node.labels[0])) ||
+            text(node) || node.getAttribute('title') || node.querySelector(':scope > title')?.textContent || '').trim();
+          if (!label) return false;
+          names.add(label);
+          locations.add(boxes.get(node)!.join(','));
+          return true;
+        });
+        if (names.size < 2 || locations.size < 2) return false;
+        // Adjacent zoom, reset or detail commands retain their own evidence.
+        for (const control of controls) {
+          owned.add(control);
+          if (control instanceof SVGElement && control.ownerSVGElement) owned.add(control.ownerSVGElement);
+        }
+        if (layer) owned.add(layer);
+        return true;
+      }
     }
     function seats(el: Element) {
       const places = select(el, 'button,[role=button],[role=gridcell],[data-seat],[data-block],.seat,.block,svg rect,svg circle,svg path', 48);
@@ -1436,6 +1591,10 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     function collection(el: Element) {
       const items = samples(el.children, 16);
       if (items.length < 2) return;
+      for (const item of items) {
+        if (owned.has(item)) return;
+        for (const choice of item.querySelectorAll('label,[role=checkbox]')) if (owned.has(choice)) return;
+      }
       if (items.every(item => (item.matches(card) || item.querySelector(card)) &&
           item.querySelector('h1,h2,h3,h4,h5,h6,strong,img,[role=heading]') && text(item))) {
         const first = items[0].getBoundingClientRect(), second = items[1].getBoundingClientRect();
@@ -1454,9 +1613,10 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
     }
 
     const repeatedCards = ':is(div,section,aside):has(> :is(article,[role=article],.card))';
-    const structural = `${grid},dl,${list},${repeatedCards},svg,canvas,img,[role=timer],nav,[role=navigation],fieldset`;
-    const named = [calendar, cloud, seat, countdown, timer, rating, badge, metric, pagination, filters, calculator, chart];
+    const structural = `${grid},dl,${list},${repeatedCards},svg,canvas,img,[role=img],[role=timer],nav,[role=navigation],fieldset`;
+    const named = [calendar, cloud, seat, routeMap, geography, countdown, timer, rating, badge, metric, pagination, filters, calculator, chart];
     function classify(el: Element, name: string, box: Box, priceCandidate: boolean) {
+      if (el.matches('img,svg,[role=img]') && avatar(el, name)) return 'avatar:portrait';
       if (priceCandidate) {
         const kind = price(el, name, box);
         if (kind) return kind;
@@ -1480,6 +1640,14 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       if (cloud.test(name)) {
         const kind = wordCloud(el);
         if (kind) return kind;
+      }
+      if (routeMap.test(name) && hasRouteStops(el)) return 'routeMap:stops';
+      if (geography.test(name) || el.matches('img[usemap],svg:has([data-region])')) {
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          const owner = owners.get(parent);
+          if (owner === 'routeMap' || owner === 'regionMap' || owner === 'seatMap') return;
+        }
+        if (regionMap(el, name)) return 'regionMap:regions';
       }
       if (seat.test(name)) {
         const kind = seats(el);
@@ -1505,6 +1673,30 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       if (box[3] <= 240 && (el.matches('span,small,time,strong,[role=timer]') ||
           countdown.test(name) || timer.test(name) || rating.test(name) || badge.test(name))) return display(el, name, box);
     }
+    function record(el: Element, key: string, box: Box) {
+      const [kind, variant] = key.split(':');
+      let parent = el.parentElement;
+      while (parent) {
+        const owner = owners.get(parent);
+        if (owner === kind || (kind === 'itemList' && owner && owner !== 'cardGroup')) return;
+        parent = parent.parentElement;
+      }
+      owners.set(el, kind);
+      if (kind === 'cardCheckbox') {
+        owned.add(el);
+        for (const child of el.querySelectorAll('*')) owned.add(child);
+        if (el instanceof HTMLLabelElement && el.control) owned.add(el.control);
+      }
+      const piece = pieces.get(key);
+      if (piece) piece.count++;
+      else pieces.set(key, { kind, variant, count: 1, ...(geometry ? { box } : {}) });
+    }
+    // Resolve label ownership before considering surrounding card collections.
+    for (const el of query('label,[role=checkbox]')) {
+      if (!visible(el)) continue;
+      const state = cardChoice(el);
+      if (state) record(el, `cardCheckbox:${state}`, boxes.get(el)!);
+    }
     for (const el of query(`${structural},${priceMarkup},[class],[id],[aria-label],[aria-labelledby],[title],time,span,strong,small,p,dd,em,b,div`)) {
       if (el.matches('body,html,main,header,footer,script,style') || (el instanceof SVGElement && !el.matches('svg'))) continue;
       const name = hint(el);
@@ -1512,29 +1704,16 @@ export function observeScreen(includeLabels = false, includeGeometry = false): S
       if (!priceCandidate && !el.matches(structural) && !named.some(pattern => pattern.test(name)) &&
           !(el.childElementCount === 0 && el.matches('span,time,strong,small') &&
             (/[★☆⭐]|^D\s*[-−]|남은 시간/iu.test(el.textContent ?? '') ||
-             (el.matches('span,small') && seen.has(el) && getComputedStyle(el).backgroundColor !== clear)))) continue;
+             (el.matches('span,small') && getComputedStyle(el).backgroundColor !== clear)))) continue;
       if (!visible(el)) continue;
       const box = boxes.get(el)!;
       if (box[3] > innerHeight * 1.5 || box[2] > innerWidth * 1.5 ||
           (box[2] > innerWidth * .85 && box[3] > innerHeight * .9)) continue;
       const key = classify(el, name, box, priceCandidate);
-      if (!key) continue;
-      const [kind, variant] = key.split(':');
-      let parent = el.parentElement;
-      while (parent) {
-        const owner = owners.get(parent);
-        if (owner === kind || (kind === 'itemList' && owner && owner !== 'cardGroup')) break;
-        parent = parent.parentElement;
-      }
-      if (parent) continue;
-      owners.set(el, kind);
-      const piece = pieces.get(key);
-      if (piece) piece.count++;
-      else pieces.set(key, { kind, variant, count: 1, ...(geometry ? { box } : {}) });
+      if (key) record(el, key, box);
     }
     return [...pieces.values()];
   }
-  const pieces = observePieces();
   return {
     schema: 'screen-styles/1',
     viewport: [innerWidth, innerHeight],

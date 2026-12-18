@@ -11,6 +11,8 @@ import { currentSystem } from './screen-baseline.ts';
 import { mountBoard } from './screen-board.ts';
 import { componentInventory, pieceLabel } from './screen-inventory.ts';
 import { mountInventory } from './inventory-board.ts';
+import { researchFor } from './ux-research.ts';
+import { surveyPanel } from './survey-panel.ts';
 import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
 import { styleKeys } from './screen-matches.ts';
@@ -85,6 +87,26 @@ function validateCapture(entry: { box?: Box; image?: string }) {
   )
     throw Error('WebP 화면 조각이 필요합니다.');
 }
+function validateSurvey({survey, screens}: Snapshot) {
+  if (survey === undefined) return;
+  const invalid = () => Error('화면 조사 범위와 수집된 화면이 일치하지 않습니다.');
+  if (!survey || !['site', 'listed'].includes(survey.scope) || !Array.isArray(survey.pages)) throw invalid();
+  let captured = 0;
+  for (const [i, page] of survey.pages.entries()) {
+    if (!page || typeof page.name !== 'string' || !page.name.trim() ||
+        (page.manual !== undefined && (page.manual !== true || page.from !== undefined)) ||
+        (page.from !== undefined && (!Number.isSafeInteger(page.from) || page.from < 0 || page.from >= i)))
+      throw invalid();
+    if (page.result === 'captured') {
+      if (page.screen !== captured || (screens && screens[captured] !== page.name)) throw invalid();
+      captured++;
+    } else if (page.result === 'duplicate') {
+      if (!Number.isSafeInteger(page.screen) || page.screen! < 0 || page.screen! >= captured) throw invalid();
+    } else if (!['skipped', 'failed', 'pending'].includes(page.result) || page.screen !== undefined ||
+               typeof page.reason !== 'string' || !page.reason.trim()) throw invalid();
+  }
+  if (captured !== (screens?.length ?? 1)) throw invalid();
+}
 function validate(s: Snapshot) {
   if (
     s?.schema !== 'screen-styles/1' ||
@@ -111,6 +133,7 @@ function validate(s: Snapshot) {
       new Set(s.screens).size !== s.screens.length)
   )
     throw Error('서로 다른 화면 이름이 필요합니다.');
+  validateSurvey(s);
   if (s.captures !== undefined && (
     !Array.isArray(s.captures) ||
     s.captures.length !== (s.screens?.length ?? 1) ||
@@ -152,7 +175,7 @@ function validate(s: Snapshot) {
     validateGeneration(v.generation);
     checkBehavior(v.behavior, v.screen);
     if (v.contextOnly !== undefined &&
-      (v.contextOnly !== true || !['link', 'image', 'icon', 'heading', 'text'].includes(v.role)))
+      (v.contextOnly !== true || !['link', 'image', 'icon', 'heading', 'text', 'checkbox', 'radio', 'button'].includes(v.role)))
       throw Error('화면 맥락에서만 표시할 수 없는 요소입니다.');
     if (v.pattern !== undefined && (v.role !== 'link' || !['LinkDropdown', 'CardLink'].includes(v.pattern)))
       throw Error('잘못된 링크 조작 유형');
@@ -224,7 +247,7 @@ function validate(s: Snapshot) {
       (g.family !== undefined &&
         (!Number.isSafeInteger(g.family) || g.family < 1 || typeof g.kind !== 'string')) ||
       !Array.isArray(g.parts) ||
-      g.parts.length < 2 ||
+      g.parts.length < (g.interaction === 'submenu' ? 1 : 2) ||
       g.parts.length > 80 ||
       !g.parts.every(
         (i) =>
@@ -293,33 +316,65 @@ function validate(s: Snapshot) {
     }
   }
 }
-export function combineScreens(sources: { name: string; snapshot: Snapshot }[]): Snapshot {
+type Source = { name: string; snapshot: Snapshot };
+
+// Manual comparisons reject duplicates. Discovery instead records the other
+// path and visits its outgoing links, without giving its pixels a second vote.
+export function screenCollection() {
+  const sources: Source[] = [];
+  const fingerprints = new Map<string, number>();
+  const names = new Set<string>();
+  function add({ name, snapshot }: Source) {
+    validate(snapshot);
+    if (snapshot.screens || snapshot.survey) throw Error('단일 화면 기록만 비교할 수 있습니다.');
+    const first = sources[0]?.snapshot;
+    if (first && snapshot.project !== first.project) throw Error('서로 다른 프로젝트는 별도 보드에서 검토하세요.');
+    if (first && snapshot.viewport.some((value, i) => value !== first.viewport[i]))
+      throw Error('같은 뷰포트로 수집한 화면만 비교할 수 있습니다.');
+    // Exclusion counts describe the discarded slots, not the measured rendering.
+    const {adExclusions, ...observations} = snapshot;
+    const hash = createHash('sha256').update(JSON.stringify(observations)).digest('hex');
+    const previous = fingerprints.get(hash);
+    if (previous !== undefined) return {screen: previous, duplicate: true};
+    const label = name.trim();
+    if (!label || names.has(label)) throw Error('서로 다른 화면 이름이 필요합니다.');
+    const screen = sources.length;
+    fingerprints.set(hash, screen);
+    names.add(label);
+    sources.push({name: label, snapshot});
+    return {screen, duplicate: false};
+  }
+  function finish() {
+    if (!sources.length) throw Error('수집된 화면이 없습니다. 조사 범위와 접근 상태를 확인하세요.');
+    return sources.length === 1 ? sources[0].snapshot : mergeScreens(sources);
+  }
+  return {add, finish};
+}
+
+export function combineScreens(sources: Source[]): Snapshot {
   if (sources.length < 2) throw Error('비교할 화면이 두 개 이상 필요합니다.');
+  const collection = screenCollection();
+  for (const source of sources) {
+    if (collection.add(source).duplicate) throw Error(`같은 관찰 기록이 중복되었습니다: ${source.name}`);
+  }
+  return collection.finish();
+}
+
+function mergeScreens(sources: Source[]): Snapshot {
   const screens: string[] = [];
   const captures: NonNullable<Snapshot['captures']> = [];
-  const fingerprints = new Set<string>();
-  const project = sources[0].snapshot.project;
+  const {project, viewport} = sources[0].snapshot;
   const combined: Snapshot = {
     schema: 'screen-styles/1',
-    viewport: sources[0].snapshot.viewport,
+    viewport,
     screens,
     captures,
     variants: [],
     groups: [],
   };
+  if (project) combined.project = project;
   for (const [screen, { name, snapshot }] of sources.entries()) {
-    validate(snapshot);
-    if (snapshot.screens) throw Error('단일 화면 기록만 비교할 수 있습니다.');
-    if (snapshot.project !== project) throw Error('서로 다른 프로젝트는 별도 보드에서 검토하세요.');
-    if (project) combined.project = project;
-    if (snapshot.viewport.some((value, i) => value !== combined.viewport[i]))
-      throw Error('같은 뷰포트로 수집한 화면만 비교할 수 있습니다.');
-    const hash = createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
-    if (fingerprints.has(hash)) throw Error(`같은 관찰 기록이 중복되었습니다: ${name}`);
-    fingerprints.add(hash);
-    const label = name.trim();
-    if (!label || screens.includes(label)) throw Error('서로 다른 화면 이름이 필요합니다.');
-    screens.push(label);
+    screens.push(name);
     captures.push(snapshot.captures?.[0] ?? null);
     for (const target of snapshot.transitionTargets ?? [])
       (combined.transitionTargets ??= []).push({ ...target, screen });
@@ -336,14 +391,13 @@ export function combineScreens(sources: { name: string; snapshot: Snapshot }[]):
   return combined;
 }
 
+export function readScreen(entry: string): Source {
+  const sep = entry.indexOf('=');
+  if (sep < 1 || sep === entry.length - 1) throw Error('--screen 이름=파일.json 형식을 사용하세요.');
+  return { name: entry.slice(0, sep).trim(), snapshot: JSON.parse(readFileSync(entry.slice(sep + 1), 'utf8')) };
+}
 export function readScreens(entries: string[]) {
-  return combineScreens(
-    entries.map((entry) => {
-      const sep = entry.indexOf('=');
-      if (sep < 1 || sep === entry.length - 1) throw Error('--screen 이름=파일.json 형식을 사용하세요.');
-      return { name: entry.slice(0, sep), snapshot: JSON.parse(readFileSync(entry.slice(sep + 1), 'utf8')) };
-    }),
-  );
+  return combineScreens(entries.map(readScreen));
 }
 export function compileScreen(snapshot: Snapshot) {
   validate(snapshot);
@@ -519,7 +573,9 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
   });
   const { generations, ...review } = compiled;
   const input = JSON.stringify(review).replaceAll('<', '\\u003c');
-  const families = JSON.stringify(componentInventory(snapshot)).replaceAll('<', '\\u003c');
+  const components = componentInventory(snapshot);
+  const families = JSON.stringify(components).replaceAll('<', '\\u003c');
+  const research = JSON.stringify(researchFor(components, snapshot.screens?.length ?? 1)).replaceAll('<', '\\u003c');
   const pieces = (snapshot.pieces??[]).map((piece,id)=>
     `<template id="piece-${id}">${piece.image?`<img class="captured" src="${piece.image}" alt="">`:''}</template>`).join('');
   const ads = snapshot.adExclusions?.map((n,i)=>n===null?'':`화면 ${i+1} · 광고 영역 ${n}개 제외`).filter(Boolean).join(' / ');
@@ -530,6 +586,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
       () => `<style>${readFileSync(new URL('./screen-board.css', import.meta.url), 'utf8')}\n${readFileSync(new URL('./inventory-board.css',import.meta.url),'utf8')}</style>`,
     )
     .replace('</head>', () => `<style>${css}</style></head>`)
+    .replace('<!-- survey -->', () => surveyPanel(snapshot.survey))
     .replace('<!-- capture-mode -->', () => ads ? `<p class="capture-mode">${ads}</p>` : '')
     .replace('<!-- generations -->', () => generationPanel(snapshot, generations ?? generationIndex(snapshot)))
     .replace(
@@ -548,7 +605,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     )
     .replace(
       '<!-- board-script -->',
-      () => `<script>(${mountBoard.toString()})(${input},(input) => (${createReview.toString()})(input,${guardrail.toString()}),${hosted},${inspectImage.toString()},${mountInventory.toString()},${families})</script>`,
+      () => `<script>(${mountBoard.toString()})(${input},(input) => (${createReview.toString()})(input,${guardrail.toString()}),${hosted},${inspectImage.toString()},${mountInventory.toString()},${families},${research})</script>`,
     );
   return { html, css };
 }
@@ -576,8 +633,9 @@ function inventory(snapshot: Snapshot, fingerprint: string) {
       if (ids.at(-1) !== id) ids.push(id);
     }
   });
-  return { schema: 'screen-inventory/1', project: snapshot.project, fingerprint, screens,
-    components:componentInventory(snapshot),adExclusions:snapshot.adExclusions,transitionTargets: snapshot.transitionTargets ?? [] };
+  const components = componentInventory(snapshot);
+  return { schema: 'screen-inventory/1', project: snapshot.project, fingerprint, screens, survey: snapshot.survey,
+    components, research:researchFor(components,screens.length), adExclusions:snapshot.adExclusions, transitionTargets:snapshot.transitionTargets ?? [] };
 }
 
 function generate(snapshot: Snapshot, dir: string) {
@@ -607,6 +665,7 @@ function generate(snapshot: Snapshot, dir: string) {
         plans: compiled.plans,
         branches: compiled.branches,
         screens: snapshot.screens,
+        survey: snapshot.survey,
         variants: variants.map((v, i) => ({ ...v, className: classes[i] })),
         pieces:snapshot.pieces,
         adExclusions:snapshot.adExclusions,

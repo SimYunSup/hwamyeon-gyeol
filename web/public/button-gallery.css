@@ -1,6 +1,7 @@
-gyol-button-gallery{display:block;min-width:0;font-size:14px}
+gyol-button-gallery{display:block;min-width:0;container-type:inline-size;font-size:14px}
 gyol-button-gallery::part(live){border-top:1px solid var(--gyol-line);padding-top:16px;margin-top:18px}
-gyol-button-gallery>:not([slot]){display:inline-block;vertical-align:middle;max-width:100%;margin:8px;background:var(--bg-surface);border-radius:8px}
+/* The slot supplies the available width; a contained inline-block would shrink to zero. */
+gyol-button-gallery>:not([slot]){display:inline-block;container-type:normal;vertical-align:middle;max-width:calc(100% - 16px);margin:8px;background:var(--bg-surface);border-radius:8px}
 .bg-picker,.bg-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .bg-picker button{border-radius:7px;padding:6px 11px;border:1px solid var(--gyol-line);font-size:13px;font-variant-numeric:tabular-nums}
 .bg-picker button[aria-pressed=true]{background:var(--gyol-ink);color:var(--gyol-paper);border-color:var(--gyol-ink)}

@@ -39,8 +39,16 @@
 .reasons .focus-example span,.reasons figcaption {font-size:14px}
 .reasons figcaption {grid-column:1/-1;color:var(--gyol-muted)}
 .reasons .measurements {overflow-x:auto}
+.ux-trial a {text-decoration:underline;text-underline-offset:4px;color:var(--gyol-page-accent);font-weight:650}
+.reasons.ux-trial .measurements tbody td {color:var(--gyol-ink);font-size:inherit;font-weight:400}
+.ux-trial .measurements tbody th {font-weight:500}
+.ux-trial .measurements tbody tr:last-child :is(th,td) {color:var(--gyol-page-accent);font-weight:700}
+.ux-trial p:not(.source):has(>a) {margin-top:18px}
 .decision-links {width:min(100%,950px);margin:auto;padding:16px clamp(12px,3vw,36px) 24px;display:grid;gap:10px;border-top:1px solid var(--gyol-line)}
 .decision-links h3 {font-size:16px}
+.decision-links p {line-height:1.65;word-break:keep-all;text-wrap:pretty}
+.decision-links p a {margin-right:.4em;font-weight:650;white-space:nowrap}
+.decision-links p+h3 {margin-top:12px}
 .decision-links a {font-size:15px;color:var(--gyol-page-accent);text-underline-offset:4px}
 @container (max-width:620px) {
   .reasons .measurements td,.reasons .measurements thead th:not(:first-child){white-space:normal;width:33%;text-align:left}

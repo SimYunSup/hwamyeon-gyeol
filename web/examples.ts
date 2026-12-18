@@ -198,16 +198,6 @@ const examples = {
   dataTable() {
     return ds.dataTable(`${noun} 정보`,[subject,'상세 정보'],items.slice(0,4).map((title,i)=>[title,details[i]]),{emphasis:1});
   },
-  card() {
-    const save = ds.button('관심 등록',{variant:'outline',size:'sm',onClick() {
-      const saved = save.getAttribute('aria-pressed') !== 'true';
-      save.setAttribute('aria-pressed',String(saved));
-      save.dataset.variant = saved ? 'primary' : 'outline';
-      save.textContent = saved ? '관심 해제' : '관심 등록';
-    }});
-    save.setAttribute('aria-pressed','false');
-    return ds.card(row(node('strong',items[0]),ds.badge(noun)),node('p',details[0]),save);
-  },
   disclosure() {
     if(service==='indie')return html`<details><summary>BOOKS</summary><ul>${filters.map(label=>html`<li>${label}</li>`)}</ul></details>`;
     return html`<details><summary>${noun} 안내</summary><p>${info}</p></details>`;
@@ -278,7 +268,8 @@ const examples = {
     const loading = ds.spinner('목록을 불러오는 중');
     return html`${row(ds.toggleSwitch('로딩 표시',true,on => {loading.hidden = !on;}))}${loading}`;
   },
-} satisfies Record<Exclude<keyof typeof ds,'button'|'buttonSizes'> | 'link' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'inputGroup' | 'disclosure' | 'snackbar', () => unknown>;
+// Cards must use the service's own content and actions, not a generated save button.
+} satisfies Record<Exclude<keyof typeof ds,'button'|'buttonSizes'|'card'> | 'link' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'inputGroup' | 'disclosure' | 'snackbar', () => unknown>;
 
 class GyolExample extends LitElement {
   static properties = {component:{type:String}};

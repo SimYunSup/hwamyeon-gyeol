@@ -13,6 +13,7 @@ class ButtonGallery extends HTMLElement {
   private pending=0;
   private slotElement:HTMLSlotElement;
   private sources=new Map<string,Specimen>();
+  private owners=new Map<string,string>();
 
   constructor(){
     super();
@@ -50,6 +51,12 @@ class ButtonGallery extends HTMLElement {
 
   connectedCallback(){
     this.prepend(this.inventory);
+    this.owners.clear();
+    for(const spec of document.querySelectorAll<HTMLElement>('.spec:is(#link,#mapMarker,#disclosure,#listItem,#scheduleItem,#calendarDay)')){
+      for(const tag of spec.querySelectorAll('.spec-view > :not(gyol-example)')){
+        if(tag.localName.includes('-'))this.owners.set(tag.localName,spec.id);
+      }
+    }
     this.frames=[...document.querySelectorAll<HTMLIFrameElement>('.spec[data-preview] iframe.screen-frame')];
     for(const frame of this.frames){
       frame.addEventListener('load',this.schedule);
@@ -80,7 +87,7 @@ class ButtonGallery extends HTMLElement {
     const live=this.slotElement.assignedElements();
     this.slotElement.parentElement!.hidden=!live.length;
     const documents=this.frames.map(frame=>frame.contentDocument).filter((doc):doc is Document=>!!doc?.body);
-    const items=collectButtons([...documents,...live],this.observe);
+    const items=collectButtons([...documents,...live],this.observe,this.owners);
     // Transparent demo icons need the same backdrop as their preview host.
     for(const demo of live){
       const match=[...items.values()].find(item=>item.source.ownerDocument!==document&&(item.source.getRootNode() as ShadowRoot).host?.localName===demo.localName);

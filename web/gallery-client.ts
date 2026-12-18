@@ -189,7 +189,8 @@ class CaseGallery extends HTMLElement {
     const updateLinks=(selector:string,param:string,value:string)=>{
       for(const link of document.querySelectorAll<HTMLAnchorElement>(selector)){
         const url=new URL(link.href);
-        if(param==='model'&&value==='astra')url.searchParams.delete(param);
+        const allowed=link.dataset.models?.split(' ');
+        if(param==='model'&&(value==='astra'||allowed&&!allowed.includes(value)))url.searchParams.delete(param);
         else url.searchParams.set(param,value);
         link.href=url.href;
       }
@@ -202,6 +203,13 @@ class CaseGallery extends HTMLElement {
       const credit=this.querySelector<HTMLElement>('.case-credit b')!;
       credit.textContent=name;
       credit.dataset.modelVersion=link.dataset.modelVersion!;
+      const date=this.querySelector<HTMLTimeElement>('.case-credit time')!;
+      date.dateTime=link.dataset.day!;
+      date.textContent=`분석일 ${date.dateTime.replaceAll('-','.')}`;
+      if(link.dataset.top!==undefined){
+        comparison.dataset.after=link.dataset.top;
+        comparison.style.setProperty('--crop-after',`${-100*Number(link.dataset.top)/Number(comparison.dataset.height)}%`);
+      }
       const story=this.querySelector<HTMLAnchorElement>('.read-story');
       if(story)story.hash=key;
       this.querySelector('#case-title')!.textContent=link.dataset.title!;

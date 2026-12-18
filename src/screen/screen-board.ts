@@ -5,6 +5,7 @@ import type { Plan, Strategy } from './screen-structure.ts';
 import type { LinkEvidence } from './observe-screen.ts';
 import type { ComponentFamily } from './screen-inventory.ts';
 import type { mountInventory } from './inventory-board.ts';
+import type { researchFor } from './ux-research.ts';
 
 type Disposition = 'reuse' | 'compose' | 'extract' | 'local' | 'hold';
 
@@ -16,6 +17,7 @@ export async function mountBoard(
   inspect: typeof inspectImage,
   browse: typeof mountInventory,
   families: ComponentFamily[],
+  research: ReturnType<typeof researchFor>,
 ) {
   const review = makeReview(input);
   const key = `screen-review/1:${input.fingerprint}`;
@@ -979,7 +981,7 @@ export async function mountBoard(
     const card=grid.children[index];
     card.scrollIntoView({block:'center'});
     card.querySelector('input')?.focus({preventScroll:true});
-  });
+  },research);
   // The initial view scrolls to the top after loading saved reviews.
   document.querySelector('#tokenPanel:target, #tokenPanel .ramp:target')?.scrollIntoView();
 }

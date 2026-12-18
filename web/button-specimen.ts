@@ -42,8 +42,14 @@ function context(button:HTMLElement){
   return {layers,surface:`${gradient} ${surface||'white'}`.trim()};
 }
 
+// Read the rendered label, not a slot's fallback. The source may belong to
+// an iframe, so checking instanceof against the catalog's window is unsafe.
+function childrenOf(el:Element){
+  return el.localName==='slot'?(el as HTMLSlotElement).assignedNodes({flatten:true}):(el.shadowRoot??el).childNodes;
+}
+
 function textOf(root:Element):string {
-  const nodes=(root.shadowRoot??root).childNodes;
+  const nodes=childrenOf(root);
   let value='';
   for(const n of nodes){
     if(n.nodeType===Node.TEXT_NODE)value+=n.textContent;
@@ -72,16 +78,22 @@ function emphasis(el:HTMLElement,s:CSSStyleDeclaration):ButtonVariant{
   return px(s.borderTopWidth)>0&&s.borderTopColor!==transparent?'outline':'ghost';
 }
 
-export function collectButtons(roots:(Document|Element)[],observe:(root:Node)=>void){
+export function collectButtons(roots:(Document|Element)[],observe:(root:Node)=>void,owners:ReadonlyMap<string,string>){
   const items=new Map<string,Specimen>();
   // The same SVG or raster action can carry a different accessible name on
   // every record. Compare artwork rather than book, font or product names.
   const artwork=new Map<string,string>();
   function scan(tree:Document|ShadowRoot|Element){
     observe(tree);
+    // Use the declared role even when the source implements a link via
+    // form submission or a map label as an invisible hit area.
+    const role='host' in tree?owners.get(tree.host.localName):undefined;
     for(const el of tree.querySelectorAll<HTMLElement>('*')){
       if(el.shadowRoot)scan(el.shadowRoot);
-      if(!el.matches(controls)||el.matches('.ds-tab,.ds-carousel-dot,[aria-current=page]'))continue;
+      if(role==='link'||role==='mapMarker'||!el.matches(controls)||el.matches('.ds-tab,.ds-carousel-dot,[aria-current=page]'))continue;
+      // The row's own selection/expansion belongs in its specimen. Keep
+      // independent commands, such as a copy button inside a record.
+      if(role&&el.matches('[aria-pressed],[aria-expanded],[aria-selected]'))continue;
       // A row of coordinated options belongs to the selection control. A single
       // pressed command (e.g. saving an item) is still a toggle button.
       if(el.hasAttribute('aria-pressed')&&el.closest('[data-selection-group]'))continue;
@@ -111,7 +123,8 @@ export function collectButtons(roots:(Document|Element)[],observe:(root:Node)=>v
       }
       const normalized=identity.replace(/[0-9][\d.,:]*k?/gi,'#').replace(/^[월화수목금토일] #/,'#').replace(/^[a-zA-Zㄱ-ㅎㅏ-ㅣ]$/,'a');
       const variant=emphasis(el,s);
-      const key=[normalized,icon,variant,disabled,selected,first?.localName??'',ctx.layers.length>0].join('|');
+      // A repeated text or symbol is the command's payload, not a new shape.
+      const key=[el.dataset.buttonFamily??normalized,icon,variant,disabled,selected,first?.localName??'',ctx.layers.length>0].join('|');
       if(!items.has(key))items.set(key,{source:el,label,icon,variant,disabled,selected,...ctx});
     }
   }
@@ -184,14 +197,17 @@ function content(el:Element,to:HTMLElement){
     if(!s.content.startsWith('"'))return;
     if(s.content==='""'&&s.backgroundImage==='none'&&s.maskImage==='none'){
       // Transparent hit targets and connecting lines aren't part of the glyph.
-      if(s.borderWidth==='0px'&&(s.backgroundColor===transparent||px(s.width)>2*px(s.height)))return;
+      if(s.borderWidth==='0px'&&(s.backgroundColor===transparent||px(s.width)>2*px(s.height)||
+          (s.transform==='none'&&px(s.height)>2*px(s.width)&&el.textContent?.trim())))return;
       if(s.width==='0px'&&s.height==='0px'){
         // A solid caret uses three transparent borders, unlike a two-stroke chevron.
-        const sides=[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor];
-        if(sides.filter(color=>color!==transparent).length===1){
+        // A zero-width side still reports currentColor in computed style.
+        const sides=['Top','Right','Bottom','Left'] as const;
+        const painted=sides.filter(side=>px(s[`border${side}Width`])>0&&s[`border${side}Color`]!==transparent);
+        if(painted.length===1){
           const caret=document.createElement('span');
           caret.className='bg-caret';
-          caret.style.rotate=`${90*sides.findIndex(color=>color!==transparent)}deg`;
+          caret.style.rotate=`${90*sides.indexOf(painted[0])}deg`;
           to.append(caret);
           return;
         }
@@ -202,7 +218,7 @@ function content(el:Element,to:HTMLElement){
     to.append(shape);
   }
   pseudo('::before');
-  for(const child of (el.shadowRoot??el).childNodes){
+  for(const child of childrenOf(el)){
     if(child.nodeType===Node.TEXT_NODE){
       const text=clean(child.textContent!);
       if(!text)continue;
@@ -226,8 +242,14 @@ function content(el:Element,to:HTMLElement){
       img.onload=()=>adaptIcon(img);
       img.src=picture.currentSrc||picture.src;
       to.append(img);
-    }else if(part.localName==='svg'||(!part.shadowRoot&&!part.textContent?.trim())){
+    }else if(part.localName==='svg'){
       to.append(artwork(part,s));
+    }else if(part.localName!=='slot'&&!part.shadowRoot&&!part.hasChildNodes()){
+      // A transparent wrapper is not artwork. Keep its generated glyphs
+      // instead of creating a blank square that masks the accessible name.
+      if(s.backgroundImage!=='none'||s.maskImage!=='none'||s.backgroundColor!==transparent||s.borderWidth!=='0px')
+        to.append(artwork(part,s));
+      else content(part,to);
     }else content(part,to);
   }
   pseudo('::after');
@@ -245,9 +267,10 @@ export function sampleButton({source,icon,variant,disabled,selected,label}:Speci
   else if(!icon&&source.querySelector('img')&&!textOf(source))body.textContent=label;
   else content(source,body);
   if(!body.hasChildNodes()&&style(source).backgroundImage!=='none')body.append(artwork(source,style(source)));
+  const iconOnly=icon&&body.hasChildNodes();
   if(!body.hasChildNodes())body.textContent=label;
-  const sample=button(label,{variant,disabled,iconOnly:icon,icon:icon?body:undefined});
-  if(!icon)sample.replaceChildren(body);
+  const sample=button(label,{variant,disabled,iconOnly,icon:iconOnly?body:undefined});
+  if(!iconOnly)sample.replaceChildren(body);
   sample.classList.add('bg-sample');
   sample.toggleAttribute('data-selected',selected);
   return sample;

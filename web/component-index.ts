@@ -40,19 +40,20 @@ export const components: {id:string; name:string; group:string; description:stri
 
 // A study supplies the example, not its public vocabulary.
 export const partNames = {
-  Navigation:'내비게이션', Breadcrumb:'브레드크럼', LanguageMenu:'언어 메뉴',
+  Navigation:'내비게이션', InPageNavigation:'본문 목차', Breadcrumb:'브레드크럼', LanguageMenu:'언어 메뉴',
   ListItem:'목록 항목', DescriptionList:'설명 목록', OrderedList:'순서 목록',
   StepList:'단계 목록', Timeline:'타임라인',
   DatePicker:'날짜 선택기', TimePicker:'시간 선택기', DurationPicker:'기간 선택기',
   ColorPicker:'색상 선택기', RadioGroup:'라디오 그룹',
-  Image:'이미지', ImageGallery:'이미지 갤러리',
+  CardCheckbox:'체크 카드', RegionMap:'지역 선택 지도', SizeComparison:'크기 비교',
+  ImageGallery:'이미지 갤러리',
   VideoThumbnail:'동영상 썸네일', ZoomableImage:'확대 이미지',
   TitleBanner:'제목 배너', Callout:'강조 문구', Legend:'범례',
   TimeList:'시각 목록', Clock:'시계', CodeBlock:'코드 블록', CircularGauge:'원형 게이지',
   ScorePanel:'점수 패널', LineChart:'선 그래프', ComparisonTable:'비교표',
   StatusHistoryBar:'상태 이력 막대', DistributionChart:'분포 차트',
   ScoreMeter:'점수 막대', ProgressBar:'진행 막대', ColorSwatch:'색상 견본',
-  MapMarker:'지도 마커', ScheduleItem:'일정 항목',
+  RouteMap:'노선도', MapMarker:'지도 마커', ScheduleItem:'일정 항목',
   ContentRating:'관람 등급', Metric:'지표', ReactionCounts:'반응 수', Headword:'표제어',
   SearchHighlight:'검색어 강조', DateNavigator:'날짜 탐색기', CrossTable:'교차표',
   MoonPhase:'달의 위상', RiseSetTimes:'출몰 시각', CalendarDay:'달력 날짜 칸', MiniCalendar:'작은 달력',
@@ -62,7 +63,7 @@ export const partNames = {
   ServiceStatus:'서비스 상태', Price:'가격', Avatar:'아바타',
   CompletionCriteria:'이수 조건', IdentityLabel:'이름표', Timestamp:'시각 표시',
 } as const;
-type Role=keyof typeof partNames|'Button'|'Link'|'CardLink'|'Card'|'Checkbox'|'ToggleGroup'|'Disclosure';
+type Role=keyof typeof partNames|'Button'|'Link'|'CardLink'|'Card'|'Checkbox'|'ToggleGroup'|'Disclosure'|'Tabs'|'DataTable';
 export type CatalogPart = [tag:string,role:Role,description:string,sources?:readonly string[]];
 
 const publicCodes:Record<string,string>={
@@ -74,13 +75,14 @@ export const componentCode=(id:string)=>publicCodes[id]??id[0].toUpperCase()+id.
 export const componentId=(code:Role)=>code==='ToggleGroup'?'selection':code[0].toLowerCase()+code.slice(1);
 
 const groups:Partial<Record<keyof typeof partNames,string>>={
-  Navigation:'탐색',Breadcrumb:'탐색',LanguageMenu:'탐색',DateNavigator:'탐색',ShortcutSlot:'탐색',
+  Navigation:'탐색',InPageNavigation:'탐색',Breadcrumb:'탐색',LanguageMenu:'탐색',DateNavigator:'탐색',ShortcutSlot:'탐색',
+  CardCheckbox:'입력과 선택',RegionMap:'입력과 선택',SizeComparison:'데이터 시각화',
   Autocomplete:'입력과 선택',RadioGroup:'입력과 선택',DatePicker:'입력과 선택',TimePicker:'입력과 선택',
   DurationPicker:'입력과 선택',ColorPicker:'입력과 선택',Resize:'동작',
   LineChart:'데이터 시각화',BarChart:'데이터 시각화',GroupedBarChart:'데이터 시각화',DistributionChart:'데이터 시각화',
   CircularGauge:'데이터 시각화',StatusHistoryBar:'데이터 시각화',
-  ScoreMeter:'데이터 시각화',ProgressBar:'데이터 시각화',Legend:'데이터 시각화',
-  Image:'이미지와 미디어',ImageGallery:'이미지와 미디어',VideoThumbnail:'이미지와 미디어',ZoomableImage:'이미지와 미디어',
+  ScoreMeter:'데이터 시각화',ProgressBar:'데이터 시각화',Legend:'데이터 시각화',RouteMap:'데이터 시각화',
+  ImageGallery:'이미지와 미디어',VideoThumbnail:'이미지와 미디어',ZoomableImage:'이미지와 미디어',
   Avatar:'이미지와 미디어',TitleBanner:'이미지와 미디어',
 };
 export function componentRole(id:string){

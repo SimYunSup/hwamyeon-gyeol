@@ -93,6 +93,30 @@ test('공개 분석에는 관찰한 표의 변형과 개수만 포함하고 캡�
   assert.doesNotMatch(JSON.stringify(study)+html,/비공개 주문|개인 식별자|6419054|data:image/);
 });
 
+test('선택 지도·체크 카드·아바타와 두 종류의 메뉴를 구별하되 원문과 좌표는 공개하지 않는다',async t=>{
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true,javaScriptEnabled:false});
+  await page.setContent(`<nav><a href="#one">처음</a><a href="#two">두번째</a></nav>
+    <nav><button aria-expanded="false" aria-controls="links">비공개 메뉴</button>
+      <ul id="links" hidden><li><a href="#secret">비공개 항목</a></li></ul></nav>
+    <img width="80" height="80" alt="비공개 기사 사진" src="data:image/svg+xml,%3Csvg/%3E">
+    <img width="80" height="80" style="border-radius:50%" alt="도서 표지" src="data:image/svg+xml,%3Csvg/%3E">
+    <label style="display:block" class="card"><input type="checkbox" checked><b>비공개 제목</b><span>곡별 조건</span></label>
+    <svg role="radiogroup" aria-label="지역 선택" width="164" height="60">
+      <rect role="radio" x="0" width="60" height="60" aria-label="비공개 지역1" aria-checked="true"/>
+      <rect role="radio" x="79" width="60" height="60" aria-label="비공개 지역2" aria-checked="false"/>
+    </svg>`);
+  const study=await studyPage(page);
+  assert.deepEqual(study.navigation,{included:1,excluded:1});
+  assert.deepEqual(study.pieces?.map(p=>[p.kind,p.variant,p.count]).sort(),[
+    ['avatar','portrait',1],['cardCheckbox','checked',1],['regionMap','regions',1],
+  ]);
+  const html=reportView(study);
+  assert.match(html,/아바타.*프로필/);assert.match(html,/체크 카드.*선택/);assert.match(html,/지역 선택 지도.*조작 영역/);
+  assert.match(html,/내비게이션.*1곳은 하위 링크.*1곳은 하위 목록/);
+  assert.doesNotMatch(JSON.stringify(study)+html,/비공개|곡별 조건|#secret|data:image|aria-checked|\"box\"/);
+});
+
 test('페이지가 브라우저 API를 변조해도 공개 값에 임의 문자열을 넣을 수 없다', async (t) => {
   const browser = await chromium.launch();
   t.after(() => browser.close());

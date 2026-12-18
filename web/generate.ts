@@ -7,6 +7,7 @@ import { pieceLabel } from '../src/screen/screen-inventory.ts';
 
 export interface Study {
   pieces?: {kind:string;variant:string;count:number}[];
+  navigation?: {included:number;excluded:number};
   roles: { role: string; count: number; styles: number }[];
   colors: { value: string; count: number }[];
   scales: { title: string; values: string[] }[];
@@ -83,14 +84,20 @@ interface Measurements {
   variants: Pick<Snapshot['variants'][number], 'role' | 'count' | 'style' | 'segmentColors'>[];
   targets: Study['targets'];
   pieces: Study['pieces'];
+  navigation: Study['navigation'];
 }
 
 // Like the harness observers, this runs in the document. Do not transfer whole snapshots,
 // font names, labels, groups, sample runs, image sources or target coordinates to the Worker.
 function measure(observe: typeof observeScreen, transitions: typeof transitionTargets): Measurements {
-  const { variants, viewport, pieces } = observe(false, false);
+  const { variants, viewport, pieces, groups } = observe(false, false);
+  const navigation={included:0,excluded:0};
+  for(const group of groups){
+    if(group.interaction==='submenu')navigation.included+=group.count;
+    else if(group.kind==='navigation'||group.kind==='menu'&&group.links?.length)navigation.excluded+=group.count;
+  }
   return {
-    viewport,
+    viewport,navigation,
     pieces:pieces?.slice(0,128).map(({kind,variant,count})=>({kind,variant,count})),
     variants: variants.filter(v=>!v.contextOnly).slice(0, 4096).map(({ role, count, style, segmentColors }) => ({
       role, count, segmentColors,
@@ -169,9 +176,14 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
   if(Array.isArray(result.pieces)&&result.pieces.length<=128){
     for(const row of result.pieces){
       if(!row||typeof row.kind!=='string'||typeof row.variant!=='string'||!validCount(row.count)||!pieceLabel(row.kind,row.variant))continue;
+      if(row.kind==='itemList'&&row.variant==='menu')continue;
       pieces.push({kind:row.kind,variant:row.variant,count:row.count});
     }
   }
+  const {included,excluded}=result.navigation??{};
+  const navigation=(included===0||typeof included==='number'&&validCount(included))&&
+    (excluded===0||typeof excluded==='number'&&validCount(excluded))&&(included||excluded)
+    ?{included,excluded}:undefined;
   if (!counts.size&&!pieces.length) throw Error('관찰할 수 있는 화면 요소가 없습니다.');
   const measured: Study['targets'] = [];
   for (const { kind, count, minHeight, fontSize } of targets) {
@@ -187,6 +199,7 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
       title, values: steps.filter((step) => step.observed).map((step) => step.value),
     })),
     ...(pieces.length?{pieces}:{}),
+    ...(navigation?{navigation}:{}),
     targets: measured,
     viewport: [viewport[0], viewport[1]],
   };

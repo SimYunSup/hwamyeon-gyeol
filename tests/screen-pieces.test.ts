@@ -63,6 +63,50 @@ test('표와 설명 목록은 실제 배치와 번갈아 그린 행을 관찰한
 const bars = '<rect x="5" y="20" width="18" height="60"/><rect x="30" y="40" width="18" height="40"/><rect x="55" y="60" width="18" height="20"/>';
 const axes = '<text x="90" y="20">10</text><text x="90" y="60">30</text>';
 const line = '<path d="M0 50 L40 10 L80 70 L120 0" stroke="green" fill="none"/>';
+test('노선의 연결과 개별 역을 함께 확인하고, 안내도 이미지와 역 링크 목록은 제외한다', async () => {
+  const stops = ['기점','중앙','종점'].map(name => '<button data-station>'+name+'</button>').join('');
+  const pieces = await observe(`
+    <div class="route-map" aria-label="노선도"><svg width="200" height="20"><path d="M0 10H200" stroke="green"/></svg>${stops}</div>
+    <div class="route-map">${stops}</div>
+    <div aria-label="노선도"><img alt="역 이용안내도" width="200" height="140"></div>
+    <div class="route-map"><div data-track></div><button data-station>시작</button><button data-station>끝</button></div>
+    <div class="route-map"><div data-track></div><div hidden>${stops}</div></div>`, true);
+  assert.deepEqual(inventory(pieces), ['routeMap:stops×1']);
+  assert(pieces[0].box && pieces[0].box[2] >= 200);
+});
+
+test('지역 선택은 이름·선택 상태·서로 다른 공간이 있는 조작 영역으로만 판단한다', async () => {
+  const zones = `<polygon points="0,0 60,0 60,60" role="button" aria-pressed="true" aria-label="첫지역"/>
+    <polygon points="70,0 130,0 70,60" role="button" aria-pressed="false" aria-label="둘째지역"/>`;
+  const drawing = (content:string) => `<svg width="130" height="60" role="group" aria-label="지도에서 지역 선택">${content}</svg>`;
+  const html = `<div>${drawing(zones)}</div>
+    ${drawing(zones.replaceAll('role="button"', ''))}
+    ${drawing(zones.replaceAll(/aria-pressed="\w+"/g, ''))}
+    ${drawing(zones.replace('둘째지역', '첫지역'))}
+    ${drawing(zones.replace('70,0 130,0 70,60', '0,0 60,0 60,60'))}
+    ${drawing(zones.replace('aria-label="둘째지역"', 'hidden'))}
+    <div class="region-map"><img alt="지역 선택 지도" width="120" height="66">
+      <button aria-pressed="true">서울</button><button aria-pressed="false">부산</button></div>
+    <div class="route-map"><svg width="200" height="24"><path d="M0 8H200" stroke="green"/></svg>
+      ${['출발','경유','도착'].map(n=>`<button data-station aria-pressed="false">${n}</button>`).join('')}</div>`;
+  assert.deepEqual(inventory(await observe(html)), ['regionMap:regions×1','routeMap:stops×1']);
+  const parts = await observe(html,true);
+  assert.deepEqual(parts.find(p=>p.kind==='regionMap')?.box?.slice(2),[130,60]);
+  assert.doesNotMatch(JSON.stringify(parts),/첫지역|둘째지역/);
+});
+
+test('원본 이미지 맵은 실제 좌표와 이동 대상이 있는 지역만 세고 그림 자체는 보존한다', async () => {
+  const svg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='90'/%3E";
+  const areas = `<area shape="rect" coords="0,0,72,90" alt="첫지역" href="#one">
+    <area shape="poly" coords="80,0,178,0,80,90" alt="둘째지역" href="#two">`;
+  const markup = (id:string,child:string) => `<img alt="지역 지도" src="${svg}" usemap="#${id}"><map name="${id}">${child}</map>`;
+  const html = `${markup('active',areas)}${markup('diagram',areas.replaceAll(/href="#\w+"/g,''))}
+    ${markup('missing',areas.replace('80,0,178,0,80,90','0,0'))}<img alt="지역 지도" src="${svg}">`;
+  const pieces=await observe(html,true);
+  assert.deepEqual(inventory(pieces),['regionMap:regions×1']);
+  assert.deepEqual(pieces[0].box?.slice(2),[180,90]);
+});
+
 test('실제 도표의 표식·축을 구분하고 같은 도표의 외곽을 중복 집계하지 않는다', async () => {
   const pieces = await observe(`
     <div class="chart"><svg width="120" height="80" class="chart">${line}</svg></div>
