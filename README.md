@@ -4,7 +4,7 @@
 
 화면결은 웹 화면에서 **실제로 함께 바뀌는 부분**을 확인해 조작 가능한 컴포넌트와 사용 코드, Props를 제안합니다. 원본에서 관찰한 사실과 설계안은 따로 보여 줍니다.
 
-[공개 사례](https://gyol.ethansup.net/) · [CLI 안내](docs/cli.md) · [설계 기준](skills/design-change/references/component-criteria.md)
+[공개 사례](https://gyol.ethansup.net/) · [CLI 안내](docs/cli.md) · [설계 기준](skills/design-change/references/component-criteria.md) · [2027년 1분기 로드맵](docs/roadmap.md)
 
 ![화면결 컴포넌트 보드에서 카드형 입력과 사용 코드, Props를 대조하는 모습](docs/review-preview.png)
 
