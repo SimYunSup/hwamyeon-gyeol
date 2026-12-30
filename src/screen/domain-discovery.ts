@@ -28,6 +28,7 @@ export const questions = {
   direction: '화살표 방향과 현재 수치가 어떤 변화를 나타내나요? 표시 방향·대체 문구·주변 설명이 일치하는지 확인하세요. 위아래 눈금을 현재 값과 혼동하지 마세요.',
   dateParts: '연·월·일 중 어떤 칸이 날짜 하나를 구성하나요? 달력으로 바꿔도 같은 값이 유지되는지, 빠진 칸과 잘못된 날짜를 어떻게 안내하는지 확인하세요.',
   linked: '어떤 입력과 결과가 연결돼 있나요? 실제로 바뀐 값과 그대로인 값을 따로 확인하세요.',
+  inputResponse: '입력을 바꾸면 연결된 값이 달라집니다. 한 값을 두 방식으로 편집하나요, 별도 계산 결과를 보여 주나요? 반대 방향은 따로 확인하세요.',
   fields: '입력들이 하나의 제약을 함께 지키나요, 아니면 화면에서 값만 조합하나요?',
   radio: '같은 묶음의 두 번째 선택이 첫 값을 해제하나요? 선택 후 실행은 별도인가요?',
   cardCheckbox: '여러 개를 함께 고를 수 있습니다. 체크 표시 옆의 글자나 빈 곳을 눌러도 그 카드만 선택되거나 해제되나요?',
@@ -64,7 +65,8 @@ export const structures = {
 export function discoveryRegions(snapshot: Snapshot) {
   return (snapshot.domainRegions ?? []).map(({ screen = 0, box, count, signals, targets, basis }, index) => ({
     id: index + 1, screen: screen + 1, box, count, signals, targets,
-    ...(basis ? {fact:structures[basis].fact} : {}),
+    ...(basis ? {fact:structures[basis].fact} : signals.includes('inputResponse')
+      ? {fact:'서로 다른 두 값을 입력했을 때 연결 위치의 값이 각각 다르게 바뀌었고, 매번 처음 상태로 돌아왔습니다.'} : {}),
   }));
 }
 
@@ -79,6 +81,7 @@ export function questionsFor(regions: Pick<DomainRegion,'signals'>[]) {
 export const titles = {
   paired: '값과 조건', scale: '척도와 범례', audio: '표기와 듣기', sequence: '순서와 소속',
   matrix: '행과 열', dateRange: '적용 기간', clockTimes: '항목별 시각', linked: '입력과 결과',
+  inputResponse: '조작으로 확인한 입력 반응',
   graphicValue: '그림과 수치', bounds: '두 손잡이의 경계', history: '기간별 상태',
   mapPoints: '지점과 이동', dateParts: '나뉜 날짜 입력', countedList: '총수와 목록',
   playback: '재생 시간과 조작', copy: '값과 복사', quantities: '항목별 수량', liveResult: '조건과 결과',
@@ -96,6 +99,7 @@ export const titles = {
 } satisfies Record<keyof typeof questions, string>;
 
 export function locationLabel(region:DomainRegion, index:number) {
+  if (region.signals.includes('inputResponse')) return index ? `반응한 위치 ${index}` : '조작한 입력';
   if (region.basis==='graphicControl') return index ? '아이콘' : '버튼·링크 전체';
   if (region.basis==='labelControl') return index ? '함께 연결된 부분' : '선택 항목';
   if (region.signals.includes('cardCheckbox') || region.signals.includes('cardRadio')) return '선택 카드';

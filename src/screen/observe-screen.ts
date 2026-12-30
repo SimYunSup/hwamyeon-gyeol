@@ -41,7 +41,7 @@ export type Box = [x: number, y: number, width: number, height: number];
 export interface DomainRegion {
   box: Box;
   screen?: number;
-  signals: ('paired' | 'scale' | 'sequence' | 'matrix' | 'linked' | 'unclassified' |
+  signals: ('paired' | 'scale' | 'sequence' | 'matrix' | 'linked' | 'inputResponse' | 'unclassified' |
     'fields' | 'radio' | 'checkbox' | 'controls' | 'description' | 'audio' | 'choiceResult' | 'countedList' |
     'actionLimit' | 'actionScope' | 'cardCheckbox' | 'cardRadio' |
     'statusBanner' | 'imageComparison' | 'dimensionInput' | 'sliderInput' | 'exportResult' |

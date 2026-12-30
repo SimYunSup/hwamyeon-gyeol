@@ -163,24 +163,30 @@ async function exercise(page:Page, nodes:Control[], pair:Pair):Promise<InputChec
     const now=await state();
     return now && now.width===initial.width && now.height===initial.height && now.locked===initial.locked;
   };
-  async function edit(field:Control,n:number) {
-    // Editors may commit on a digit's keyup rather than input or blur.
+  async function edit(field:Control,n:number,peerBefore?:number) {
+    const peer=field===w?h:w;
+    await field.click(action);
     await field.press('ControlOrMeta+a',action);
     for (const digit of String(n)) await field.press(digit,action);
+    // Some editors debounce keyup and cancel the calculation on blur. Leave
+    // focus in place until the other field responds, then check blur handlers.
+    if (peerBefore!==undefined) await peer.evaluate(async (node,before)=>{
+      const deadline=performance.now()+1400;
+      while (node.isConnected && Number((node as HTMLInputElement).value)===before && performance.now()<deadline)
+        await new Promise<number>(requestAnimationFrame);
+    },peerBefore);
     await field.press('Tab',action);
-    // Include async change handlers, not just the first browser input event.
-    await page.evaluate(()=>new Promise<void>(resolve=>{
+    await peer.evaluate(async node=>{
       const end=performance.now()+180;
-      const check=()=>performance.now()>=end ? resolve() : requestAnimationFrame(check);
-      requestAnimationFrame(check);
-    }));
+      while (node.isConnected && performance.now()<end) await new Promise<number>(requestAnimationFrame);
+    });
   }
   const direction=async (axis:'width'|'height')=>{
     const field=pair[axis],other=axis==='width'?'height':'width';
-    await edit(nodes[field.index],field.next);
+    await edit(nodes[field.index],field.next,initial[other]);
     const changed=await state();
     if (!changed || changed[axis]!==field.next) return 'unknown';
-    await edit(nodes[field.index],field.initial);
+    await edit(nodes[field.index],field.initial,changed[other]===initial[other]?undefined:changed[other]);
     const reset=await state();
     if (!reset || reset.width!==initial.width || reset.height!==initial.height) return 'unknown';
     if (changed[other]===initial[other]) return 'free';

@@ -7,6 +7,7 @@ import type { Status } from '../screen/screen-review.ts';
 import { retentionFor, type Disposition } from '../screen/screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
+import { effectCount } from '../screen/input-checks.ts';
 import { readScreen, readScreens } from '../screen/screen-system.ts';
 import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eval.ts';
 import { discoveryReport } from './discovery-report.ts';
@@ -20,7 +21,7 @@ const usage = `node src/review/review.ts [SNAPSHOT.json | --url URL] [--out DIR]
   --viewport 390x844: 공개 화면을 이 크기의 CSS 픽셀로 관찰합니다. 기본 1365x900입니다.
   --max-screens N: 방문 한도입니다. 기본 100개 또는 지정 주소 수 중 큰 값입니다. 미방문 경로도 기록합니다.
   --hide-ads: --url 수집 시 명시된 광고 영역을 측정과 캡처에서 제외합니다.
-  --probe-inputs: --url의 공개 화면을 격리한 뒤 슬라이더와 숫자 입력, 너비·높이와 비율 잠금을 자동 조작하고 원상복구를 확인합니다.
+  --probe-inputs: 공개 화면을 격리하고 비율 잠금과 슬라이더 연동을 검사합니다. 나머지 숫자 입력은 값을 바꿔 다른 입력·출력의 반응과 원상복구를 확인합니다.
   --screen 이름=FILE: 저장한 관찰 기록을 비교하거나 --url 조사에 별도 상태를 추가합니다.
   --out DIR: 검토 저장 위치입니다. --url과 함께 지정하면 화면 조각을 포함한 screens.json도 보관합니다.
   --evidence-dir DIR: 저장된 관찰의 동작 기록이 참조하는 PNG를 해당 폴더에서만 읽어 로컬 보드에 표시합니다.
@@ -145,7 +146,9 @@ async function main() {
       if (values['probe-inputs']) {
         const checks=data.inputProbes?.flatMap(p=>p?.checks??[])??[];
         const verified=checks.filter(c=>c.status==='verified');
-        console.log(`입력 자동 검사 · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건`);
+        const directions=data.inputProbes?.reduce((sum,p)=>sum+effectCount(p),0)??0;
+        const stopped=data.inputProbes?.some(p=>p?.effects?.notRestored);
+        console.log(`입력 자동 검사 · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건 · 입력 반응 ${directions}개 방향${stopped?' · 복원 실패로 중단':''}`);
       }
     }
     const server = serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);

@@ -612,7 +612,7 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
   control('browseMode').disabled=!canBrowse;
   function openInventoryLink(){
     if (openRegion()) return true;
-    if(inputChecks && (location.hash==='#inputChecks'||/^#input-check-screen-\d+-result-\d+$/.test(location.hash))){
+    if(inputChecks && (location.hash==='#inputChecks'||/^#input-(?:check-screen-\d+-result-\d+|effects-\d+)$/.test(location.hash))){
       switchView('browse');
       inputChecks.open=true;
       const entry=get(location.hash.slice(1))??inputChecks;

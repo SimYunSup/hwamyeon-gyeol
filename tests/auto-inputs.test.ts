@@ -10,6 +10,7 @@ import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
 import {chromium,type Browser} from 'playwright';
 import {captureProbedPage} from '../src/screen/capture-screen.ts';
+import {discoveryRegions} from '../src/screen/domain-discovery.ts';
 import {compileScreen} from '../src/screen/screen-system.ts';
 import {surveyScreens} from '../src/screen/screen-survey.ts';
 import type {Snapshot} from '../src/screen/observe-screen.ts';
@@ -156,6 +157,100 @@ test('자체 PNG를 열고 같은 문서에서 편집 경로로 전환해도 원
   const check=s.inputProbes![0]!.checks[0];
   assert.deepEqual([check.kind,check.status,check.locked],['dimensionInput','verified',true]);
   assert(s.pieces!.some(p=>p.kind==='dimensionInput' && p.variant==='linked' && p.image));
+});
+
+test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분하고 모바일 보드에서 원본을 연다', async t=>{
+  const {url,requests}=await serve(t,{'/':`<h1>척도 변환</h1>
+    <input type="text" value="40.25"><input type="number" step="0.5" value="80.5">
+    <output>120.75 ms</output>
+    <script>
+      const [a,b]=document.querySelectorAll('input'),o=document.querySelector('output');
+      function update(){o.value=(+a.value + +b.value)+' ms';fetch('/save',{method:'POST'}).catch(()=>{});}
+      a.oninput=e=>{if(e.isTrusted){b.value=a.value*2;update()}};
+      b.onchange=e=>{if(e.isTrusted){a.value=b.value/2;update()}};
+    </script>`});
+  const dir=await mkdtemp(join(tmpdir(),'gyol-reactions-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {stdout}=await promisify(execFile)(process.execPath,['src/review/probe.ts',url,'--out',dir]);
+  assert.match(stdout,/입력 반응 4개 방향/);
+  assert.deepEqual(requests,['GET /']);
+  const data:Snapshot=JSON.parse(await readFile(join(dir,'1/screens.json'),'utf8'));
+  const effects=data.inputProbes![0]!.effects!;
+  assert.deepEqual(effects.nodes.map(n=>[n.kind,n.affects]),[
+    ['number',[1,2]],['number',[0,2]],['output',[]],
+  ]);
+  assert.doesNotMatch(JSON.stringify(effects),/40\\.25|80\\.5|120\\.75|ms/);
+  assert(!data.pieces?.some(p=>p.kind==='dimensionInput'||p.kind==='sliderInput'));
+  const measured=discoveryRegions(data).filter(r=>r.signals.includes('inputResponse'));
+  assert.deepEqual(measured.map(r=>r.targets),[[effects.nodes[1].box,effects.nodes[2].box],[effects.nodes[0].box,effects.nodes[2].box]]);
+  assert.match(measured[0].fact!,/서로 다른 두 값/);
+  const page=await browser.newPage({offline:true,viewport:{width:390,height:844}});
+  t.after(()=>page.close());page.setDefaultTimeout(3000);
+  await page.goto(pathToFileURL(join(dir,'index.html')).href);
+  await page.getByRole('link',{name:/입력 반응 보기/}).click();
+  const panel=page.locator('#input-effects-0');
+  assert.match(await panel.innerText(),/양방향 확인 · 2번/);
+  assert.match(await panel.innerText(),/바꾸면 3번이 반응/);
+  assert.equal(await panel.locator('img').count(),3);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await panel.getByRole('link',{name:'1번과 함께 바뀐 원본 보기'}).click();
+  await page.locator('#discovery[open] .structure-fact').filter({hasText:'서로 다른 두 값'}).waitFor();
+  assert.equal(new URL(page.url()).hash,`#region-${measured[0].id}`);
+  effects.nodes[0].affects=[0];
+  assert.throws(()=>compileScreen(data),/입력 자동 검사/);
+  effects.nodes[0].affects=[2];
+  assert.throws(()=>compileScreen(data),/입력 반응과 원본/);
+});
+
+test('같은 경고가 두 번 나타나도 관계로 세지 않고, 중간값의 양쪽과 출력 복원을 확인한다',async t=>{
+  const page=await open(t,`<input type="range" min="0" max="2" value="1">
+    <output>50%</output><output>0</output>
+    <input type="number" autocomplete="one-time-code" value="123456">
+    <input type="text" value="private">
+    <script>
+      const [slider,otp,note]=document.querySelectorAll('input');
+      const [result,flag]=document.querySelectorAll('output');
+      window.changes=[];
+      slider.oninput=e=>{
+        changes.push(slider.value);result.value=slider.value*50+'%';
+        flag.value=slider.value==='1'?'0':'1';
+      };
+      otp.oninput=note.oninput=()=>changes.push('unexpected');
+    </script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const effects=data.inputProbes![0]!.effects!;
+  assert.deepEqual(effects.nodes.map(n=>[n.kind,n.affects]),[['slider',[1]],['output',[]]]);
+  assert.deepEqual(await page.evaluate('changes'),['2','1','0','1']);
+  assert.deepEqual(await page.locator('output').allTextContents(),['50%','0']);
+});
+
+test('숫자 입력 하나만 있어도 일반 텍스트로 표시한 결과를 찾고 고정된 단위 예시는 제외한다',async t=>{
+  const page=await open(t,`<input type="number" value="8" min="0" max="10">
+    <div>4<span> rem</span></div><p>4 rem</p>
+    <script>const a=document.querySelector('input'),b=document.querySelector('div');
+    a.oninput=()=>b.firstChild.data=String(a.value/2);</script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const effects=data.inputProbes![0]!.effects!;
+  assert.deepEqual(effects.nodes.map(n=>[n.kind,n.affects]),[['number',[1]],['output',[]]]);
+  assert.equal(effects.nodes[1].box[1],Math.floor((await page.locator('div').boundingBox())!.y));
+  assert.equal(await page.locator('div').innerText(),'4 rem');
+});
+
+test('값을 돌려도 결과가 남으면 그 방향을 버리고 다음 입력은 건드리지 않는다',async t=>{
+  const page=await open(t,`<input type="number" value="5"><input type="number" value="9">
+    <output>10</output><script>
+      const [a,b]=document.querySelectorAll('input');
+      a.oninput=()=>{if(a.value!=='5')document.querySelector('output').value=a.value*2};
+      window.touched=false;b.oninput=()=>touched=true;
+    </script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const effects=data.inputProbes![0]!.effects!;
+  assert.deepEqual(effects.nodes,[]);
+  assert.deepEqual(effects.notRestored,data.variants.find(v=>v.role==='spinbutton')?.box);
+  assert.equal(effects.attempted,1);
+  assert.equal(await page.evaluate('touched'),false);
+  assert(!data.domainRegions?.some(r=>r.signals.includes('inputResponse')));
+  compileScreen(data);
 });
 
 test('여러 주소의 결과를 보드에 합쳐도 화면별 확인·가림을 보존하고 기본 조사에는 동작을 추가하지 않는다',async t=>{

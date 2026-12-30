@@ -1,5 +1,6 @@
 import type { Box, Snapshot } from './observe-screen.ts';
-import type { InputCheck, InputProbe } from './input-checks.ts';
+import { effectCount, type InputCheck, type InputProbe } from './input-checks.ts';
+import { regionImages } from './domain-discovery.ts';
 
 const names = { sliderInput: '슬라이더·숫자 입력', dimensionInput: '너비·높이 입력' } as const;
 const controls = {
@@ -23,19 +24,48 @@ const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<',
 const same = (left: Box, right: Box) => left.every((value, index) => value === right[index]);
 const screenOf = (screen?: number) => screen ?? 0;
 
-type Capture = { ref: string; label: string };
-function checkCaptures(snapshot: Snapshot, check: InputCheck, screen: number): Capture[] {
+type Images = ReadonlyMap<string,{ref:string}>;
+function checkCaptures(images: Images, check: InputCheck, screen: number) {
   const found = new Set<string>();
   return check.boxes.flatMap((box, index) => {
-    const domain = snapshot.domainCrops?.findIndex(item => screenOf(item.screen) === screen && same(item.box, box));
-    const piece = snapshot.pieces?.findIndex(item => screenOf(item.screen) === screen && item.image && item.box && same(item.box, box));
-    const variant = snapshot.variants.findIndex(item => screenOf(item.screen) === screen && item.image && item.box && same(item.box, box));
-    const ref = domain !== undefined && domain >= 0 ? `domain-${domain}` :
-      piece !== undefined && piece >= 0 ? `piece-${piece}` : variant >= 0 ? `variant-${variant}` : '';
+    const ref=images.get(`${screen+1}:${box}`)?.ref;
     if (!ref || found.has(ref)) return [];
     found.add(ref);
     return [{ref, label: `조작 전 원본 · ${controls[check.kind][index]}`}];
   });
+}
+
+function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:Images) {
+  if (!probe.effects) return '';
+  const {nodes,attempted,limited,notRestored}=probe.effects;
+  const labels={number:'숫자 칸',slider:'슬라이더',output:'결과 표시'};
+  const mutual=nodes.length>1 && nodes.every(node=>node.affects.length===nodes.length-1);
+  const rows=nodes.map(({box,kind,affects},i)=>{
+    const ref=images.get(`${screen+1}:${box}`)?.ref;
+    const region=affects.length ? snapshot.domainRegions?.findIndex(r=>screenOf(r.screen)===screen &&
+      r.signals.includes('inputResponse') && same(r.box,box)) : undefined;
+    const both=[],forward=[];
+    for (const target of affects) {
+      if (nodes[target].affects.includes(i)) both.push(target+1);
+      else forward.push(target+1);
+    }
+    return `<div class="effect-node">
+      <div class="effect-original">${ref?`<span data-capture="${ref}"></span>`:`<small>위치 ${box[0]}, ${box[1]}</small>`}</div>
+      <div><b>${i+1}. ${labels[kind]}</b>
+      ${!mutual && both.length?`<p>양방향 확인 · ${both.join(', ')}번</p>`:''}
+      ${forward.length?`<p>바꾸면 ${forward.join(', ')}번이 반응</p>`:''}
+      ${!affects.length?'<p>반응을 확인한 위치</p>':''}</div>
+      ${region!==undefined && region>=0?`<a href="#region-${region+1}">${i+1}번과 함께 바뀐 원본 보기</a>`:''}
+    </div>`;
+  }).join('');
+  return `<section class="input-effects" id="input-effects-${screen}" aria-labelledby="effects-title-${screen}">
+    <h3 id="effects-title-${screen}">입력 반응 · ${attempted}곳 조작 · ${effectCount(probe)}개 방향 확인</h3>
+    ${mutual?`<p><b>입력 ${nodes.length}곳 모두 양방향으로 연결됩니다.</b> 어느 한 곳에 서로 다른 두 값을 넣어도 나머지 ${nodes.length-1}곳이 따라 바뀌었고, 매번 처음 상태로 돌아왔습니다.</p>`:
+      nodes.length?'<p>아래 번호는 조작 전 원본입니다. 서로 다른 두 값을 넣고 매번 처음 상태로 돌렸습니다. 두 곳을 각각 바꿔 같은 관계를 확인한 경우에만 양방향으로 표시합니다.</p>':'<p>다른 입력이나 결과 표시가 일관되게 따라 바뀌는지 확인하지 못했습니다.</p>'}
+    ${notRestored?'<p class="effect-stop">처음 상태로 복원하지 못해 이 화면의 추가 조작을 중단했습니다. 실패한 조작은 집계에서 제외했습니다.</p>':''}
+    ${limited?'<p>검사 한도에 도달해 일부 위치는 확인하지 않았습니다.</p>':''}
+    ${rows}
+  </section>`;
 }
 
 function scope(probe: InputProbe | null | undefined) {
@@ -44,13 +74,16 @@ function scope(probe: InputProbe | null | undefined) {
   if (probe.skipped === 'foreground') return '전경 화면 제약 · 입력 조작 제외';
   if (probe.skipped === 'interrupted') return '수집 중단 · 이후 입력 조작 제외';
   if (probe.sample === 'unavailable') return '오프라인 예제 이미지를 열지 못해 입력 조작 제외';
-  if (!probe.checks.length) return '자동 조작 대상 없음';
+  if (!probe.checks.length && !probe.effects) return '자동 조작 대상 없음';
   return '';
 }
 
 export function inputCheckPanel(snapshot: Snapshot): string {
   const probes = snapshot.inputProbes;
   if (!probes) return '';
+  const images=regionImages(snapshot);
+  const directions=probes.reduce((sum,p)=>sum+effectCount(p),0);
+  const stopped=probes.some(p=>p?.effects?.notRestored);
   const all = probes.flatMap(probe => probe?.checks ?? []);
   const verified = all.filter(check => check.status === 'verified').length;
   const uncertain = all.filter(check => ['oneWay', 'independent', 'ambiguous', 'notRestored'].includes(check.status)).length;
@@ -70,7 +103,7 @@ export function inputCheckPanel(snapshot: Snapshot): string {
       const repeat=check.status==='verified' && shown.has(check.kind);
       if (check.status==='verified') shown.add(check.kind);
       const id = `input-check-screen-${screen}-result-${index}`;
-      const image = check.status === 'verified' ? checkCaptures(snapshot, check, screen) : [];
+      const image = check.status === 'verified' ? checkCaptures(images, check, screen) : [];
       const figures = image.map(({ref, label}) =>
         `<figure><span data-capture="${ref}"></span><figcaption>${label}</figcaption></figure>`).join('');
       const demo = !repeat && runnable.has(`${screen}:${check.kind}`) && check.status === 'verified'
@@ -86,16 +119,17 @@ export function inputCheckPanel(snapshot: Snapshot): string {
       </li>`;
     }).join('');
     return `<details class="input-check-screen" data-input-screen="${screen}">
-      <summary><b><bdi>${escape(label)}</bdi></b><span>${note || `검증 ${count}건 · 미확인 ${checks.length - count - checks.filter(check => check.status === 'limit').length}건${checks.some(check => check.status === 'limit') ? ' · 추가 대상 미시도' : ''}`}</span></summary>
+      <summary><b><bdi>${escape(label)}</bdi></b><span>${note || `조합 검증 ${count}건 · 미확인 ${checks.length - count - checks.filter(check => check.status === 'limit').length}건${checks.some(check => check.status === 'limit') ? ' · 추가 대상 미시도' : ''}`}${probe?.effects?` · 입력 반응 ${effectCount(probe)}개 방향`:''}${probe?.effects?.notRestored?' · 복원 실패':''}</span></summary>
       ${probe?.sample==='loaded'?'<p>하네스가 만든 1,200 × 800 PNG를 네트워크 차단 후 열었습니다.</p>':''}
       ${entries ? `<ul>${entries}</ul>` : ''}
+      ${probe?effectPanel(snapshot,probe,screen,images):''}
     </details>`;
   }).join('');
   return `<details id="inputChecks" class="input-checks" aria-labelledby="inputChecksTitle">
     <summary><strong id="inputChecksTitle">자동 입력 검증</strong>
-      <span>조작 검증 ${verified}건 · 시도 후 미확인 ${uncertain}건${notRestored ? ` (복원 실패 ${notRestored}건 포함)` : ''}${unavailable ? ` · 조작 미확인 ${unavailable}건` : ''}${limited ? ` · 추가 대상 미시도 ${limited}건` : ''}</span></summary>
+      <span>조작 검증 ${verified}건 · 시도 후 미확인 ${uncertain}건${notRestored ? ` (복원 실패 ${notRestored}건 포함)` : ''}${unavailable ? ` · 조작 미확인 ${unavailable}건` : ''}${limited ? ` · 추가 대상 미시도 ${limited}건` : ''}${directions?` · 입력 반응 ${directions}개 방향`:''}${stopped?' · 입력 반응 검사 중 복원 실패':''}</span></summary>
     <div class="input-check-body">
-      <p>조작 전 구조로 추정한 입력 ${staticCount}곳. 하네스가 네트워크를 끊고 양쪽을 조작한 뒤 시작 상태까지 복원한 경우만 검증으로 셉니다. 저장이나 공용화 승인과는 별개입니다.</p>
+      <p>조작 전 구조로 추정한 입력 ${staticCount}곳. 네트워크를 끊고 조작한 뒤 시작 상태까지 복원한 경우만 셉니다. 입력 반응은 확인한 변화의 방향이며, 새 컴포넌트나 공용화 승인을 뜻하지 않습니다.</p>
       ${rows || '<p>입력 검증 기록이 있는 화면이 없습니다.</p>'}
     </div>
   </details>`;

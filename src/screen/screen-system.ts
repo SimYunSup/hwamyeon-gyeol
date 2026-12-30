@@ -19,6 +19,7 @@ import { mountTransitionProof, transitionImages } from './transition-proof.ts';
 import { research as studies, researchFor } from './ux-research.ts';
 import { surveyPanel } from './survey-panel.ts';
 import { inputCheckPanel } from './input-check-panel.ts';
+import { maxEffectNodes, maxEffectSources } from './input-checks.ts';
 import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
@@ -162,6 +163,31 @@ function validate(s: Snapshot) {
           (restricted.has(screen) && probe.skipped!=='structureOnly') ||
           (probe.skipped==='structureOnly' && probe.sample!==undefined) ||
           (probe.skipped && probe.skipped!=='interrupted' && probe.checks.length)) throw invalid();
+      if (probe.effects!==undefined) {
+        const effects=probe.effects;
+        if (!effects || probe.skipped || probe.sample==='unavailable' || s.surfaceLimits?.[screen] ||
+            probe.checks.some(c=>c?.status==='notRestored') ||
+            !Number.isSafeInteger(effects.attempted) || effects.attempted<0 || effects.attempted>maxEffectSources ||
+            !Array.isArray(effects.nodes) || effects.nodes.length>maxEffectNodes ||
+            (effects.limited!==undefined && effects.limited!==true) ||
+            (effects.notRestored!==undefined && !validBox(effects.notRestored))) throw invalid();
+        const positions=new Set<string>(), linked=new Set<number>();
+        let sources=0;
+        for (const [id,node] of effects.nodes.entries()) {
+          if (!node || !validBox(node.box) || positions.has(String(node.box)) ||
+              !['number','slider','output'].includes(node.kind) || !Array.isArray(node.affects) ||
+              new Set(node.affects).size!==node.affects.length ||
+              node.affects.some(i=>!Number.isSafeInteger(i) || i===id || i<0 || i>=effects.nodes.length)) throw invalid();
+          positions.add(String(node.box));
+          if (node.affects.length) {
+            if (node.kind==='output') throw invalid();
+            sources++;
+            linked.add(id);
+            for (const i of node.affects) linked.add(i);
+          }
+        }
+        if (linked.size!==effects.nodes.length || sources+Number(!!effects.notRestored)>effects.attempted) throw invalid();
+      }
       for (const check of probe.checks) {
         if (!check || !['sliderInput','dimensionInput'].includes(check.kind) ||
             !['verified','oneWay','independent','ambiguous','unavailable','notRestored','limit'].includes(check.status) ||
@@ -220,6 +246,14 @@ function validate(s: Snapshot) {
           new Set(region.signals).size !== region.signals.length)
         throw Error('서비스 조사 영역의 위치·단서가 잘못되었습니다.');
       const {basis,signals,targets}=region;
+      if (signals.includes('inputResponse')) {
+        const nodes=s.inputProbes?.[region.screen??0]?.effects?.nodes;
+        const source=nodes?.find(n=>String(n.box)===String(region.box));
+        if (!nodes || !source || signals.length!==1 || !targets || targets.length!==region.count ||
+            source.affects.length!==targets.length ||
+            source.affects.some((id,i)=>String(nodes[id].box)!==String(targets[i])))
+          throw Error('입력 반응과 원본 위치가 일치하지 않습니다.');
+      }
       const action = signals.includes('actionLimit') || signals.includes('actionScope');
       if (basis !== undefined || action) {
         if (typeof basis!=='string' || !Object.hasOwn(structures,basis) ||

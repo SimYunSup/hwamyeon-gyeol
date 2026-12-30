@@ -2,12 +2,13 @@ import type { ElementHandle, Page } from 'playwright';
 import { action, interactionFailure, reachable } from './input-gesture.ts';
 import { probeDimensions } from './dimension-probe.ts';
 import type { InputCheck, InputProbe } from './input-checks.ts';
-import type { Snapshot } from './observe-screen.ts';
+import { discoverInputEffects } from './input-effects.ts';
+import type { Box, Snapshot } from './observe-screen.ts';
 import { watchSliderInputs } from './slider-observation.ts';
 
 const maxTracks = 32;
 
-async function probeSliders(page: Page): Promise<InputCheck[]> {
+async function probeSliders(page: Page, reserved: Box[]): Promise<InputCheck[]> {
   const checks: InputCheck[] = [];
   const kind = 'sliderInput';
   if (!await page.locator('input[type=range],[role=slider]').count()) return checks;
@@ -39,6 +40,7 @@ async function probeSliders(page: Page): Promise<InputCheck[]> {
         check.status = forward.linked.length ? 'ambiguous' : 'independent';
         // Pick by observed causality, never by order, label, equality alone
         // or a nearest-neighbour guess. Do not write to multiple followers.
+        if (forward.linked.length>1) for (const field of forward.linked) reserved.push(field.box);
         if (forward.linked.length===1) {
           const source=forward.linked[0];
           const field=controls[source.index];
@@ -85,7 +87,25 @@ export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputPro
   if (sample==='unavailable') return;
   try {
     result.checks=await probeDimensions(page);
-    if (!result.checks.some(c=>c.status==='notRestored')) result.checks.push(...await probeSliders(page));
+    const reserved:Box[]=[];
+    if (result.checks.at(-1)?.status!=='notRestored') result.checks.push(...await probeSliders(page,reserved));
+    if (!result.checks.some(c=>c.status==='notRestored'||c.status==='limit')) {
+      for (const check of result.checks) {
+        // A slider can update a readout even if an unrelated numeric input
+        // happened to start with the same value.
+        if (check.kind==='sliderInput' && check.status==='independent') continue;
+        reserved.push(...check.boxes);
+      }
+      const effects=await discoverInputEffects(page,reserved);
+      if (effects) {
+        result.effects=effects;
+        for (const {box,affects} of effects.nodes) {
+          if (!affects.length) continue;
+          const targets=affects.map(id=>effects.nodes[id].box);
+          (snapshot.domainRegions??=[]).push({box,targets,signals:['inputResponse'],count:targets.length});
+        }
+      }
+    }
   } catch (error) {
     if (!interactionFailure(error)) throw error;
     result.skipped='interrupted';

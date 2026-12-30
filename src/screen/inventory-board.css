@@ -55,8 +55,25 @@
 .input-check-images figure span {display:grid;place-items:center;min-width:0;min-height:50px}
 .input-check-images img {display:block;max-width:100%;max-height:140px;object-fit:contain}
 .input-check-images figcaption,.input-check-images small {font-size:12px;color:var(--sub)}
+.input-effects {padding:14px 0 4px;border-top:1px solid var(--line);scroll-margin-top:calc(var(--bar) + 14px)}
+.input-effects h3 {font-size:15px;margin:0}
+.input-effects p {font-size:13px;color:var(--sub);line-height:1.6;margin:5px 0 10px}
+.input-effects .effect-stop {color:#8d2d21}
+.effect-node {display:grid;grid-template-columns:minmax(120px,26%) 1fr auto;align-items:center;gap:10px 18px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.effect-node p {margin:2px 0 0;overflow-wrap:anywhere}
+.effect-node a {font-size:13px;color:var(--accent);text-underline-offset:3px}
+.effect-original {min-width:0;text-align:center;background:var(--paper);padding:8px;border-radius:4px}
+.effect-original img {max-width:100%;max-height:90px;vertical-align:middle}
+@media(max-width:840px){
+  .effect-node {grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:6px 12px}
+  .effect-original {grid-row:span 2}
+  .effect-node a {grid-column:2}
+}
 @media(max-width:640px){
   #inputChecks>summary,.input-check-body {padding-inline:12px}
+  .effect-node {grid-template-columns:minmax(0,1fr) auto}
+  .effect-original {grid-column:1/-1;grid-row:auto}
+  .effect-node a {max-width:44vw}
   .input-check-result a {width:100%;margin-left:0}
   .input-check-images figure {max-width:100%;flex:1 1 140px}
 }

@@ -47,6 +47,33 @@ test('both dimensions really respond in both directions under a lock and remain 
   assert.equal(await page.getByLabel('DPI').inputValue(), '72');
 });
 
+test('포커스가 빠지면 취소되는 지연 계산도 두 방향과 잠금 해제를 따로 검증한다', async t => {
+  // This exercises the browser's actual focus/keyup order; a mocked clock
+  // would also stop the animation frames on which the probe observes changes.
+  const page=await browserPage(t,`<h1>편집</h1>
+    <label>너비<input type="number" value="1200"></label>
+    <label>높이<input type="number" value="800"></label>
+    <label><input type="checkbox" checked>비율 고정</label>
+    <script>
+      const [w,h,lock]=document.querySelectorAll('input');
+      for (const [a,b,scale] of [[w,h,2/3],[h,w,3/2]]) {
+        let timer;
+        a.onblur=()=>clearTimeout(timer);
+        a.onkeyup=e=>{
+          if (!/^\\d$/.test(e.key)) return;
+          clearTimeout(timer);
+          if (lock.checked) timer=setTimeout(()=>b.value=Math.round(a.value*scale),260);
+        };
+      }
+    </script>`);
+  const [check]=await probeDimensions(page);
+  assert.equal(check.status,'verified');
+  assert.equal(check.locked,true);
+  assert.equal(await page.getByLabel('너비').inputValue(),'1200');
+  assert.equal(await page.getByLabel('높이').inputValue(),'800');
+  assert.equal(await page.getByLabel('비율 고정').isChecked(),true);
+});
+
 test('initially unlocked state and semantic custom lock button are discovered from behavior', async t => {
   const page = await browserPage(t, pageBody('<button id="lock" title="Keep aspect ratio" type="button" aria-pressed="false">Lock</button>'));
   const checks = await probeDimensions(page);

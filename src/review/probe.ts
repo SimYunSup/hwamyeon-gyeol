@@ -4,17 +4,19 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { surveyScreens } from '../screen/screen-survey.ts';
 import { compileScreen, renderBoard } from '../screen/screen-system.ts';
-import type { InputProbe } from '../screen/input-checks.ts';
+import { effectCount, type InputProbe } from '../screen/input-checks.ts';
+import { regionImages } from '../screen/domain-discovery.ts';
 import { brandReview } from './brand.ts';
 
 const usage='npm run probe -- URL [URL ...] [--out DIR] [--viewport 390x844] [--hide-ads]';
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-type Result={host:string; path?:string; topic?:string; probe?:InputProbe; issue?:string; preview?:string};
+type Result={host:string; route?:string; path?:string; topic?:string; probe?:InputProbe; issue?:string; preview?:string};
 
 function index(results:Result[]) {
   const totals=results.flatMap(r=>r.probe?.checks??[]).filter(c=>c.status==='verified');
   const dimensions=totals.filter(c=>c.kind==='dimensionInput').length;
-  const rows=results.map(({host,path,topic,probe,issue,preview},i)=>{
+  const responses=results.reduce((sum,r)=>sum+effectCount(r.probe),0);
+  const rows=results.map(({host,route,path,topic,probe,issue,preview},i)=>{
     const confirmed=probe?.checks.filter(c=>c.status==='verified')??[];
     const count=confirmed.length;
     const size=confirmed.filter(c=>c.kind==='dimensionInput').length;
@@ -28,20 +30,27 @@ function index(results:Result[]) {
     if (count>size) messages.push(`슬라이더와 숫자 ${count-size}쌍`);
     const uncertain=probe?.checks.filter(c=>c.status!=='limit'&&c.status!=='verified').length??0;
     if (uncertain) messages.push(`미확인 ${uncertain}건`);
-    if (probe?.checks.some(c=>c.status==='notRestored')) messages.push('원상복구 실패로 중단');
-    if (probe?.checks.some(c=>c.status==='limit')) messages.push('일부 한도 초과');
+    const directions=effectCount(probe);
+    const nodes=probe?.effects?.nodes;
+    if (directions && nodes?.every(n=>n.affects.length===nodes.length-1)) messages.push(`입력 ${nodes.length}곳 모두 양방향 연동`);
+    else if (directions) messages.push(`입력 반응 ${directions}개 방향`);
+    else if (probe?.effects?.attempted) messages.push(`추가 입력 ${probe.effects.attempted}곳에서 반응 미확인`);
+    if (probe?.effects?.notRestored || probe?.checks.some(c=>c.status==='notRestored')) messages.push('원상복구 실패로 중단');
+    if (probe?.effects?.limited || probe?.checks.some(c=>c.status==='limit')) messages.push('일부 한도 초과');
     if (!messages.length) messages.push('조작할 수 있는 입력 조합을 찾지 못함');
     return `<article><div><small>${i+1} / ${results.length}</small><h2>${escape(host)}</h2>
-      <p class="${count?'ok':''}">${messages.join(' · ')}</p>
+      ${route && route!=='/'?`<small>${escape(route)}</small>`:''}
+      <p class="${count||directions?'ok':''}">${messages.join(' · ')}</p>
       ${probe?.structural!==undefined?`<small>조작 전 구조 추정 ${probe.structural}곳</small>`:''}</div>
       ${preview?`<a class="preview" href="${path}${topic}"><img src="${preview}" alt="자동 검사 전 원본"></a>`:'<span></span>'}
-      ${path?`<a class="open" href="${path}${topic}">${count?'컴포넌트와 근거':'검사 내역'} 보기 ↗</a>`:''}</article>`;
+      ${path?`<div style="display:grid;gap:8px">${count||!directions?`<a class="open" href="${path}${topic}">${count?'컴포넌트와 근거':'검사 내역'} 보기 ↗</a>`:''}
+        ${directions?`<a class="open" href="${path}#input-effects-0">입력 반응 보기 ↗</a>`:''}</div>`:''}</article>`;
   }).join('');
   return brandReview(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>화면결 · 입력 자동 검사</title><!-- brand-style -->
     <style>*{box-sizing:border-box}body{margin:0;background:#f6f8fb;color:#1d2838;font:16px/1.5 var(--font-ui);word-break:keep-all;overflow-wrap:anywhere}header{background:white;border-bottom:1px solid #dae2ec}header>div,main{width:min(92vw,1050px);margin:auto}header>div{display:flex;align-items:center;gap:18px;padding:16px 0;color:#50637a}main{padding:32px 0}h1{font-size:clamp(22px,3vw,32px);line-height:1.35;margin:0;letter-spacing:-.04em}h2{font-size:19px;margin:3px 0}p{color:#465c74;margin:6px 0}main>p{margin:12px 0 24px}article{display:grid;grid-template-columns:minmax(0,1fr) 33% 180px;gap:18px;align-items:center;border:1px solid #dce5ee;background:white;border-radius:13px;padding:18px 22px;margin:12px 0}small{color:#536a85}a{color:#165798;text-underline-offset:4px}.open{justify-self:end;font-weight:700}.preview{display:grid;place-items:center;background:#f5f7f9;padding:10px;border-radius:9px}.preview img{max-width:100%;max-height:116px}.ok{color:#03604e;font-weight:700}@media(max-width:700px){article{grid-template-columns:100%;gap:10px;padding:16px}.open{justify-self:start}article>span{display:none}}</style></head>
     <body><header><div><span class="wordmark"><!-- wordmark --></span>입력 자동 검사</div></header><main>
-    <h1>비율 잠금 ${dimensions}곳 · 슬라이더와 숫자 ${totals.length-dimensions}쌍 확인</h1>
-    <p>주소 ${results.length}개를 각각 새 브라우저에서 조사했습니다. 네트워크를 끊고 양쪽을 바꾼 뒤 원래 상태로 돌린 경우만 셉니다. 확인한 위치 수이며 전체 화면의 검출률은 아닙니다.</p>${rows}</main></body></html>`);
+    <h1>비율 잠금 ${dimensions}곳 · 슬라이더와 숫자 ${totals.length-dimensions}쌍 확인${responses?` · 입력 반응 ${responses}개 방향`:''}</h1>
+    <p>주소 ${results.length}개를 각각 새 브라우저에서 조사했습니다. 네트워크를 끊고 조작한 뒤 원래 상태로 돌린 경우만 셉니다. 입력 반응은 바꾼 곳에서 따라 바뀐 곳으로 한 방향씩 세며, 새 컴포넌트 수나 검출률이 아닙니다.</p>${rows}</main></body></html>`);
 }
 
 async function run() {
@@ -77,9 +86,12 @@ async function run() {
       mkdirSync(dir,{recursive:true});
       writeFileSync(join(dir,'screens.json'),JSON.stringify(data),{mode:0o600});
       writeFileSync(join(dir,'index.html'),board.html,{mode:0o600});
-      results[i]={host,probe,path:`${i+1}/index.html`,topic:first?`#component-${first.kind}`:'#inputChecks',preview:first?.image};
+      const source=probe.effects?.nodes.find(node=>node.affects.length);
+      const preview=first?.image??(source?regionImages(data).get(`1:${source.box}`)?.image:undefined);
+      results[i]={host,route:data.survey?.pages[0].name,probe,path:`${i+1}/index.html`,preview,
+        topic:first?`#component-${first.kind}`:source?'#input-effects-0':'#inputChecks'};
       const verified=probe.checks.filter(c=>c.status==='verified');
-      console.log(`${host} · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인`);
+      console.log(`${host} · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 입력 반응 ${effectCount(probe)}개 방향${probe.effects?.notRestored?' · 복원 실패로 중단':''}`);
     }
   }
   await Promise.all(Array.from({length:Math.min(3,urls.length)},next));
