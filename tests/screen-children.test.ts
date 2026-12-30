@@ -78,7 +78,7 @@ test('전체 목록은 화면 한 곳에만 있는 역할과 조합 내부 동�
     { name: '메뉴', snapshot: capture },
     { name: '상세', snapshot: detail },
   ])));
-  execFileSync(process.execPath, [join(import.meta.dirname, '../src/screen/screen-system.ts'), source, dir]);
+  execFileSync(process.execPath, [join(import.meta.dirname, '../src/cli/hwamyeon-gyeol.ts'), 'review', source, '--static', '--out', dir]);
   const { screens } = JSON.parse(readFileSync(join(dir, 'inventory.json'), 'utf8'));
   assert.deepEqual(screens[0].variants.button, [2]);
   assert.deepEqual(screens[0].linkGroups, { internal: [0], command: [0] });

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const cli = fileURLToPath(new URL('../src/review/review-board.ts', import.meta.url));
+const cli = fileURLToPath(new URL('../src/cli/hwamyeon-gyeol.ts', import.meta.url));
 type ReviewFixture = {
   title: string;
   capture: string;
@@ -45,7 +45,7 @@ function setup(t: TestContext) {
     svg: () => readFileSync(join(dir, 'out.svg'), 'utf8'),
     run: () => {
       writeFileSync(join(dir, 'input.json'), JSON.stringify(data));
-      return spawnSync(process.execPath, [cli, 'input.json', 'out.svg'], { cwd: dir, encoding: 'utf8' });
+      return spawnSync(process.execPath, [cli, 'svg', 'input.json', 'out.svg'], { cwd: dir, encoding: 'utf8' });
     },
   };
 }

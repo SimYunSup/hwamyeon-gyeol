@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Run in a trusted product checkout whose TypeScript compiler is installed locally.
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -15,15 +14,16 @@ const git = (...args: string[]) =>
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 16 * 1024 * 1024,
   });
-try {
+export function compareConsumers(args: string[]) {
   const { positionals, values } = parseArgs({
+    args,
     allowPositionals: true,
     options: { module: { type: 'string' }, export: { type: 'string', default: 'default' } },
   });
   const [base, head, ...paths] = positionals;
   if (!base || !head || !values.module || !values.export || !paths.length)
     throw Error(
-      'usage (product root): node src/cli/compare-consumers.ts BASE HEAD --module exact/import [--export default|Name] path.tsx ...',
+      'usage (product root): hwamyeon-gyeol consumers BASE HEAD --module exact/import [--export default|Name] path.tsx ...',
     );
   if (git('rev-parse', '--show-prefix').trim()) throw Error('run in product root');
   if (
@@ -129,8 +129,4 @@ try {
       2,
     ),
   );
-} catch (error) {
-  const stderr = error instanceof Error && 'stderr' in error ? error.stderr : undefined;
-  console.error(stderr?.toString().trim() || (error instanceof Error ? error.message : String(error)));
-  process.exitCode = 2;
 }

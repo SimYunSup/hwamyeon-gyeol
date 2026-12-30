@@ -362,42 +362,68 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
   const choices=get('componentSelect') as HTMLSelectElement;
   const templates=Array.from(document.querySelectorAll<HTMLTemplateElement>('template[data-component]'));
   let active='',drawEvidence=()=>{};
-  function present(visible:Map<string,Observation[]>){
-    const items=templates.filter(t=>visible.has(t.dataset.component!));
+  function present(visible:Map<string,Observation[]>, q:string, scope:string){
+    // A proposed composition is not another captured piece or an approval vote.
+    let proposals=0;
+    const items=templates.filter(t=>{
+      const {screen,title,label}=t.dataset;
+      if(screen===undefined)return visible.has(t.dataset.component!);
+      if(selected || category && category!=='데이터 입력' || scope && scope!==screen)return false;
+      if(q && !`${title} ${label} ${screens[Number(screen)]} 데이터 입력 자동 설계안`.toLowerCase().includes(q))return false;
+      proposals++;
+      return true;
+    });
     panel.hidden=get('seeOriginals').hidden=get('observations').hidden=!items.length;
     get('inventoryTitleMain').textContent=items.length?'컴포넌트':'원본 표본';
     menu.replaceChildren();choices.replaceChildren();
-    if(!items.length){sheet.replaceChildren();drawEvidence=()=>{};return}
+    if(!items.length){sheet.replaceChildren();drawEvidence=()=>{};return 0}
     function select(template:HTMLTemplateElement){
       const kind=template.dataset.component!;
-      const family=families.find(f=>f.kind===kind)!;
-      const samples=visible.get(kind)!;
+      const screen=template.dataset.screen;
       choices.value=active=kind;
       for(const item of menu.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item.value===kind));
       get('componentTitle').textContent=template.dataset.title!;
-      get('componentCaption').textContent=`${family.name} · 구현 예시`;
-      const shot=samples.find(s=>captured(s))??samples[0];
       const open=control('componentSamples');
-      const count=new Set(samples.map(s=>s.screen)).size;
-      open.textContent=`원본 보기 · ${count}곳`;
-      open.onclick=()=>show(family,samples,shot);
       if(sheet.dataset.kind!==kind||!sheet.childElementCount){
         sheet.dataset.kind=kind;
         sheet.replaceChildren(template.content.cloneNode(true));
         mountExample!(sheet,kind);
       }
-      drawEvidence=()=>evidenceFor(family,samples);
-      drawEvidence();
+      if(screen!==undefined){
+        get('componentCaption').textContent=`${template.dataset.label} · ${screens[Number(screen)]}`;
+        open.removeAttribute('aria-haspopup');
+        open.textContent='검증 원본 보기';
+        open.onclick=()=>{
+          const hash=`#input-effects-${screen}`;
+          if(location.hash===hash)openInventoryLink();
+          else location.hash=hash;
+        };
+        const evidence=sheet.querySelector('.composition-evidence');
+        if(evidence)get('componentEvidence').replaceChildren(evidence);
+        drawEvidence=()=>{};
+      }else{
+        const family=families.find(f=>f.kind===kind)!;
+        const samples=visible.get(kind)!;
+        const shot=samples.find(s=>captured(s))??samples[0];
+        get('componentCaption').textContent=`${family.name} · 구현 예시`;
+        open.setAttribute('aria-haspopup','dialog');
+        open.textContent=`원본 보기 · ${new Set(samples.map(s=>s.screen)).size}곳`;
+        open.onclick=()=>show(family,samples,shot);
+        drawEvidence=()=>evidenceFor(family,samples);
+        drawEvidence();
+      }
     }
     items.forEach(t=>{
       const id=t.dataset.component!, label=t.dataset.title!;
       const b=document.createElement('button');
       b.value=id;b.textContent=label;
+      if(t.dataset.screen!==undefined)b.append(text('small','자동 설계'));
       b.onclick=()=>{select(t);panel.scrollIntoView({block:'start'})};
-      menu.append(b);choices.add(new Option(label,id));
+      menu.append(b);choices.add(new Option(t.dataset.screen!==undefined?`${label} · 자동 설계`:label,id));
     });
     choices.onchange=()=>select(items[choices.selectedIndex]);
     select(items.find(t=>t.dataset.component===active)??items[0]);
+    return proposals;
   }
   function evidenceFor(family:ComponentFamily,samples:Observation[]){
     const area=get('componentEvidence');
@@ -545,13 +571,14 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
       note.hidden ||= !!category && category!=='내비게이션';
       list.after(note);
     }
-    present(displayed);
+    const proposals=present(displayed,q,scope);
     get('inventoryAll').setAttribute('aria-pressed',String(!category));
     get('inventoryAll').querySelector('b')!.textContent=String(available);
     get('inventoryCount').textContent=total||!locations
       ? `구성 ${total}종 · 표본 ${observations}개`
       : `원본에서 확인할 관계 ${locations}곳`;
-    get('inventoryEmpty').hidden=!!(total||locations);
+    if(proposals)get('inventoryCount').append(` · 자동 설계안 ${proposals}개`);
+    get('inventoryEmpty').hidden=!!(total||locations||proposals);
     if(discovery&&q&&locations&&!total)discovery.open=true;
   }
   function filter(group='',kind=''){
@@ -612,7 +639,7 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
   control('browseMode').disabled=!canBrowse;
   function openInventoryLink(){
     if (openRegion()) return true;
-    if(inputChecks && (location.hash==='#inputChecks'||/^#input-(?:check-screen-\d+-result-\d+|effects-\d+)$/.test(location.hash))){
+    if(inputChecks && (location.hash==='#inputChecks'||/^#input-(?:check-screen-\d+-result-\d+|effects-\d+(?:-\d+)?)$/.test(location.hash))){
       switchView('browse');
       inputChecks.open=true;
       const entry=get(location.hash.slice(1))??inputChecks;
@@ -624,7 +651,9 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
     const role=location.hash.match(/^#component-([a-zA-Z][a-zA-Z0-9]*)$/)?.[1];
     if(role&&templates.some(t=>t.dataset.component===role)){
       source.value=search.value='';active=role;
-      switchView('browse');filter();return true;
+      switchView('browse');filter();
+      panel.scrollIntoView({block:'start'});
+      return true;
     }
     if(location.hash==='#observations'){
       switchView('browse');

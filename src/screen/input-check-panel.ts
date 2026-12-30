@@ -1,6 +1,7 @@
 import type { Box, Snapshot } from './observe-screen.ts';
-import { effectCount, type InputCheck, type InputProbe } from './input-checks.ts';
+import { effectCount, generatedFact, generatedTogether, restoreSummary, type InputCheck, type InputProbe } from './input-checks.ts';
 import { regionImages } from './domain-discovery.ts';
+import { inputDesigns, type InputDesign } from './input-design.ts';
 
 const names = { sliderInput: '슬라이더·숫자 입력', dimensionInput: '너비·높이 입력' } as const;
 const controls = {
@@ -35,34 +36,41 @@ function checkCaptures(images: Images, check: InputCheck, screen: number) {
   });
 }
 
-function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:Images) {
+function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:Images, designs:InputDesign[]) {
   if (!probe.effects) return '';
-  const {nodes,attempted,limited,notRestored}=probe.effects;
-  const labels={number:'숫자 칸',slider:'슬라이더',output:'결과 표시'};
+  const effects=probe.effects;
+  const {nodes,attempted,limited,notRestored}=effects;
+  const together=generatedTogether(probe);
+  const labels={number:'숫자 칸',slider:'슬라이더',output:'결과 표시',code:'CSS 코드',preview:'미리보기'};
   const mutual=nodes.length>1 && nodes.every(node=>node.affects.length===nodes.length-1);
   const rows=nodes.map(({box,kind,affects},i)=>{
     const ref=images.get(`${screen+1}:${box}`)?.ref;
     const region=affects.length ? snapshot.domainRegions?.findIndex(r=>screenOf(r.screen)===screen &&
       r.signals.includes('inputResponse') && same(r.box,box)) : undefined;
+    const generation=affects.length?generatedFact(effects,i):'';
     const both=[],forward=[];
     for (const target of affects) {
       if (nodes[target].affects.includes(i)) both.push(target+1);
       else forward.push(target+1);
     }
-    return `<div class="effect-node">
+    return `<div class="effect-node" id="input-effects-${screen}-${i}">
       <div class="effect-original">${ref?`<span data-capture="${ref}"></span>`:`<small>위치 ${box[0]}, ${box[1]}</small>`}</div>
       <div><b>${i+1}. ${labels[kind]}</b>
+      ${generation?`<p class="effect-generation">${generation}</p>`:''}
       ${!mutual && both.length?`<p>양방향 확인 · ${both.join(', ')}번</p>`:''}
       ${forward.length?`<p>바꾸면 ${forward.join(', ')}번이 반응</p>`:''}
-      ${!affects.length?'<p>반응을 확인한 위치</p>':''}</div>
+      ${!affects.length?`<p>${nodes.flatMap((node,j)=>node.affects.includes(i)?[j+1]:[]).join(', ')}번 입력에 반응</p>`:''}</div>
       ${region!==undefined && region>=0?`<a href="#region-${region+1}">${i+1}번과 함께 바뀐 원본 보기</a>`:''}
     </div>`;
   }).join('');
   return `<section class="input-effects" id="input-effects-${screen}" aria-labelledby="effects-title-${screen}">
     <h3 id="effects-title-${screen}">입력 반응 · ${attempted}곳 조작 · ${effectCount(probe)}개 방향 확인</h3>
+    ${designs.filter(d=>d.screen===screen).map(d=>`<a class="effect-design" href="#component-${d.id}">${d.title} 설계안 보기 · ${d.label}</a>`).join('')}
+    ${together?`<p class="effect-generation">입력 ${together}곳에서 CSS 코드와 미리보기가 함께 바뀌었습니다. 생성된 코드를 따로 실행해 결과를 대조한 것은 아닙니다.</p>`:''}
     ${mutual?`<p><b>입력 ${nodes.length}곳 모두 양방향으로 연결됩니다.</b> 어느 한 곳에 서로 다른 두 값을 넣어도 나머지 ${nodes.length-1}곳이 따라 바뀌었고, 매번 처음 상태로 돌아왔습니다.</p>`:
-      nodes.length?'<p>아래 번호는 조작 전 원본입니다. 서로 다른 두 값을 넣고 매번 처음 상태로 돌렸습니다. 두 곳을 각각 바꿔 같은 관계를 확인한 경우에만 양방향으로 표시합니다.</p>':'<p>다른 입력이나 결과 표시가 일관되게 따라 바뀌는지 확인하지 못했습니다.</p>'}
-    ${notRestored?'<p class="effect-stop">처음 상태로 복원하지 못해 이 화면의 추가 조작을 중단했습니다. 실패한 조작은 집계에서 제외했습니다.</p>':''}
+      nodes.length?'<p>아래 번호는 조작 전 원본입니다. 서로 다른 두 값을 넣고 매번 처음 상태로 돌렸습니다. 두 곳을 각각 바꿔 같은 관계를 확인한 경우에만 양방향으로 표시합니다.</p>':
+      notRestored?'':'<p>다른 입력이나 결과 표시가 일관되게 따라 바뀌는지 확인하지 못했습니다.</p>'}
+    ${notRestored?`<p class="effect-stop"><b>${restoreSummary(effects)}</b><br>이 화면의 추가 조작을 중단했습니다. 마지막 조작은 집계에서 제외했습니다.</p>`:''}
     ${limited?'<p>검사 한도에 도달해 일부 위치는 확인하지 않았습니다.</p>':''}
     ${rows}
   </section>`;
@@ -78,7 +86,7 @@ function scope(probe: InputProbe | null | undefined) {
   return '';
 }
 
-export function inputCheckPanel(snapshot: Snapshot): string {
+export function inputCheckPanel(snapshot: Snapshot, designs = inputDesigns(snapshot)): string {
   const probes = snapshot.inputProbes;
   if (!probes) return '';
   const images=regionImages(snapshot);
@@ -122,7 +130,7 @@ export function inputCheckPanel(snapshot: Snapshot): string {
       <summary><b><bdi>${escape(label)}</bdi></b><span>${note || `조합 검증 ${count}건 · 미확인 ${checks.length - count - checks.filter(check => check.status === 'limit').length}건${checks.some(check => check.status === 'limit') ? ' · 추가 대상 미시도' : ''}`}${probe?.effects?` · 입력 반응 ${effectCount(probe)}개 방향`:''}${probe?.effects?.notRestored?' · 복원 실패':''}</span></summary>
       ${probe?.sample==='loaded'?'<p>하네스가 만든 1,200 × 800 PNG를 네트워크 차단 후 열었습니다.</p>':''}
       ${entries ? `<ul>${entries}</ul>` : ''}
-      ${probe?effectPanel(snapshot,probe,screen,images):''}
+      ${probe?effectPanel(snapshot,probe,screen,images,designs):''}
     </details>`;
   }).join('');
   return `<details id="inputChecks" class="input-checks" aria-labelledby="inputChecksTitle">

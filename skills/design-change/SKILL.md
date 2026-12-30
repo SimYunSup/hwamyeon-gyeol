@@ -1,7 +1,7 @@
 ---
 name: design-change
 metadata:
-  version: "2.17.0"
+  version: "2.17.1"
 description: Build reusable UI components across product workflows, verify the same implementation at independent call sites, and deliver a component catalog with transitions and evidence. Also review focused UI changes.
 ---
 
@@ -41,7 +41,7 @@ When explaining an alternative, cite a public example, the specific responsibili
 
 Separate business rules from UI roles. Let the screen compute the selected set and result first. If ordinary controls and text can present them, keep the composition even when the rule is product-specific. Name a new component only for a remaining display or interaction requirement. Keep a static comparison in the screen when native row and column headers preserve the relationship. Repeated data, different column labels and stacking cells on mobile do not justify a separate catalog entry. Check a real row in context, including its headers at narrow widths.
 
-Use `node src/review/review.ts SNAPSHOT.json discover` for the review packet. Cite region IDs when available, but add manual locations for relationships the detector missed. For evaluation, give independent reviewers the same ordered originals and task, without prior answers. With reviewed facts, use the [single comparison workflow](references/component-inventory.md#독립-평가) to distinguish missing leads from boundary disagreements. Fix the earliest demonstrated failure, then try an unseen service. No provider, model pairing or majority is required. No automatic result authorizes extraction.
+Use `hwamyeon-gyeol review SNAPSHOT.json discover` for the review packet. Cite region IDs when available, but add manual locations for relationships the detector missed. For evaluation, give independent reviewers the same ordered originals and task, without prior answers. With reviewed facts, use the [single comparison workflow](references/component-inventory.md#독립-평가) to distinguish missing leads from boundary disagreements. Fix the earliest demonstrated failure, then try an unseen service. No provider, model pairing or majority is required. No automatic result authorizes extraction.
 
 Inspect each distinct location behind a repeated question before treating the evidence as interchangeable. Use `discover REPORT.json ... --out DIR` to inspect the originals in `DIR/discovery.html`. Check relationships no reviewer cited, not just disagreements. The surrounding day cell is context, not evidence for every value inside it. A partial match to a linked set of regions requires a scope check. Keep original-bearing reports local.
 
@@ -60,7 +60,7 @@ Identify the object people work on, the unit or relationship they must preserve,
 
 **Preserve the product contract, not the template.** For a redesign, freeze the native screen, any earlier proposal, the input values, action, resulting state and viewport. Independently identify the first action, the information needed to make a decision and the next correction. Inspect all three at full size and in the actual embedding. “AI-looking” is feedback to investigate, never evidence of authorship or a measurable defect.
 
-1. In the review board open **UX 근거**, or run `node src/review/review.ts SNAPSHOT.json research`. Read the matched primary sources; look for additional task-specific research where the matches are weak. Never promote an automatic match into a finding. Use the [research comparison protocol](references/system-review.md#ux-근거-대조).
+1. In the review board open **UX 근거**, or run `hwamyeon-gyeol review SNAPSHOT.json research`. Read the matched primary sources; look for additional task-specific research where the matches are weak. Never promote an automatic match into a finding. Use the [research comparison protocol](references/system-review.md#ux-근거-대조).
 2. Before drawing, record the concrete competing elements or missing relationship, what mistake it could cause, a primary-source finding **and its limits**, contrary evidence and a repeatable task check. Distinguish user studies, expert evaluations, guidelines and standards. A study of another product is not a test of this one.
 3. Compare the original and the smallest local repair against a genuinely different information hierarchy. If the problem survives local repair, rebuild around the task: move, regroup or remove redundant framing and restore the right reading and action order. Reject a recolor, resized CTA, new theme, or exchange of one stock card grid for another as a structural fix. Keep useful conventions, original data, capability, identity, warnings, links and recovery paths.
 4. Run identical inputs through each implementation, verify the expected result and a changed or erroneous input followed by correction. Check co-visibility, focus, keyboard order, narrow widths and full content. A moved pixel is not a success metric by itself. Record the cost, rejected alternative, actual result and unresolved limits in the HTML rationale. Keep the old proposal available for comparison when one exists. Rework regressions before delivery.
@@ -92,7 +92,7 @@ Identify the object people work on, the unit or relationship they must preserve,
 
 **Separate rule development from external validation.** Freeze the detector, test tasks, sites, exclusions and unit of comparison before opening unseen services. Compare positions with independently observed interactions, including negatives. Keep misses, false positives and inaccessible pages visible. After changing a rule, a rerun on a site used to design it is a regression check, not another independent result. Do not call a handful of selected examples an accuracy estimate.
 
-**Run the harness before scripting inputs.** On authorized public screens run `npm run probe -- URL [URL ...]` or add `--probe-inputs` to a URL survey. Give it URLs, not page-specific locators or values. Read the original crops and restoration results in the automatic input check panel. Keep static guesses, autonomous checks, manually exercised behavior and untested states separate. Never automate login, consent, submission or server-side changes to close a coverage gap.
+**Run the harness before scripting inputs.** On authorized public screens run `hwamyeon-gyeol probe URL [URL ...]` or add `--probe-inputs` to a URL survey. Give it URLs, not page-specific locators or values. Read the original crops and restoration results in the automatic input check panel. Keep static guesses, autonomous checks, manually exercised behavior and untested states separate. Never automate login, consent, submission or server-side changes to close a coverage gap.
 
 **Normalize the [button family](references/button.md) before rendering examples.** An HTML tag or visual resemblance is not a role. Never count switches, tabs, radio options, link destinations or coordinated selectors as standalone commands. Keep real labels, glyphs and source links, but render a single size, typography and radius contract per service and model. Do not transplant arbitrary per-page CSS into the proposed system. Test all five sizes and the actual source controls, including icon-only actions, selection and focus return.
 

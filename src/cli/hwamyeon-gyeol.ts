@@ -1,16 +1,51 @@
 #!/usr/bin/env node
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { auditDialog } from '../audit/dialog-audit.ts';
+import { auditFields } from '../audit/field-audit.ts';
+import { auditRender } from '../audit/render-audit.ts';
+import { captureFigma } from '../figma/capture.ts';
+import { comparePages } from '../figma/compare-pages.ts';
+import { probeCommand } from '../review/probe.ts';
+import { renderReviewSVG } from '../review/review-board.ts';
+import { reviewCommand } from '../review/review.ts';
+import { captureCommand } from '../screen/capture-screen.ts';
+import { compareConsumers } from './compare-consumers.ts';
 import { evaluateRules, parseContract, record, requireThat, text } from './contract.ts';
+import { designSpec } from './design-spec.ts';
 
 const contract = '.design/contract.json';
 const registry = '.design/components.json';
-const usage = `hwamyeon-gyeol inspect BASE
-hwamyeon-gyeol search BASE QUERY
-hwamyeon-gyeol verify BASE HEAD`;
+const usage = `화면결 · hwamyeon-gyeol <명령> [옵션]
+
+  probe URL...   입력을 조작해 컴포넌트 설계안 만들기
+  review [FILE]  사이트 조사 또는 저장한 관찰 검토
+
+사용 예
+  npm run gyol -- probe https://example.org/editor --out out/probe
+  npm run gyol -- review --url https://example.org/ --out out/site
+  npm run gyol -- review out/site/screens.json --static --out out/design
+
+상세 옵션: probe --help, review --help
+추가 도구: help tools`;
+const tools = `화면결 · hwamyeon-gyeol <명령> [옵션]
+
+개별 자료 수집과 검사
+  capture URL --out FILE | --snippet
+  audit field META CASES | dialog TRACE | render FILE [SELECTOR]
+  figma compare BASE [TARGET] [--mapping FILE] [--min-width N] [--min-height N]
+  figma capture DIR PAGE_URL [--plan | NODE_ID...]
+  svg INPUT.json OUTPUT.svg
+
+제품 저장소에서 실행
+  inspect BASE | search BASE QUERY | verify BASE HEAD
+  spec BASE [QUERY...] [--profile FILE] [--format json|md]
+  consumers BASE HEAD --module PATH [--export NAME] FILE.tsx...`;
 function git(...args: string[]) {
   return execFileSync('git', args, { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 });
 }
@@ -141,20 +176,57 @@ async function run(args: string[]) {
       : 'review evidence and visual/UX requirements before merge',
   };
 }
-const args = process.argv.slice(2);
-if (args.includes('--help') || args.includes('-h')) console.log(usage);
-else
+async function audit([kind, path, option, ...extra]: string[]) {
+  if (!path || extra.length) throw Error(tools);
+  if (kind === 'field' && option) {
+    return auditFields(readFileSync(path, 'utf8'), readFileSync(option, 'utf8'));
+  }
+  if (kind === 'dialog' && option === undefined) {
+    const bytes = readFileSync(path);
+    const report = auditDialog(JSON.parse(bytes.toString('utf8')));
+    process.exitCode = { observed: 0, mismatch: 1, incomplete: 3 }[report.status];
+    return { ...report, traceSha256: createHash('sha256').update(bytes).digest('hex') };
+  }
+  if (kind !== 'render') throw Error(tools);
+  const browser = await chromium.launch();
   try {
-    const result = await run(args);
+    const page = await browser.newPage({ locale: 'ko-KR' });
+    await page.goto(pathToFileURL(resolve(path)).href);
+    const report = await auditRender(page, option ?? 'body');
+    if (report.violations.length) process.exitCode = 1;
+    return report;
+  } finally {
+    await browser.close();
+  }
+}
+
+const argv = process.argv.slice(2);
+const [command, ...args] = argv;
+const productCheck = ['inspect', 'search', 'verify'].includes(command);
+try {
+  if (command === 'review') await reviewCommand(args);
+  else if (command === 'probe') await probeCommand(args);
+  else if (command === 'capture') await captureCommand(args);
+  else if (command === 'help' && args[0] === 'tools') console.log(tools);
+  else if (!command || command === 'help' || command === '--help' || command === '-h') console.log(usage);
+  else if (args.includes('--help') || args.includes('-h')) console.log(tools);
+  else if (command === 'audit') console.log(JSON.stringify(await audit(args), null, 2));
+  else if (command === 'figma' && args[0] === 'compare') comparePages(args.slice(1));
+  else if (command === 'figma' && args[0] === 'capture') await captureFigma(args.slice(1));
+  else if (command === 'svg') renderReviewSVG(args);
+  else if (command === 'consumers') compareConsumers(args);
+  else if (command === 'spec') designSpec(args);
+  else if (productCheck) {
+    const result = await run(argv);
     console.log(JSON.stringify(result, null, 2));
     if ('status' in result && result.status === 'blocked') process.exitCode = 1;
-  } catch (error) {
-    console.log(
-      JSON.stringify(
-        { schema: 1, status: 'invalid', errors: [error instanceof Error ? error.message : String(error)] },
-        null,
-        2,
-      ),
-    );
-    process.exitCode = 2;
+  } else throw Error(usage);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (productCheck) console.log(JSON.stringify({ schema: 1, status: 'invalid', errors: [message] }, null, 2));
+  else {
+    const stderr = error instanceof Error && 'stderr' in error ? error.stderr : undefined;
+    console.error(stderr?.toString().trim() || message);
   }
+  process.exitCode = 2;
+}

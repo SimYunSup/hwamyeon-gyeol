@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -184,27 +183,29 @@ async function cropFrame(page:Page, {snapshot,shot}:Awaited<ReturnType<typeof me
     await canvasPage.close();
   }
 }
-if (import.meta.main) {
-  try {
-    const { values, positionals } = parseArgs({
-      allowPositionals: true,
-      options: { channel: { type: 'string' }, labels: { type: 'boolean' }, project: { type: 'string' }, 'hide-ads': {type:'boolean'}, viewport:{type:'string'} },
-    });
-    if (positionals.length !== 2)
-      throw Error(
-        'node src/screen/capture-screen.ts URL SNAPSHOT.json [--viewport 390x844] [--channel chrome|msedge] [--labels] [--project NAME] [--hide-ads]',
-      );
-    const [url, path] = positionals;
-    const data = await captureScreen(url, values.channel, values.labels, values['hide-ads'], values.viewport);
-    if (data.adExclusions) console.log(`광고 영역 ${data.adExclusions[0]}개 제외`);
-    if (values.project) data.project = values.project.trim();
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, JSON.stringify(data));
-    console.log(
-      `그룹 ${data.groups.filter((g) => g.image).length}/${data.groups.length} · 스타일 ${data.variants.filter((v) => v.image).length}/${data.variants.length} · ${path}`,
-    );
-  } catch (e) {
-    console.error(e instanceof Error ? e.message : e);
-    process.exitCode = 2;
+
+export async function captureCommand(args: string[]) {
+  const usage = `hwamyeon-gyeol capture URL --out FILE [--viewport 390x844] [--channel chrome|msedge] [--labels] [--project NAME] [--hide-ads]
+hwamyeon-gyeol capture --snippet [--labels]`;
+  const { values, positionals } = parseArgs({
+    args, allowPositionals: true,
+    options: {
+      channel: { type: 'string' }, labels: { type: 'boolean' }, project: { type: 'string' },
+      'hide-ads': {type:'boolean'}, viewport:{type:'string'}, out:{type:'string'},
+      snippet:{type:'boolean'}, help:{type:'boolean', short:'h'},
+    },
+  });
+  if (values.help) return console.log(usage);
+  if (values.snippet) {
+    if (positionals.length || Object.keys(values).some(k => k !== 'snippet' && k !== 'labels')) throw Error(usage);
+    return console.log(`copy(JSON.stringify((${observeScreen})(${!!values.labels},false,undefined,${measureAction})))`);
   }
+  const path = values.out;
+  if (positionals.length !== 1 || !path?.trim()) throw Error(usage);
+  const data = await captureScreen(positionals[0], values.channel, values.labels, values['hide-ads'], values.viewport);
+  if (data.adExclusions) console.log(`광고 영역 ${data.adExclusions[0]}개 제외`);
+  if (values.project) data.project = values.project.trim();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(data), {mode:0o600});
+  console.log(`그룹 ${data.groups.filter(g=>g.image).length}/${data.groups.length} · 스타일 ${data.variants.filter(v=>v.image).length}/${data.variants.length} · ${path}`);
 }

@@ -86,12 +86,17 @@ test('검사 실행 파일이 없으면 차단, 잘못된 계약은 입력 오�
   assert.equal(run(2, 'inspect', save()).status, 'invalid');
 });
 test('예제의 검색과 필수 검사 세 개를 실행하고 보호한 HTML 변경을 거절한다', (t) => {
-  const { dir, save, run } = product(t);
+  const { dir, save, run, git } = product(t);
   const source = resolve(import.meta.dirname, '../example');
   cpSync(join(source, 'base'), dir, { recursive: true });
   const base = save();
   assert.equal(run(0, 'inspect', base).regions.length, 3);
   assert.equal(run(0, 'search', base, 'TABLE read-only').matches[0].id, 'stock-table');
+  const spec = run(0, 'spec', base, 'TABLE read-only');
+  assert.equal(spec.components[0].source.blob, git('rev-parse', `${base}:index.html`));
+  const missing = spawnSync(process.execPath, [cli, 'spec', base, 'absent'], {cwd: dir, encoding:'utf8'});
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /no components match/);
   cpSync(join(source, 'change'), dir, { recursive: true });
   const head = save();
   const report = run(0, 'verify', base, head);

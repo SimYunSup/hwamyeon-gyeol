@@ -1,8 +1,5 @@
-#!/usr/bin/env node
-// Usage: node src/review/review-board.ts review.json board.svg
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-const [input, output] = process.argv.slice(2);
 const entities: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -27,8 +24,8 @@ function requireFields<K extends string>(
     if (!object(value) || !text(value[field])) throw Error(`${prefix}${field}`);
   }
 }
-try {
-  if (!input || !output) throw Error('usage: review-board.ts review.json board.svg');
+export function renderReviewSVG([input, output, ...extra]: string[]) {
+  if (!input || !output || extra.length) throw Error('usage: hwamyeon-gyeol svg INPUT.json OUTPUT.svg');
   const r: unknown = JSON.parse(readFileSync(input, 'utf8'));
   requireFields(
     r,
@@ -80,7 +77,4 @@ try {
     output,
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="${y + 28}" viewBox="0 0 1120 ${y + 28}" font-family="Malgun Gothic, sans-serif"><title>${esc(r.title)}</title><rect width="100%" height="100%" fill="white"/><text x="24" y="40" font-size="25" font-weight="bold">${esc(r.title)}</text><image x="24" y="60" width="405" height="252" preserveAspectRatio="xMinYMin meet" xlink:href="data:image/png;base64,${img.toString('base64')}"/>${rows}</svg>`,
   );
-} catch (err) {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exitCode = 2;
 }

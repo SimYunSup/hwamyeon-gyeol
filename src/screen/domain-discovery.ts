@@ -1,4 +1,5 @@
 import type { DomainRegion, Snapshot } from './observe-screen.ts';
+import { generatedFact } from './input-checks.ts';
 
 export const questions = {
   paired: '값을 단위·기준·적용 조건과 떼어 놓으면 무엇을 잘못 읽게 되나요?',
@@ -28,7 +29,7 @@ export const questions = {
   direction: '화살표 방향과 현재 수치가 어떤 변화를 나타내나요? 표시 방향·대체 문구·주변 설명이 일치하는지 확인하세요. 위아래 눈금을 현재 값과 혼동하지 마세요.',
   dateParts: '연·월·일 중 어떤 칸이 날짜 하나를 구성하나요? 달력으로 바꿔도 같은 값이 유지되는지, 빠진 칸과 잘못된 날짜를 어떻게 안내하는지 확인하세요.',
   linked: '어떤 입력과 결과가 연결돼 있나요? 실제로 바뀐 값과 그대로인 값을 따로 확인하세요.',
-  inputResponse: '입력을 바꾸면 연결된 값이 달라집니다. 한 값을 두 방식으로 편집하나요, 별도 계산 결과를 보여 주나요? 반대 방향은 따로 확인하세요.',
+  inputResponse: '입력과 함께 바뀐 부분을 대조하세요. 한 값을 두 방식으로 편집하나요, 화면에서 계산한 결과인가요? 미리보기와 생성 코드가 함께 변해도 코드 적용 결과는 별도로 확인하세요.',
   fields: '입력들이 하나의 제약을 함께 지키나요, 아니면 화면에서 값만 조합하나요?',
   radio: '같은 묶음의 두 번째 선택이 첫 값을 해제하나요? 선택 후 실행은 별도인가요?',
   cardCheckbox: '여러 개를 함께 고를 수 있습니다. 체크 표시 옆의 글자나 빈 곳을 눌러도 그 카드만 선택되거나 해제되나요?',
@@ -63,11 +64,16 @@ export const structures = {
 
 // Keep the discovery track separate: a signal is neither a new UI kind nor a vote for extraction.
 export function discoveryRegions(snapshot: Snapshot) {
-  return (snapshot.domainRegions ?? []).map(({ screen = 0, box, count, signals, targets, basis }, index) => ({
-    id: index + 1, screen: screen + 1, box, count, signals, targets,
-    ...(basis ? {fact:structures[basis].fact} : signals.includes('inputResponse')
-      ? {fact:'서로 다른 두 값을 입력했을 때 연결 위치의 값이 각각 다르게 바뀌었고, 매번 처음 상태로 돌아왔습니다.'} : {}),
-  }));
+  return (snapshot.domainRegions ?? []).map(({ screen = 0, box, count, signals, targets, basis }, index) => {
+    let fact:string|undefined=basis?structures[basis].fact:undefined;
+    if (signals.includes('inputResponse')) {
+      const effects=snapshot.inputProbes![screen]!.effects!;
+      const source=effects.nodes.findIndex(n=>String(n.box)===String(box));
+      const generation=generatedFact(effects,source);
+      fact=`${generation?generation+' · ':''}서로 다른 두 값을 입력했을 때 연결 위치가 각각 다르게 바뀌었고, 매번 처음 상태로 돌아왔습니다.`;
+    }
+    return {id:index+1,screen:screen+1,box,count,signals,targets,...(fact?{fact}:{})};
+  });
 }
 
 // A question is a second look at an observed relationship, not a global

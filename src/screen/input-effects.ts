@@ -1,25 +1,49 @@
 import type { Page } from 'playwright';
 import type { Box } from './observe-screen.ts';
 import { action, interactionFailure, reachable } from './input-gesture.ts';
-import { maxEffectSources, maxEffectNodes, type InputEffects } from './input-checks.ts';
+import { maxEffectSources, maxEffectNodes, type InputEffects, type PreviewProperty, type RestoreIssue } from './input-checks.ts';
+import { generatedOutputs, type GeneratedOutput } from './generated-effects.ts';
+
+type ResponseTarget = {id:number; properties?:PreviewProperty[]};
+type EffectField = {
+  el:Element; box:Box; kind:InputEffects['nodes'][number]['kind'];
+  initial:string; index:number; generated?:GeneratedOutput;
+};
 
 // Runs in the offline page. Keep the original nodes and values here: a rerender
 // must never redirect the next gesture to a replacement at the same position.
-function watchEffects({elements, reserved, limit}: {elements:Element[]; reserved:string[]; limit:number}) {
-  const occupied = new Set(reserved);
+function watchEffects({elements, reserved, paired, generated, limit}: {
+  elements:Element[]; reserved:Box[]; paired:Box[]; generated:GeneratedOutput[]; limit:number;
+}) {
+  const excluded=generated.length?reserved:reserved.concat(paired);
+  const occupied = new Set(excluded.map(String));
   const numeric = /^-?(?:0|[1-9]\d{0,7})(?:\.\d+)?$/;
   const sensitive = /password|passcode|secret|token|\botp\b|verification|captcha|credit|card.?number|\bcvc\b|\bcvv\b|phone|mobile|postal|zip.?code|비밀번호|인증|연락처|휴대폰|우편번호/i;
   const visible = (e:Element) => e.isConnected && e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) &&
     !e.closest('[inert],[aria-hidden=true],[aria-disabled=true],a[href],button,[contenteditable=true]');
   const read = (el:Element) => el instanceof HTMLInputElement ? el.value :
+    el.matches('[role=slider]') ? el.getAttribute('aria-valuenow')??'' :
     el instanceof HTMLMeterElement || el instanceof HTMLProgressElement ? String(el.value) : el.textContent?.trim() ?? '';
-  const fields: {el:Element; box:Box; kind:InputEffects['nodes'][number]['kind']; initial:string; index:number}[] = [];
+  const fields:EffectField[]=[];
+  const guards=new Map<Element,string>();
+  function hitThumb(el:HTMLInputElement) {
+    // A CSS thumb may be hit-testable even when the native track is height 0.
+    // A large parent row alone is not evidence that the thumb is reachable.
+    const r=el.getBoundingClientRect(),min=Number(el.min||0),max=Number(el.max||100);
+    const root=el.getRootNode() as Document|ShadowRoot;
+    const start=(el.valueAsNumber-min)/(max-min);
+    const fraction=getComputedStyle(el).direction==='rtl'?1-start:start;
+    return el.tabIndex>=0 && max>min && root.elementFromPoint(r.left+fraction*r.width,r.top)===el;
+  }
   let limited = false;
   for (const [index,el] of elements.entries()) {
     if (!visible(el) || el.matches(':disabled')) continue;
     const initial = read(el);
     let kind:InputEffects['nodes'][number]['kind'] = 'output';
-    if (el instanceof HTMLInputElement) {
+    if (!(el instanceof HTMLInputElement) && el.matches('[role=slider]')) {
+      if (!(el instanceof HTMLElement) || el.tabIndex<0 || el.ariaReadOnly==='true' || !numeric.test(initial)) continue;
+      kind='slider';
+    } else if (el instanceof HTMLInputElement) {
       if (el.autocomplete && el.autocomplete !== 'off' || el.form?.querySelector('input[type=password]') ||
           sensitive.test([el.id,el.name,el.placeholder,el.ariaLabel,el.labels?.[0]?.textContent].join(' '))) continue;
       if (initial ? !numeric.test(initial) : el.type === 'text' && !['decimal','numeric'].includes(el.inputMode)) continue;
@@ -27,17 +51,42 @@ function watchEffects({elements, reserved, limit}: {elements:Element[]; reserved
         if (!el.validity.valid || el.matches('[role=searchbox]')) continue;
         kind = el.type === 'range' ? 'slider' : 'number';
       }
-    } else if (initial.length>120 || el.querySelector('input,output,meter,progress')) continue;
-    const r=el.getBoundingClientRect(),x=Math.floor(scrollX+r.left),y=Math.floor(scrollY+r.top);
-    const box:Box=[x,y,Math.ceil(scrollX+r.right)-x,Math.ceil(scrollY+r.bottom)-y];
-    if (x<0 || y<0 || !r.width || !r.height || occupied.has(String(box))) continue;
+    } else if (initial.length>120 || el.querySelector('input,output,meter,progress,pre,code')) continue;
+    const r=el.getBoundingClientRect();
+    let {left,right,top,bottom}=r;
+    if (kind==='slider') {
+      const cx=r.left+scrollX+r.width/2,cy=r.top+scrollY+r.height/2;
+      if (excluded.some(([x,y,w,h])=>cx>=x && cx<x+w && cy>=y && cy<y+h)) continue;
+      if (!r.height && (!(el instanceof HTMLInputElement) || !hitThumb(el))) continue;
+      if ((!r.height || r.width<50) && el.parentElement) {
+        const row=el.parentElement.getBoundingClientRect();
+        if (row.width>=r.width && row.height<=80 && el.parentElement.querySelectorAll('input,[role=slider]').length===1) {
+          left=Math.min(left,row.left);right=Math.max(right,row.right);
+          top=Math.min(top,row.top);bottom=Math.max(bottom,row.bottom);
+        }
+      }
+    }
+    const x=Math.floor(scrollX+left),y=Math.floor(scrollY+top);
+    const box:Box=[x,y,Math.ceil(scrollX+right)-x,Math.ceil(scrollY+bottom)-y];
+    if (x<0 || y<0 || !r.width || bottom<=top) continue;
+    if (occupied.has(String(box))) {
+      if (generated.length && kind==='number') guards.set(el,initial);
+      continue;
+    }
     if (fields.length===limit) { limited=true; break; }
     occupied.add(String(box));
     fields.push({el,box,kind,initial,index});
   }
+  for (const output of generated) {
+    if (fields.length===limit) { limited=true; break; }
+    const {el,box,kind}=output;
+    if (occupied.has(String(box))) continue;
+    occupied.add(String(box));
+    fields.push({el,box,kind,index:-1,initial:output.read(),generated:output});
+  }
   // A live reading need not use <output>. Only consider a short, visible
   // number with an optional unit near the controls, never whole paragraphs.
-  const inputs=fields.filter(f=>f.kind!=='output');
+  const inputs=fields.filter(f=>f.kind==='number'||f.kind==='slider');
   if (inputs.length && !limited) {
     const displays=/^[+-]?(?:\d+(?:[.,]\d+)?|\.\d+)\s*(?:%|°?[\p{L}]{1,10})?$/u;
     const roots=new Set(inputs.map(f=>f.el.getRootNode()));
@@ -46,7 +95,7 @@ function watchEffects({elements, reserved, limit}: {elements:Element[]; reserved
       for (let node=text.nextNode();node;node=text.nextNode()) {
         const el=node.parentElement;
         if (!el || !/\d/.test(node.nodeValue??'') || el.childElementCount>1 ||
-            el.closest('label,output,meter,progress,[role=status],button,[role=button],a,select,nav,table,script,style,noscript')) continue;
+            el.closest('label,output,meter,progress,[role=status],[role=slider],pre,code,button,[role=button],a,select,nav,table,script,style,noscript')) continue;
         const initial=read(el);
         if (initial.length>32 || !displays.test(initial) || !visible(el)) continue;
         const r=el.getBoundingClientRect(),x=Math.floor(scrollX+r.left),y=Math.floor(scrollY+r.top);
@@ -61,94 +110,157 @@ function watchEffects({elements, reserved, limit}: {elements:Element[]; reserved
   }
   const sources=[];
   for (const [id,{el,kind,initial,index}] of fields.entries()) {
-    if (fields.length<2 || kind==='output' || !(el instanceof HTMLInputElement)) continue;
-    const rail=kind==='slider';
-    const min=el.min ? Number(el.min) : rail ? 0 : -Infinity;
-    const max=el.max ? Number(el.max) : rail ? 100 : Infinity;
-    const step=el.step==='any' ? Math.min(1,(max-min)/100) : Number(el.step)>0 ? Number(el.step) : 1;
+    if (fields.length<2 || (kind!=='number' && kind!=='slider')) continue;
+    const rail=kind==='slider',native=el instanceof HTMLInputElement?el:undefined;
+    const min=Number((native?native.min:el.ariaValueMin)||(rail?0:-Infinity));
+    const max=Number((native?native.max:el.ariaValueMax)||(rail?100:Infinity));
+    // Decimal keyboards are also used on integer-only editors. Preserve the
+    // displayed precision unless this is a fractional or unit-interval value.
+    const decimal=native?.type==='text' && native.inputMode==='decimal' && (initial.includes('.') || Math.abs(Number(initial))===1);
+    const step=!native || native.step==='any' ? Math.min(1,(max-min)/100) :
+      Number(native.step)>0 ? Number(native.step) : decimal?0.01:1;
     const start=initial ? Number(initial) : Math.max(min,Math.min(max,0));
     const edits:{value:number; steps:number}[]=[];
-    for (const steps of initial ? [1,2,-1,-2] : [1,2,-1,-2,0]) {
+    const decrease=rail ? start>(min+max)/2 : decimal && start>=1;
+    for (const steps of !initial ? [1,2,-1,-2,0] : decrease ? [-1,-2,1,2] : [1,2,-1,-2]) {
       const value=Number((start+steps*step).toPrecision(12));
       if (!Number.isFinite(value) || value<min || value>max || (initial && value===start) ||
           edits.some(edit=>edit.value===value)) continue;
       edits.push({value,steps});
       if (edits.length===2) break;
     }
-    if (edits.length===2) sources.push({id,index,initial,edits,rail});
+    const horizontal=!native && el.ariaOrientation!=='vertical';
+    const rtl=horizontal && getComputedStyle(el).direction==='rtl';
+    if (edits.length===2) sources.push({id,index,initial,edits,rail,
+      flat:rail && !!native && !el.getBoundingClientRect().height,
+      increase:horizontal?(rtl?'ArrowLeft':'ArrowRight'):'ArrowUp',
+      decrease:horizontal?(rtl?'ArrowRight':'ArrowLeft'):'ArrowDown'});
   }
-  const baseline=()=>fields.every(({el,initial})=>visible(el) && read(el)===initial);
+  const reading=(f:EffectField)=>f.generated?f.generated.read():read(f.el);
+  function baseline() {
+    for (const [el,value] of guards) if (!visible(el) || read(el)!==value) return false;
+    return fields.every(f=>visible(f.el) && reading(f)===f.initial);
+  }
   let trusted=false;
-  function onInput(event:Event) { if (event.isTrusted) trusted=true; }
+  function onInput(event:Event) {
+    if (event.isTrusted && (!(event instanceof KeyboardEvent) || /^Arrow(Up|Down|Left|Right)$/.test(event.key))) trusted=true;
+  }
   function begin(id:number) {
     const {el}=fields[id];
     if (!baseline() || el.matches(':disabled,[readonly],[aria-readonly=true]')) return false;
     trusted=false;
-    el.addEventListener('input',onInput,true);
+    el.addEventListener(el instanceof HTMLInputElement?'input':'keydown',onInput,true);
     return true;
   }
-  const stop=(id:number)=>fields[id].el.removeEventListener('input',onInput,true);
+  function stop(id:number) {
+    const el=fields[id].el;
+    el.removeEventListener(el instanceof HTMLInputElement?'input':'keydown',onInput,true);
+  }
   const first=new Map<number,string>();
   async function observe(id:number,trial:number) {
-    const deadline=performance.now()+500;
+    const deadline=performance.now()+(generated.length?800:500);
+    const required=generated.length?6:3;
     let values=fields.map(f=>f.initial),stable=0;
     do {
       await new Promise<number>(requestAnimationFrame);
-      const next=fields.map(f=>read(f.el));
+      const next=fields.map(reading);
       if (next.some((v,i)=>i!==id && v!==fields[i].initial) && next.every((v,i)=>v===values[i])) stable++;
       else stable=0;
       values=next;
-    } while (stable<3 && performance.now()<deadline);
-    if (!trusted || stable<3 || !numeric.test(values[id]) || (fields[id].initial && Number(values[id])===Number(fields[id].initial)) ||
+    } while (stable<required && performance.now()<deadline);
+    if (!trusted || stable<required || !numeric.test(values[id]) || (fields[id].initial && Number(values[id])===Number(fields[id].initial)) ||
         trial===1 && Number(values[id])===Number(first.get(id))) return [];
     if (trial===0) {
       first.clear();
       first.set(id,values[id]);
     }
-    const targets:number[]=[];
+    const targets:ResponseTarget[]=[];
+    const siblings=new Map<Element,Set<string>>();
     for (const [i,f] of fields.entries()) {
       const value=values[i];
       if (i===id || value===f.initial || trial===1 && (!first.has(i) || value===first.get(i)) || !visible(f.el)) continue;
-      if (f.kind==='output') {
+      const target:ResponseTarget={id:i};
+      if (f.generated?.pixels) {
+        if (!value) continue;
+        target.properties=['pixels'];
+      } else if (f.kind==='preview') {
+        if (trial===1) {
+          const before=JSON.parse(f.initial),a=JSON.parse(first.get(i)!),b=JSON.parse(value);
+          const properties=(Object.keys(before) as PreviewProperty[]).filter(k=>
+            before[k]!==a[k] && before[k]!==b[k] && a[k]!==b[k]);
+          if (!properties.length) continue;
+          // Repeated decorative tiles can show exactly the same effect. Keep
+          // a single original per sibling set, only after testing both edits.
+          const parent=f.el.parentElement;
+          if (parent) {
+            const key=JSON.stringify(properties.map(k=>[k,before[k],a[k],b[k]]));
+            let seen=siblings.get(parent);
+            if (!seen) siblings.set(parent,seen=new Set());
+            if (seen.has(key)) continue;
+            seen.add(key);
+          }
+          target.properties=properties;
+        }
+      } else if (f.kind==='code') {
+        if (!f.generated?.valid?.(value)) continue;
+      } else if (f.kind==='output') {
         if (!/\d/.test(value)) continue;
       } else if (!numeric.test(value) || f.initial && Number(value)===Number(f.initial) ||
           trial===1 && Number(value)===Number(first.get(i))) continue;
       if (trial===0) first.set(i,value);
-      targets.push(i);
+      targets.push(target);
     }
     return targets;
   }
-  async function restored() {
-    const deadline=performance.now()+550;
+  async function unresolved(id:number) {
+    const deadline=performance.now()+(generated.length?900:550);
     let stable=0;
     do {
       await new Promise<number>(requestAnimationFrame);
       stable=baseline()?stable+1:0;
-    } while (stable<3 && performance.now()<deadline);
-    return stable===3;
+      if (stable===3) return [];
+    } while (performance.now()<deadline);
+    const issues=new Set<RestoreIssue>();
+    for (const [el,value] of guards) {
+      if (!visible(el)) issues.add('missing');
+      else if (read(el)!==value) issues.add('linked');
+    }
+    for (const [i,f] of fields.entries()) {
+      if (!visible(f.el)) issues.add('missing');
+      else if (reading(f)!==f.initial) issues.add(i===id?'source':
+        f.kind==='number'||f.kind==='slider'?'linked':f.kind);
+    }
+    // A last-frame match without three stable readings is not a restoration.
+    if (!issues.size) issues.add('unstable');
+    return [...issues];
   }
-  return {plan:{sources,limited,nodes:fields.map(({box,kind})=>({box,kind}))},begin,stop,observe,restored};
+  return {plan:{sources,limited,nodes:fields.map(({box,kind})=>({box,kind}))},begin,stop,observe,unresolved,
+    hitThumb,dirty:(id:number)=>reading(fields[id])!==fields[id].initial};
 }
 
 /** Measure directions, not component types. A → B never implies B → A. */
-export async function discoverInputEffects(page:Page, reserved:Box[]):Promise<InputEffects|undefined> {
-  const elements=await page.$$('input[type=number],input[type=range],input[type=text],input:not([type]),output,meter,progress,[role=status]');
+export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box[]):Promise<InputEffects|undefined> {
+  const elements=await page.$$('input[type=number],input[type=range],input[type=text],input:not([type]),[role=slider],output,meter,progress,[role=status]');
   if (!elements.length) return;
-  const observer=await page.evaluateHandle(watchEffects,{elements,reserved:reserved.map(String),limit:maxEffectNodes});
+  const generated=await page.evaluateHandle(generatedOutputs,elements);
+  const observer=await page.evaluateHandle(watchEffects,{elements,reserved,paired,generated,limit:maxEffectNodes});
   try {
     const {sources,limited,nodes}=await observer.evaluate(state=>state.plan);
     if (!sources.length && !limited) return;
     const effects:InputEffects={attempted:0,nodes:[]};
-    const links=new Map<number,number[]>();
+    const links=new Map<number,ResponseTarget[]>();
     if (limited || sources.length>maxEffectSources) effects.limited=true;
-    for (const {id,index,edits,initial,rail} of sources.slice(0,maxEffectSources)) {
+    for (const {id,index,edits,initial,rail,flat,increase,decrease} of sources.slice(0,maxEffectSources)) {
       const control=elements[index];
-      if (!await reachable(control)) continue;
+      const canReach=()=>flat
+        ? observer.evaluate((state,el)=>state.hitThumb(el as HTMLInputElement),control)
+        : reachable(control);
+      if (!await canReach()) continue;
       const change=async(trial:number,reset:boolean)=>{
         const {value,steps}=edits[trial];
         if (rail) {
           const up=reset ? steps<0 : steps>0;
-          for (let i=0;i<Math.abs(steps);i++) await control.press(up?'ArrowUp':'ArrowDown',action);
+          for (let i=0;i<Math.abs(steps);i++) await control.press(up?increase:decrease,action);
         } else {
           await control.fill(reset?initial:String(value),action);
           await control.press('Tab',action);
@@ -157,7 +269,7 @@ export async function discoverInputEffects(page:Page, reserved:Box[]):Promise<In
       for (let trial=0;trial<2;trial++) {
         if (!await observer.evaluate((state,i)=>state.begin(i),id)) break;
         if (trial===0) effects.attempted++;
-        let affected:number[]=[];
+        let affected:ResponseTarget[]=[];
         try {
           await change(trial,false);
           affected=await observer.evaluate((state,[i,t])=>state.observe(i,t),[id,trial]);
@@ -167,12 +279,14 @@ export async function discoverInputEffects(page:Page, reserved:Box[]):Promise<In
           await observer.evaluate((state,i)=>state.stop(i),id);
         }
         try {
-          if (await reachable(control) && await control.inputValue()!==initial) await change(trial,true);
+          if (await observer.evaluate((state,i)=>state.dirty(i),id) && await canReach()) await change(trial,true);
         } catch (error) {
           if (!interactionFailure(error)) throw error;
         }
-        if (!await observer.evaluate(state=>state.restored())) {
+        const unresolved=await observer.evaluate((state,i)=>state.unresolved(i),id);
+        if (unresolved.length) {
           effects.notRestored=nodes[id].box;
+          effects.unresolved=unresolved;
           break;
         }
         if (!affected.length) break;
@@ -182,12 +296,19 @@ export async function discoverInputEffects(page:Page, reserved:Box[]):Promise<In
     }
     // Persist only participating positions and directed edges, never trial values.
     const used=new Set<number>();
-    for (const [source,targets] of links) { used.add(source); for (const target of targets) used.add(target); }
+    for (const [source,targets] of links) { used.add(source); for (const target of targets) used.add(target.id); }
     const ids=Array.from(used).sort((a,b)=>a-b);
-    effects.nodes=ids.map(id=>({...nodes[id],affects:(links.get(id)??[]).map(target=>ids.indexOf(target))}));
+    effects.nodes=ids.map(id=>({...nodes[id],affects:[]}));
+    for (const [id,targets] of links) {
+      const source=ids.indexOf(id);
+      for (const target of targets) {
+        const index=ids.indexOf(target.id);
+        effects.nodes[source].affects.push(index);
+        if (target.properties) (effects.nodes[index].changes??=[]).push({source,properties:target.properties});
+      }
+    }
     return effects;
   } finally {
-    await observer.dispose();
-    await Promise.all(elements.map(el=>el.dispose()));
+    await Promise.all([observer.dispose(),generated.dispose(),...elements.map(el=>el.dispose())]);
   }
 }

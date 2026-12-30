@@ -11,7 +11,8 @@ import {promisify} from 'node:util';
 import {chromium,type Browser} from 'playwright';
 import {captureProbedPage} from '../src/screen/capture-screen.ts';
 import {discoveryRegions} from '../src/screen/domain-discovery.ts';
-import {compileScreen} from '../src/screen/screen-system.ts';
+import {generatedTogether} from '../src/screen/input-checks.ts';
+import {compileScreen,renderBoard} from '../src/screen/screen-system.ts';
 import {surveyScreens} from '../src/screen/screen-survey.ts';
 import type {Snapshot} from '../src/screen/observe-screen.ts';
 
@@ -108,7 +109,7 @@ test('주소로만 실행한 검사에서 기록되지 않은 두 입력을 찾�
     });</script>`,'/contact':'<p>contact@example.org</p>'+editor});
   const dir=await mkdtemp(join(tmpdir(),'gyol-auto-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  await promisify(execFile)(process.execPath,['src/review/probe.ts',url+'/edit',url+'/contact',url+'/absent','--out',dir]);
+  await promisify(execFile)(process.execPath,['src/cli/hwamyeon-gyeol.ts','probe',url+'/edit',url+'/contact',url+'/absent','--out',dir]);
   assert.deepEqual(requests.sort(),['GET /absent','GET /contact','GET /edit']);
   const read=async(i:number):Promise<Snapshot>=>JSON.parse(await readFile(join(dir,String(i),'screens.json'),'utf8'));
   const data=await read(1),privateScreen=await read(2);
@@ -171,7 +172,7 @@ test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분�
     </script>`});
   const dir=await mkdtemp(join(tmpdir(),'gyol-reactions-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  const {stdout}=await promisify(execFile)(process.execPath,['src/review/probe.ts',url,'--out',dir]);
+  const {stdout}=await promisify(execFile)(process.execPath,['src/cli/hwamyeon-gyeol.ts','probe',url,'--out',dir]);
   assert.match(stdout,/입력 반응 4개 방향/);
   assert.deepEqual(requests,['GET /']);
   const data:Snapshot=JSON.parse(await readFile(join(dir,'1/screens.json'),'utf8'));
@@ -187,6 +188,31 @@ test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분�
   const page=await browser.newPage({offline:true,viewport:{width:390,height:844}});
   t.after(()=>page.close());page.setDefaultTimeout(3000);
   await page.goto(pathToFileURL(join(dir,'index.html')).href);
+  const system=JSON.parse(await readFile(join(dir,'1/system.json'),'utf8'));
+  const [design]=system.inputDesigns;
+  assert.deepEqual(design.definition.fields.map((f:{targets:string[]})=>f.targets),[['input2','output3'],['input1','output3']]);
+  assert.deepEqual(design.state,{editable:['input1','input2'],readOnly:[]});
+  assert.deepEqual(JSON.parse(await readFile(join(dir,'1/inventory.json'),'utf8')).inputDesigns,system.inputDesigns);
+  assert.doesNotMatch(JSON.stringify(design),/40\\.25|80\\.5|120\\.75/);
+  await page.getByRole('link',{name:/LinkedInputs 설계안/}).click();
+  const sheet=page.locator('#componentSheet');
+  const fields=sheet.getByRole('spinbutton');
+  const initial=await fields.first().inputValue();
+  await fields.first().fill('37');
+  assert.equal(await fields.last().inputValue(),'37');
+  assert.match(await sheet.locator('[data-result=output3] output').innerText(),/74/);
+  await fields.last().fill('31');
+  assert.equal(await fields.first().inputValue(),'31');
+  await sheet.getByRole('button',{name:'초기화'}).click();
+  assert.equal(await fields.first().inputValue(),initial);
+  assert(await page.locator('#export').isDisabled());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await page.locator('#componentEvidence a[href=\"#input-effects-0-2\"]').first().click();
+  await page.locator('#input-effects-0-2:target').waitFor();
+  assert.match(await page.locator('#input-effects-0-2').innerText(),/결과 표시/);
+  await page.locator('#input-effects-0 .effect-design').click();
+  assert.equal(await page.locator('#componentTitle').innerText(),'LinkedInputs');
+  await page.goto(pathToFileURL(join(dir,'index.html')).href);
   await page.getByRole('link',{name:/입력 반응 보기/}).click();
   const panel=page.locator('#input-effects-0');
   assert.match(await panel.innerText(),/양방향 확인 · 2번/);
@@ -200,6 +226,53 @@ test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분�
   assert.throws(()=>compileScreen(data),/입력 자동 검사/);
   effects.nodes[0].affects=[2];
   assert.throws(()=>compileScreen(data),/입력 반응과 원본/);
+});
+
+test('같은 위치의 다른 화면은 따로 설계하고 한 방향과 공통 결과를 연쇄 편집하지 않는다',async t=>{
+  const data:Snapshot={
+    schema:'screen-styles/1',viewport:[1080,790],screens:['변환기','두 입력의 합'],groups:[],
+    variants:[0,1].map(screen=>({screen,role:'spinbutton',style:{color:'black'},count:2})),
+    inputProbes:[
+      {checks:[],effects:{attempted:4,notRestored:[10,190,90,30],nodes:[
+        {box:[10,10,90,30],kind:'number',affects:[1]},
+        {box:[10,60,90,30],kind:'number',affects:[0]},
+        {box:[10,110,90,30],kind:'number',affects:[0]},
+      ]}},
+      {checks:[],effects:{attempted:2,nodes:[
+        {box:[10,10,90,30],kind:'number',affects:[2]},
+        {box:[10,60,90,30],kind:'number',affects:[2]},
+        {box:[10,110,90,30],kind:'output',affects:[]},
+      ]}},
+    ],
+  };
+  const compiled=compileScreen(data);
+  assert.deepEqual(compiled.inputDesigns.map(d=>[d.screen,d.props.map(p=>p[0])]),[
+    [0,['label','values','derive','onChange']], [1,['label','values','render','onChange']],
+  ]);
+  assert.deepEqual(compiled.candidates,compileScreen({...data,inputProbes:undefined}).candidates);
+  const page=await browser.newPage({offline:true});
+  t.after(()=>page.close());page.setDefaultTimeout(3000);
+  await page.setContent(renderBoard(data,compiled).html);
+  const fields=page.locator('#componentSheet [data-field] input');
+  const initial=await fields.nth(1).inputValue();
+  await fields.nth(2).fill('49');
+  assert.equal(await fields.nth(0).inputValue(),'49');
+  assert.equal(await fields.nth(1).inputValue(),initial);
+  await fields.nth(1).fill('64');
+  assert.equal(await fields.nth(0).inputValue(),'64');
+  assert.equal(await fields.nth(2).inputValue(),'49');
+  await page.selectOption('#inventorySource','1');
+  const sum=page.locator('#componentSheet [data-result] output');
+  assert.equal(await fields.count(),2);
+  await fields.nth(0).fill('42');
+  await fields.nth(1).fill('10');
+  assert.equal(await fields.nth(0).inputValue(),'42');
+  assert.match(await sum.innerText(),/52/);
+  await page.locator('#componentEvidence a[href=\"#input-effects-1-2\"]').first().click();
+  assert(await page.locator('#input-effects-1-2').isVisible());
+  assert(await page.locator('#input-effects-0').isHidden());
+  data.inputProbes![0]!.effects!.notRestored=[10,110,90,30];
+  assert.throws(()=>compileScreen(data),/입력 자동 검사/);
 });
 
 test('같은 경고가 두 번 나타나도 관계로 세지 않고, 중간값의 양쪽과 출력 복원을 확인한다',async t=>{
@@ -247,10 +320,177 @@ test('값을 돌려도 결과가 남으면 그 방향을 버리고 다음 입력
   const effects=data.inputProbes![0]!.effects!;
   assert.deepEqual(effects.nodes,[]);
   assert.deepEqual(effects.notRestored,data.variants.find(v=>v.role==='spinbutton')?.box);
+  assert.deepEqual(effects.unresolved,['output']);
   assert.equal(effects.attempted,1);
   assert.equal(await page.evaluate('touched'),false);
   assert(!data.domainRegions?.some(r=>r.signals.includes('inputResponse')));
+  assert.deepEqual(compileScreen(data).inputDesigns,[]);
+});
+
+test('키보드 슬라이더로 생성한 코드와 같은 그림자 변화를 원본에 연결하고 반복 타일은 묶는다',async t=>{
+  const page=await open(t,`<style>
+    [role=slider]{width:160px;height:22px;background:#eee}
+    .tile{width:122px;height:72px;margin:28px;background:white;box-shadow:0 0 5px black}
+    </style>
+    <div role="slider" tabindex="0" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10"></div>
+    <pre><code>box-shadow: 0 0 5px black;</code></pre>
+    <section><div class="tile"></div><div class="tile"></div></section>
+    <script>
+      const thumb=document.querySelector('[role=slider]');
+      thumb.onkeydown=e=>{
+        if(!e.isTrusted||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+        const n=Number(thumb.ariaValueNow)+(e.key==='ArrowRight'?1:-1);
+        thumb.ariaValueNow=String(n);
+        document.querySelector('code').textContent='box-shadow: 0 0 '+n+'px black;';
+        for(const tile of document.querySelectorAll('.tile')) tile.style.boxShadow='0 0 '+n+'px black';
+      }
+    </script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const probe=data.inputProbes![0]!,nodes=probe.effects!.nodes;
+  assert.equal(generatedTogether(probe),1);
+  assert.deepEqual(nodes.map(n=>[n.kind,n.affects]),[['slider',[1,2]],['code',[]],['preview',[]]]);
+  assert.deepEqual(nodes[2].changes,[{source:0,properties:['shadow']}]);
+  assert.equal(await page.getByRole('slider').getAttribute('aria-valuenow'),'5');
+  assert.equal(await page.locator('code').innerText(),'box-shadow: 0 0 5px black;');
+  assert.match(discoveryRegions(data).find(r=>r.signals.includes('inputResponse'))!.fact!,/CSS 코드와 미리보기의 그림자/);
+  assert.doesNotMatch(JSON.stringify(probe),/box-shadow|black|6px|7px/);
   compileScreen(data);
+  nodes[2].changes![0].source=1;
+  assert.throws(()=>compileScreen(data),/입력 자동 검사/);
+});
+
+test('같은 화면에서 코드와 모서리를 서로 다른 입력이 바꾸면 동시 반응으로 세지 않는다',async t=>{
+  const page=await open(t,`<input type="number" value="4"><input type="number" value="8">
+    <pre>padding: 4px;</pre><div style="width:96px;height:96px;background:red;border-radius:8px"></div>
+    <script>
+      const [a,b]=document.querySelectorAll('input');
+      a.oninput=()=>document.querySelector('pre').textContent='padding: '+a.value+'px;';
+      b.oninput=()=>document.querySelector('div').style.borderRadius=b.value+'px';
+    </script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const probe=data.inputProbes![0]!;
+  assert.equal(generatedTogether(probe),0);
+  assert.deepEqual(probe.effects!.nodes.map(n=>n.affects),[[2],[3],[],[]]);
+  assert.deepEqual(probe.effects!.nodes[3].changes,[{source:1,properties:['radius']}]);
+  const {inputDesigns}=compileScreen(data);
+  assert.deepEqual(inputDesigns.map(d=>d.definition.outputs.map(o=>o.kind)),[['code'],['preview']]);
+  assert(inputDesigns.every(d=>!d.title.startsWith('PreviewEditor')));
+});
+
+test('검증한 슬라이더·숫자 쌍 하나로 SVG와 코드가 바뀌면 한 곳으로 세고 값도 복원한다',async t=>{
+  const page=await open(t,`<input type="range" min="0" max="10" value="3"><input type="number" value="3">
+    <svg width="180" height="100"><path d="M0,0 L3,70"></path></svg>
+    <pre>width: 3px;</pre>
+    <script>
+      const [r,n]=document.querySelectorAll('input');
+      function set(value){
+        r.value=n.value=value;
+        document.querySelector('path').setAttribute('d','M0,0 L'+value+',70');
+        document.querySelector('pre').textContent='width: '+value+'px;';
+      }
+      r.oninput=()=>set(r.value);n.oninput=()=>set(n.value);
+    </script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const probe=data.inputProbes![0]!;
+  assert.deepEqual(probe.checks.map(c=>c.status),['verified']);
+  assert.equal(generatedTogether(probe),1);
+  assert.deepEqual(probe.effects!.nodes.map(n=>n.kind),['slider','code','preview']);
+  assert.deepEqual(probe.effects!.nodes[2].changes,[{source:0,properties:['geometry']}]);
+  assert.equal(await page.locator('path').getAttribute('d'),'M0,0 L3,70');
+  assert.equal(await page.getByRole('spinbutton').inputValue(),'3');
+  const compiled=compileScreen(data);
+  assert.deepEqual(compiled.inputDesigns[0].definition.fields.map(f=>f.kind),['sliderInput']);
+  await page.setContent(renderBoard(data,compiled).html);
+  const demo=page.locator('#componentSheet .api-stage');
+  const curve=demo.locator('svg path'),code=demo.locator('pre');
+  const original=await curve.getAttribute('d');
+  const css=await code.innerText();
+  await demo.getByRole('spinbutton').fill('67');
+  assert.equal(await demo.getByRole('slider').inputValue(),'67');
+  assert.notEqual(await curve.getAttribute('d'),original);
+  assert.notEqual(await code.innerText(),css);
+  await demo.getByRole('button',{name:'초기화'}).click();
+  assert.equal(await curve.getAttribute('d'),original);
+  assert.equal(await code.innerText(),css);
+});
+
+test('같은 미리보기에서 두 조작이 각기 다른 속성만 바꾸면 코드 반응만 남긴다',async t=>{
+  const page=await open(t,`<input type="number" value="1">
+    <pre>width: 1px;</pre><div style="width:96px;height:96px;background:red"></div>
+    <script>
+      const n=document.querySelector('input'),s=document.querySelector('div').style;
+      n.oninput=()=>{
+        document.querySelector('pre').textContent='width: '+n.value+'px;';
+        s.borderRadius=n.value==='2'?'7px':'0px';
+        s.backgroundColor=n.value==='3'?'blue':'red';
+      }
+    </script>`);
+  const probe=(await captureProbedPage(page,false,undefined)).inputProbes![0]!;
+  assert.deepEqual(probe.effects!.nodes.map(n=>n.kind),['number','code']);
+  assert.equal(generatedTogether(probe),0);
+});
+
+test('코드 태그가 없는 CSS와 정지 캔버스의 변화를 확인하고 시험 픽셀은 저장하지 않는다',async t=>{
+  const page=await open(t,`<input type="text" inputmode="decimal" value="0.25">
+    <div>cubic-bezier(0.25,0,0.25,1)</div><canvas width="180" height="100"></canvas>
+    <script>
+      const n=document.querySelector('input'),ctx=document.querySelector('canvas').getContext('2d');
+      function paint(){
+        ctx.clearRect(0,0,180,100);ctx.fillRect(160*n.value,20,10,60);
+        document.querySelector('div').textContent='cubic-bezier('+n.value+',0,0.25,1)';
+      }
+      n.oninput=paint;paint();
+    </script>`);
+  const result=await captureProbedPage(page,false,undefined);
+  const probe=result.inputProbes![0]!;
+  assert.equal(generatedTogether(probe),1);
+  assert.deepEqual(probe.effects!.nodes.map(n=>n.kind),['number','code','preview']);
+  assert.deepEqual(probe.effects!.nodes[2].changes,[{source:0,properties:['pixels']}]);
+  assert.equal(await page.locator('div').innerText(),'cubic-bezier(0.25,0,0.25,1)');
+  assert.equal(await page.locator('canvas').evaluate(el=>(el as HTMLCanvasElement).getContext('2d')!.getImageData(40,30,1,1).data[3]),255);
+  assert.doesNotMatch(JSON.stringify(probe),/cubic-bezier|0\\.26|base64/);
+  compileScreen(result);
+});
+
+test('편집기가 코드 줄을 다시 그려도 같은 선언 영역에서 바뀐 CSS를 확인한다',async t=>{
+  const page=await open(t,`<input type="number" value="5">
+    <div><div>border-radius:5px;</div><div>background:red;</div></div>
+    <section style="width:120px;height:80px;background:red;border-radius:5px"></section>
+    <script>
+      const n=document.querySelector('input'),block=document.querySelector('div');
+      n.oninput=()=>{
+        const line=document.createElement('div');
+        line.textContent='border-radius:'+n.value+'px;';
+        block.firstElementChild.replaceWith(line);
+        document.querySelector('section').style.borderRadius=n.value+'px';
+      };
+    </script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const probe=data.inputProbes![0]!;
+  assert.equal(generatedTogether(probe),1);
+  assert.deepEqual(probe.effects!.nodes.map(n=>n.kind),['number','code','preview']);
+  assert.equal(await page.locator('div>div').first().innerText(),'border-radius:5px;');
+  compileScreen(data);
+});
+
+test('조작한 값만 돌아오고 코드와 미리보기가 남으면 두 결과를 명시하고 성공으로 세지 않는다',async t=>{
+  const page=await open(t,`<input type="range" value="5" min="0" max="10">
+    <pre>border-radius: 5px;</pre><div style="width:110px;height:80px;background:teal;border-radius:5px"></div>
+    <script>const rail=document.querySelector('input');
+    rail.oninput=()=>{
+      if(rail.value==='5')return;
+      document.querySelector('div').style.borderRadius=rail.value+'px';
+      document.querySelector('pre').textContent='border-radius: '+rail.value+'px;';
+    };</script>`);
+  const data=await captureProbedPage(page,false,undefined);
+  const probe=data.inputProbes![0]!;
+  assert.deepEqual(probe.effects!.unresolved,['code','preview']);
+  assert.equal(await page.locator('input').inputValue(),'5');
+  assert.equal(generatedTogether(probe),0);
+  assert.deepEqual(probe.effects!.nodes,[]);
+  compileScreen(data);
+  delete probe.effects!.notRestored;
+  assert.throws(()=>compileScreen(data),/입력 자동 검사/);
 });
 
 test('여러 주소의 결과를 보드에 합쳐도 화면별 확인·가림을 보존하고 기본 조사에는 동작을 추가하지 않는다',async t=>{

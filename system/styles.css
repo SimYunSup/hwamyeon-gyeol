@@ -809,6 +809,96 @@ textarea.ds-input {
 .ds-input-group .ds-input:focus-visible {
   outline-offset: -3px;
 }
+.ds-input-composition {
+  min-inline-size: 0;
+  padding: 0;
+  border: none;
+  margin: 0;
+  font: var(--ds-text);
+  color: var(--ds-ink);
+}
+.ds-input-composition legend {
+  padding: 0;
+  margin-bottom: var(--ds-space-2);
+  font: var(--ds-label);
+}
+.ds-composition-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: var(--ds-space-2) var(--ds-space-3);
+}
+.ds-composition-fields [data-field]:has(.ds-slider-input) {
+  grid-column: 1 / -1;
+}
+.ds-composition-fields [data-field] > label {
+  display: grid;
+  gap: var(--ds-space-1);
+  font: var(--ds-caption);
+}
+.ds-composition-fields input[type='range'] {
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--ds-brand);
+}
+.ds-composition-fields [data-field] > label input {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin-top: var(--ds-space-1);
+}
+.ds-composition-fields input[type='number'] {
+  border: 1px solid var(--ds-control-line, #767d87);
+  background: var(--ds-surface);
+  border-radius: var(--ds-radius-sm);
+  padding: var(--ds-space-2);
+  font: var(--ds-text);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-ink);
+}
+.ds-composition-fields input:disabled {
+  color: var(--ds-body);
+  background: var(--ds-fill);
+  border-color: var(--ds-line);
+}
+.ds-composition-fields input[aria-invalid='true'] {
+  border-color: var(--ds-danger);
+}
+.ds-composition-fields input:focus-visible {
+  outline: 3px solid var(--ds-accent-ink);
+  outline-offset: 2px;
+}
+.ds-composition-results {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+.ds-composition-results:not(:empty) {
+  margin-top: var(--ds-space-3);
+}
+.ds-composition-results [data-result] {
+  display: grid;
+  min-width: 0;
+  gap: var(--ds-space-1);
+  overflow-wrap: anywhere;
+  font: var(--ds-caption);
+}
+.ds-composition-results output {
+  font: var(--ds-label);
+  color: var(--ds-accent-ink);
+}
+.ds-composition-results pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ds-composition-error {
+  font: var(--ds-caption);
+  color: var(--ds-danger);
+  margin: var(--ds-space-2) 0 0;
+}
+.ds-composition-error:empty {
+  display: none;
+}
 .ds-dimension-input,
 .ds-slider-input {
   display: grid;

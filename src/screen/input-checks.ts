@@ -12,17 +12,63 @@ export type InputCheck = {
 export const maxEffectSources = 8;
 export const maxEffectNodes = 32;
 
+export const previewProperties = {
+  background:'배경', shadow:'그림자', radius:'모서리', border:'테두리',
+  filter:'필터', size:'크기', geometry:'SVG 경로', pixels:'캔버스 그림',
+} as const;
+export type PreviewProperty = keyof typeof previewProperties;
+
+export const restoreIssues = {
+  source:'조작한 입력', linked:'다른 입력', output:'결과 표시', code:'CSS 코드',
+  preview:'미리보기', missing:'원본이 사라지거나 가려진 위치', unstable:'안정되지 않은 화면',
+} as const;
+export type RestoreIssue = keyof typeof restoreIssues;
+
 // Indices refer only to the nodes on this screen. Bidirectionality requires
 // two independently observed edges, never an inferred inverse.
 export type InputEffects = {
   attempted: number;
-  nodes: { box: Box; kind: 'number' | 'slider' | 'output'; affects: number[] }[];
+  nodes: {
+    box: Box;
+    kind: 'number' | 'slider' | 'output' | 'code' | 'preview';
+    affects: number[];
+    changes?: {source:number; properties:PreviewProperty[]}[];
+  }[];
   limited?: true;
   notRestored?: Box;
+  unresolved?: RestoreIssue[];
 };
 
 export function effectCount(probe?: InputProbe | null) {
   return probe?.effects?.nodes.reduce((sum,node)=>sum+node.affects.length,0) ?? 0;
+}
+
+export function restoreSummary(effects:InputEffects) {
+  return effects.unresolved?.length
+    ? `복원 미확인: ${effects.unresolved.map(key=>restoreIssues[key]).join(' · ')}`
+    : '원상복구 실패';
+}
+
+/** Both outputs must respond to the same input, not just appear on the same page. */
+export function generatedTogether(probe?: InputProbe | null) {
+  const nodes=probe?.effects?.nodes;
+  return nodes?.reduce((total,node)=>total+Number(node.affects.some(i=>nodes[i].kind==='code') &&
+    node.affects.some(i=>nodes[i].kind==='preview')),0) ?? 0;
+}
+
+export function generatedFact(effects:InputEffects, source:number) {
+  const {nodes}=effects;
+  const properties=new Set<string>();
+  let code=false;
+  for (const target of nodes[source].affects) {
+    const node=nodes[target];
+    if (node.kind==='code') code=true;
+    for (const change of node.changes??[]) {
+      if (change.source===source) for (const key of change.properties) properties.add(previewProperties[key]);
+    }
+  }
+  if (properties.size) return `${code?'CSS 코드와 ':''}미리보기의 ${[...properties].join('·')}${code?' 함께':''} 변경`;
+  return code?'CSS 코드 변경':'';
 }
 
 export type InputProbe = {

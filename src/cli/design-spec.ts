@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -98,63 +97,53 @@ function markdown({ base, origin, components }: Report) {
   return lines.join('\n');
 }
 
-try {
+export function designSpec(args: string[]) {
   const {
     values,
     positionals: [ref, ...query],
   } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       profile: { type: 'string' },
       format: { type: 'string', default: 'json' },
-      help: { type: 'boolean', short: 'h' },
     },
   });
-  if (values.help) {
-    console.log('Usage: design-spec BASE [QUERY...] [--profile registry.json] [--format json|md]');
-  } else {
-    requireThat(
-      ref && (values.format === 'json' || values.format === 'md'),
-      'expected BASE and --format json|md (see --help)',
-    );
-    const base = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).toString().trim();
-    const evidence = new Map<string, Evidence>();
-    const readEvidence = (path: unknown): Evidence => {
-      requireThat(
-        text(path) &&
-          !/[\\:]/u.test(path) &&
-          path.split('/').every((part) => part && part !== '.' && part !== '..'),
-        `invalid repo-relative evidence path: ${path}`,
-      );
-      const cached = evidence.get(path);
-      if (cached) return cached;
-      const row = git('ls-tree', '-z', base, '--', `:(literal)${path}`).toString();
-      const blob = /^100(?:644|755) blob ([a-f0-9]+)\t/u.exec(row)?.[1];
-      requireThat(blob, `evidence must be a tracked regular file at BASE: ${path}`);
-      const source = { path, blob };
-      evidence.set(path, source);
-      return source;
-    };
-    const bytes = values.profile ? readFileSync(values.profile) : git('show', `${base}:${registry}`);
-    const origin = {
-      kind: values.profile ? 'local-profile' : 'committed-registry',
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-    };
-    const words = query.join(' ').toLowerCase().split(/\s+/u).filter(Boolean);
-    const components = parseEntries(JSON.parse(bytes.toString('utf8')), readEvidence).filter(
-      ({ id, source, useWhen, avoidWhen }) => {
-        const haystack = `${id} ${source.path} ${useWhen} ${avoidWhen}`.toLowerCase();
-        return words.every((word) => haystack.includes(word));
-      },
-    );
-    requireThat(!words.length || components.length, `no components match: ${query.join(' ')}`);
-    const report: Report = { schema: 1, base, origin, components };
-    console.log(values.format === 'md' ? markdown(report) : JSON.stringify(report, null, 2));
-  }
-} catch (error) {
-  const stderr = error instanceof Error && 'stderr' in error ? error.stderr : undefined;
-  console.error(
-    `design-spec: ${stderr?.toString().trim() || (error instanceof Error ? error.message : String(error))}`,
+  requireThat(
+    ref && (values.format === 'json' || values.format === 'md'),
+    'expected BASE and --format json|md (see --help)',
   );
-  process.exitCode = 2;
+  const base = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).toString().trim();
+  const evidence = new Map<string, Evidence>();
+  const readEvidence = (path: unknown): Evidence => {
+    requireThat(
+      text(path) &&
+        !/[\\:]/u.test(path) &&
+        path.split('/').every((part) => part && part !== '.' && part !== '..'),
+      `invalid repo-relative evidence path: ${path}`,
+    );
+    const cached = evidence.get(path);
+    if (cached) return cached;
+    const row = git('ls-tree', '-z', base, '--', `:(literal)${path}`).toString();
+    const blob = /^100(?:644|755) blob ([a-f0-9]+)\t/u.exec(row)?.[1];
+    requireThat(blob, `evidence must be a tracked regular file at BASE: ${path}`);
+    const source = { path, blob };
+    evidence.set(path, source);
+    return source;
+  };
+  const bytes = values.profile ? readFileSync(values.profile) : git('show', `${base}:${registry}`);
+  const origin = {
+    kind: values.profile ? 'local-profile' : 'committed-registry',
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  };
+  const words = query.join(' ').toLowerCase().split(/\s+/u).filter(Boolean);
+  const components = parseEntries(JSON.parse(bytes.toString('utf8')), readEvidence).filter(
+    ({ id, source, useWhen, avoidWhen }) => {
+      const haystack = `${id} ${source.path} ${useWhen} ${avoidWhen}`.toLowerCase();
+      return words.every((word) => haystack.includes(word));
+    },
+  );
+  requireThat(!words.length || components.length, `no components match: ${query.join(' ')}`);
+  const report: Report = { schema: 1, base, origin, components };
+  console.log(values.format === 'md' ? markdown(report) : JSON.stringify(report, null, 2));
 }

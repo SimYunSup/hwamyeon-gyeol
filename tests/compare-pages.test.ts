@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-const cli = fileURLToPath(new URL('../src/figma/compare-pages.ts', import.meta.url));
+const cli = fileURLToPath(new URL('../src/cli/hwamyeon-gyeol.ts', import.meta.url));
 import type { TestContext } from 'node:test';
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'page-pairs-'));
@@ -22,7 +22,7 @@ function fixture(t: TestContext) {
     if (mapping) write('pairs.json', JSON.stringify(mapping));
     return spawnSync(
       process.execPath,
-      [cli, '0.xml', '1.xml', ...(mapping ? ['--mapping', 'pairs.json'] : [])],
+      [cli, 'figma', 'compare', '0.xml', '1.xml', ...(mapping ? ['--mapping', 'pairs.json'] : [])],
       { cwd: dir, encoding: 'utf8' },
     );
   };

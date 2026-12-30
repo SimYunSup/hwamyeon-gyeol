@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
@@ -7,14 +6,14 @@ import type { Status } from '../screen/screen-review.ts';
 import { retentionFor, type Disposition } from '../screen/screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
-import { effectCount } from '../screen/input-checks.ts';
-import { readScreen, readScreens } from '../screen/screen-system.ts';
+import { effectCount, generatedTogether } from '../screen/input-checks.ts';
+import { generate, readScreen, readScreens } from '../screen/screen-system.ts';
 import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eval.ts';
 import { discoveryReport } from './discovery-report.ts';
 import { componentInventory } from '../screen/screen-inventory.ts';
 import { researchFor } from '../screen/ux-research.ts';
 
-const usage = `node src/review/review.ts [SNAPSHOT.json | --url URL] [--out DIR] [--port PORT] [--no-open] [--hide-ads]
+const usage = `hwamyeon-gyeol review [SNAPSHOT.json | --url URL] [--out DIR] [--static | --port PORT --no-open] [--hide-ads]
   --url URL: 시작 주소부터 같은 출처의 공개 화면을 따라갑니다. 여러 시작 주소를 지정할 수 있습니다.
   --routes FILE: 메뉴에서 연결되지 않은 주소도 먼저 조사합니다. 파일에 한 줄에 한 경로를 적으세요.
   --scope site|listed: 기본 site는 내부 링크를 따라가고, listed는 지정한 화면만 비교합니다.
@@ -24,14 +23,15 @@ const usage = `node src/review/review.ts [SNAPSHOT.json | --url URL] [--out DIR]
   --probe-inputs: 공개 화면을 격리하고 비율 잠금과 슬라이더 연동을 검사합니다. 나머지 숫자 입력은 값을 바꿔 다른 입력·출력의 반응과 원상복구를 확인합니다.
   --screen 이름=FILE: 저장한 관찰 기록을 비교하거나 --url 조사에 별도 상태를 추가합니다.
   --out DIR: 검토 저장 위치입니다. --url과 함께 지정하면 화면 조각을 포함한 screens.json도 보관합니다.
+  --static: 서버 대신 DIR에 정적 보드와 디자인 시스템을 생성합니다. 입력 반응은 자동으로 설계안에 연결합니다.
   --evidence-dir DIR: 저장된 관찰의 동작 기록이 참조하는 PNG를 해당 폴더에서만 읽어 로컬 보드에 표시합니다.
   로컬 웹 검토를 시작합니다. 파일을 생략하면 브라우저에서 관찰 JSON을 선택합니다.
-node src/review/review.ts SNAPSHOT.json discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
-node src/review/review.ts --image IMAGE [--image IMAGE ...] discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
+hwamyeon-gyeol review SNAPSHOT.json discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
+hwamyeon-gyeol review --image IMAGE [--image IMAGE ...] discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
   --out: 로컬 사전 검수 화면을 DIR/discovery.html에 저장합니다. 판정 파일 없이 원본부터 검수할 수도 있습니다.
   --against: 검수한 관찰만 담은 경계 질문을 만들거나, 제출한 발견·경계 답변을 검수 기준과 대조합니다.
   discover: 서비스 특화 역할 조사 질문을 만들거나 동일 원본에 대한 하나 이상의 독립 판정을 대조합니다.
-node src/review/review.ts SNAPSHOT.json [--out DIR] COMMAND
+hwamyeon-gyeol review SNAPSHOT.json [--out DIR] COMMAND
   research: 화면별 관찰 요소와 대조할 UX 연구·반례·검증 질문을 JSON으로 출력합니다.
   list | show ID | discuss ID | disposition ID reuse|compose|extract|local|hold
   approve ID... | reject ID... | pending ID... | merge NAME ID... | export`;
@@ -56,11 +56,12 @@ function readReport(path: string, index: number) {
   }
 }
 
-async function main() {
+export async function reviewCommand(argv: string[]) {
   const {
     values,
     positionals,
   } = parseArgs({
+    args: argv,
     allowPositionals: true,
     options: {
       out: { type: 'string' },
@@ -77,6 +78,7 @@ async function main() {
       labels: { type: 'boolean' },
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
+      static: { type: 'boolean' },
       'hide-ads': { type: 'boolean' },
       'probe-inputs': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -87,6 +89,9 @@ async function main() {
     return;
   }
   const [path, command, ...args] = positionals;
+  if (values.static && (!values.out?.trim() || command || values.port !== undefined || values['no-open'] ||
+      (!path && !values.url && !values.screen)))
+    throw Error('--static은 화면과 --out DIR을 지정해야 하며 서버 옵션이나 검토 명령과 함께 사용할 수 없습니다.');
   if (values.image || command === 'discover' || values.against !== undefined) {
     if (Object.keys(values).some(key => !['image', 'against', 'out'].includes(key)) ||
         (values.image ? path : command) !== 'discover') throw Error(usage);
@@ -147,12 +152,18 @@ async function main() {
         const checks=data.inputProbes?.flatMap(p=>p?.checks??[])??[];
         const verified=checks.filter(c=>c.status==='verified');
         const directions=data.inputProbes?.reduce((sum,p)=>sum+effectCount(p),0)??0;
+        const joint=data.inputProbes?.reduce((sum,p)=>sum+generatedTogether(p),0)??0;
         const stopped=data.inputProbes?.some(p=>p?.effects?.notRestored);
-        console.log(`입력 자동 검사 · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건 · 입력 반응 ${directions}개 방향${stopped?' · 복원 실패로 중단':''}`);
+        console.log(`입력 자동 검사 · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건 · 입력 반응 ${directions}개 방향 · 코드와 미리보기 함께 변경 ${joint}곳${stopped?' · 복원 실패로 중단':''}`);
       }
     }
-    const server = serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);
-    if (values.url && values.out) {
+    if (values.static) {
+      const designs = generate(data!, values.out!, values['evidence-dir']);
+      console.log(`정적 보드 · ${join(values.out!, 'index.html')} · 자동 설계안 ${designs.length}개`);
+    }
+    const server = values.static ? undefined :
+      serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);
+    if ((values.url || (values.static && values.screen)) && values.out) {
       try {
         mkdirSync(values.out, {recursive: true});
         const path = join(values.out, 'screens.json');
@@ -160,7 +171,7 @@ async function main() {
         writeFileSync(temp, JSON.stringify(data), {mode: 0o600, flag: 'wx'});
         renameSync(temp, path);
       } catch (error) {
-        server.close();
+        server?.close();
         throw error;
       }
     }
@@ -255,4 +266,3 @@ function fail(error: unknown) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 2;
 }
-main().catch(fail);

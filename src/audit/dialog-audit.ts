@@ -1,9 +1,3 @@
-#!/usr/bin/env node
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 type Check = { status: 'unobserved' | 'observed' | 'mismatch'; steps: number[] };
 const observationFields = ['inside', 'opener', 'first', 'last', 'closeButton', 'returnTarget'] as const;
 type Snapshot = { state: 'open' | 'closed' | 'unknown' } & Record<
@@ -135,20 +129,4 @@ export function auditDialog(trace: unknown) {
     status,
     checks,
   } as const;
-}
-
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    const [path, ...extra] = process.argv.slice(2);
-    requireThat(path && !extra.length, '사용법: node src/audit/dialog-audit.ts trace.json');
-    const bytes = readFileSync(path);
-    const result = auditDialog(JSON.parse(bytes.toString('utf8')));
-    console.log(
-      JSON.stringify({ ...result, traceSha256: createHash('sha256').update(bytes).digest('hex') }, null, 2),
-    );
-    process.exitCode = { observed: 0, mismatch: 1, incomplete: 3 }[result.status];
-  } catch (error) {
-    console.error(`dialog-audit: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 2;
-  }
 }

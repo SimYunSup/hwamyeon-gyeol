@@ -90,13 +90,16 @@ export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputPro
     const reserved:Box[]=[];
     if (result.checks.at(-1)?.status!=='notRestored') result.checks.push(...await probeSliders(page,reserved));
     if (!result.checks.some(c=>c.status==='notRestored'||c.status==='limit')) {
+      const paired:Box[]=[];
       for (const check of result.checks) {
-        // A slider can update a readout even if an unrelated numeric input
-        // happened to start with the same value.
-        if (check.kind==='sliderInput' && check.status==='independent') continue;
-        reserved.push(...check.boxes);
+        // Keep a verified rail available for downstream previews, not its
+        // numeric twin. Neither is another independent input relationship.
+        if (check.kind==='sliderInput' && check.status==='verified') {
+          paired.push(check.boxes[0]);
+          reserved.push(check.boxes[1]);
+        } else if (check.kind!=='sliderInput' || check.status!=='independent') reserved.push(...check.boxes);
       }
-      const effects=await discoverInputEffects(page,reserved);
+      const effects=await discoverInputEffects(page,reserved,paired);
       if (effects) {
         result.effects=effects;
         for (const {box,affects} of effects.nodes) {

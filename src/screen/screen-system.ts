@@ -1,9 +1,6 @@
-#!/usr/bin/env node
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
-import { isSurfaceLimit, observeScreen } from './observe-screen.ts';
-import { measureAction } from './action-scope.ts';
+import { isSurfaceLimit } from './observe-screen.ts';
 import { createHash } from 'node:crypto';
 import { candidatesFor, createReview } from './screen-review.ts';
 import type { ReviewInput } from './screen-review.ts';
@@ -19,7 +16,8 @@ import { mountTransitionProof, transitionImages } from './transition-proof.ts';
 import { research as studies, researchFor } from './ux-research.ts';
 import { surveyPanel } from './survey-panel.ts';
 import { inputCheckPanel } from './input-check-panel.ts';
-import { maxEffectNodes, maxEffectSources } from './input-checks.ts';
+import { inputDesigns, type InputDesign } from './input-design.ts';
+import { maxEffectNodes, maxEffectSources, previewProperties, restoreIssues } from './input-checks.ts';
 import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
@@ -171,22 +169,40 @@ function validate(s: Snapshot) {
             !Array.isArray(effects.nodes) || effects.nodes.length>maxEffectNodes ||
             (effects.limited!==undefined && effects.limited!==true) ||
             (effects.notRestored!==undefined && !validBox(effects.notRestored))) throw invalid();
+        if (effects.unresolved!==undefined && (!effects.notRestored || !Array.isArray(effects.unresolved) ||
+            !effects.unresolved.length || new Set(effects.unresolved).size!==effects.unresolved.length ||
+            effects.unresolved.some(key=>typeof key!=='string' || !Object.hasOwn(restoreIssues,key)))) throw invalid();
         const positions=new Set<string>(), linked=new Set<number>();
         let sources=0;
         for (const [id,node] of effects.nodes.entries()) {
           if (!node || !validBox(node.box) || positions.has(String(node.box)) ||
-              !['number','slider','output'].includes(node.kind) || !Array.isArray(node.affects) ||
+              !['number','slider','output','code','preview'].includes(node.kind) || !Array.isArray(node.affects) ||
               new Set(node.affects).size!==node.affects.length ||
               node.affects.some(i=>!Number.isSafeInteger(i) || i===id || i<0 || i>=effects.nodes.length)) throw invalid();
           positions.add(String(node.box));
           if (node.affects.length) {
-            if (node.kind==='output') throw invalid();
+            if ((node.kind!=='number' && node.kind!=='slider') || String(node.box)===String(effects.notRestored)) throw invalid();
             sources++;
             linked.add(id);
             for (const i of node.affects) linked.add(i);
           }
         }
         if (linked.size!==effects.nodes.length || sources+Number(!!effects.notRestored)>effects.attempted) throw invalid();
+        for (const [id,{kind,changes}] of effects.nodes.entries()) {
+          if (kind!=='preview') {
+            if (changes!==undefined) throw invalid();
+            continue;
+          }
+          if (!Array.isArray(changes) || !changes.length) throw invalid();
+          const remaining=new Set<number>();
+          effects.nodes.forEach((node,i)=>{if (node.affects.includes(id)) remaining.add(i);});
+          for (const change of changes) {
+            if (!change || !remaining.delete(change.source) || !Array.isArray(change.properties) ||
+                !change.properties.length || new Set(change.properties).size!==change.properties.length ||
+                change.properties.some(key=>typeof key!=='string' || !Object.hasOwn(previewProperties,key))) throw invalid();
+          }
+          if (remaining.size) throw invalid();
+        }
       }
       for (const check of probe.checks) {
         if (!check || !['sliderInput','dimensionInput'].includes(check.kind) ||
@@ -616,6 +632,7 @@ export function compileScreen(snapshot: Snapshot) {
     plans,
     branches,
     generations: generationIndex(snapshot),
+    inputDesigns: inputDesigns(snapshot),
     captureSources: snapshot.captures?.map(c=>c?.source ?? null),
     ...(snapshot.screens
       ? { screens: snapshot.screens, variantScreens: variants.map(v=>v.screen!), variantCounts:variants.map(v=>v.count), styleIds }
@@ -732,10 +749,10 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     const choice=v.pattern==='CardCheckbox' || v.pattern==='CardRadio' ? v.pattern : undefined;
     return `<template id="variant-${i}"${choice?` data-choice="${choice}"`:''}><div class="example"><div><b>${choice ?? labels.get(v.role)} · ${v.count}회</b><small>${classes[i]}</small></div><div class="sample${dark ? ' dark' : ''}" inert>${render(i)}</div></div></template>`;
   });
-  const { generations, ...review } = compiled;
+  const { generations, inputDesigns: designs = [], ...review } = compiled;
   const input = JSON.stringify(review).replaceAll('<', '\\u003c');
   const components = componentInventory(snapshot);
-  const library = componentLibrary(components,choices);
+  const library = componentLibrary(components,choices,designs);
   const families = JSON.stringify(components).replaceAll('<', '\\u003c');
   const research = JSON.stringify(researchFor(components, snapshot)).replaceAll('<', '\\u003c');
   const pictures = JSON.stringify(transitionImages(compiled,evidenceDir)).replaceAll('<','\\u003c');
@@ -754,7 +771,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     )
     .replace('</head>', () => `<style>${css}</style></head>`)
     .replace('<!-- survey -->', () => surveyPanel(snapshot.survey, snapshot.surfaceLimits))
-    .replace('<!-- input-checks -->', () => inputCheckPanel(snapshot))
+    .replace('<!-- input-checks -->', () => inputCheckPanel(snapshot, designs))
     .replace('<!-- implementations -->', () => library.templates)
     .replace('<!-- discovery -->', () => discoveryPanel(snapshot))
     .replace('<!-- capture-mode -->', () => ads ? `<p class="capture-mode">${ads}</p>` : '')
@@ -786,7 +803,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
 }
 
 // Index observations, not candidates: nested roles and single-screen variants still matter.
-function inventory(snapshot: Snapshot, fingerprint: string) {
+function inventory(snapshot: Snapshot, fingerprint: string, designs: InputDesign[]) {
   type Index = Record<string, number[]>;
   const screens = (snapshot.screens ?? ['단일 화면']).map((name) => ({
     name,
@@ -812,21 +829,21 @@ function inventory(snapshot: Snapshot, fingerprint: string) {
   const regions = discoveryRegions(snapshot);
   return { schema: 'screen-inventory/1', project: snapshot.project, fingerprint, screens, survey: snapshot.survey,
     surfaceLimits:snapshot.surfaceLimits, inputProbes:snapshot.inputProbes,
-    components, discovery: { regions, questions:questionsFor(regions) },
+    components, inputDesigns: designs, discovery: { regions, questions:questionsFor(regions) },
     research:researchFor(components,snapshot), adExclusions:snapshot.adExclusions, transitionTargets:snapshot.transitionTargets ?? [] };
 }
 
-function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
+export function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
   const compiled = compileScreen(snapshot);
   const { html, css } = renderBoard(snapshot, compiled, false, evidenceDir);
   const { fingerprint, candidates, classes, tokens: all } = compiled;
   const { viewport, variants, groups } = snapshot;
   mkdirSync(dir, { recursive: true });
   const radii = radiusReports(snapshot, compiled.scales);
-  const index = { ...inventory(snapshot, fingerprint), generations: compiled.generations, radii };
-  writeFileSync(join(dir, 'current.json'), JSON.stringify({fingerprint,...currentSystem(snapshot,radii,labels)}));
-  writeFileSync(join(dir, 'inventory.json'), JSON.stringify(index, null, 2));
-  writeFileSync(join(dir, 'system.css'), css);
+  const index = { ...inventory(snapshot, fingerprint, compiled.inputDesigns), generations: compiled.generations, radii };
+  writeFileSync(join(dir, 'current.json'), JSON.stringify({fingerprint,...currentSystem(snapshot,radii,labels)}), {mode:0o600});
+  writeFileSync(join(dir, 'inventory.json'), JSON.stringify(index, null, 2), {mode:0o600});
+  writeFileSync(join(dir, 'system.css'), css, {mode:0o600});
   writeFileSync(join(dir, 'index.html'), html, {mode:0o600});
   writeFileSync(
     join(dir, 'system.json'),
@@ -849,33 +866,13 @@ function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
         adExclusions:snapshot.adExclusions,
         surfaceLimits:snapshot.surfaceLimits,
         inputProbes:snapshot.inputProbes,
+        inputDesigns:compiled.inputDesigns,
         groups,
       },
       null,
       2,
     ),
+    {mode:0o600},
   );
-}
-if (import.meta.main) {
-  try {
-    const {positionals,values}=parseArgs({allowPositionals:true,options:{
-      combine:{type:'string'},snippet:{type:'boolean'},labels:{type:'boolean'},'evidence-dir':{type:'string'},
-    }});
-    const evidenceDir=values['evidence-dir'];
-    if (values.combine && !values.snippet && !values.labels) {
-      const combined=readScreens(positionals);
-      generate(combined,values.combine,evidenceDir);
-      writeFileSync(join(values.combine,'screens.json'),JSON.stringify(combined));
-    } else if (values.snippet && !values.combine && !positionals.length && evidenceDir===undefined)
-      console.log(`copy(JSON.stringify((${observeScreen})(${!!values.labels},false,undefined,${measureAction})))`);
-    else if (!values.snippet && !values.combine && !values.labels && positionals.length===2)
-      generate(JSON.parse(readFileSync(positionals[0],'utf8')),positionals[1],evidenceDir);
-    else
-      throw Error(
-        'usage: node src/screen/screen-system.ts --snippet [--labels] | SNAPSHOT.json OUTPUT_DIR [--evidence-dir DIR] | --combine OUTPUT_DIR NAME=FILE NAME=FILE ... [--evidence-dir DIR]',
-      );
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
-  }
+  return compiled.inputDesigns;
 }

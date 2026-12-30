@@ -201,7 +201,7 @@ test('같은 경로를 다른 폭으로 조사할 때 반응형 콘텐츠를 실
   const dir=mkdtempSync(join(tmpdir(),'gyol-width-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const file=join(dir,'mobile.json');
-  const child=spawn(process.execPath,['src/screen/capture-screen.ts',origin,file,'--viewport','360x720'],{stdio:'ignore'});
+  const child=spawn(process.execPath,['src/cli/hwamyeon-gyeol.ts','capture',origin,'--out',file,'--viewport','360x720'],{stdio:'ignore'});
   assert.equal((await once(child,'close'))[0],0);
   const direct:Snapshot=JSON.parse(readFileSync(file,'utf8'));
   assert.deepEqual(direct.viewport,[360,720]);
@@ -313,7 +313,7 @@ test('CLI 경로 파일과 수동 상태를 저장한 뒤 실제 보드에서 �
   writeFileSync(routes,'\r\n /unlinked \r\n');
   writeFileSync(state,JSON.stringify({schema:'screen-styles/1',project:'테스트',viewport:[1365,900],groups:[],variants:[{role:'input',style:{color:'red'},count:1}]}));
   async function start(args:string[]){
-    const child=spawn(process.execPath,['src/review/review.ts',...args,'--out',dir,'--no-open','--port','0'],{stdio:['ignore','pipe','pipe']});
+    const child=spawn(process.execPath,['src/cli/hwamyeon-gyeol.ts','review',...args,'--out',dir,'--no-open','--port','0'],{stdio:['ignore','pipe','pipe']});
     t.after(()=>{child.kill()});
     let error='';child.stderr.on('data',chunk=>error+=chunk);
     for await(const line of createInterface({input:child.stdout})){
@@ -342,7 +342,13 @@ test('CLI 경로 파일과 수동 상태를 저장한 뒤 실제 보드에서 �
   assert.ok(await page.locator('.inventory-card').count());
   await page.setViewportSize({width:375,height:780});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  const generated=spawnSync(process.execPath,['src/screen/screen-system.ts',file,dir],{encoding:'utf8'});
+  const generated=spawnSync(process.execPath,['src/cli/hwamyeon-gyeol.ts','review',file,'--static','--out',dir],{encoding:'utf8'});
   assert.equal(generated.status,0,generated.stderr);
   for(const name of ['current','inventory','system'])assert.deepEqual(JSON.parse(readFileSync(join(dir,name+'.json'),'utf8')).survey,snapshot.survey);
+  const cli=['src/cli/hwamyeon-gyeol.ts','review','--static','--out',dir];
+  const missing=spawnSync(process.execPath,cli,{encoding:'utf8'});
+  assert.equal(missing.status,2);
+  const conflict=spawnSync(process.execPath,[...cli,file,'--no-open'],{encoding:'utf8'});
+  assert.equal(conflict.status,2);
+  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),snapshot);
 });

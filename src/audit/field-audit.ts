@@ -1,8 +1,4 @@
-#!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { layers } from '../figma/figma-metadata.ts';
 
 type FieldCase = {
@@ -178,15 +174,4 @@ export function auditFields(metadata: string, profileText: string) {
       'WCAG 적합성',
     ],
   };
-}
-
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  try {
-    if (process.argv.length !== 4) throw Error('사용법: node src/audit/field-audit.ts METADATA.txt CASES.json');
-    const [meta, profile] = process.argv.slice(2).map((path) => readFileSync(path, 'utf8'));
-    console.log(JSON.stringify(auditFields(meta, profile), null, 2));
-  } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
-    process.exitCode = 2;
-  }
 }

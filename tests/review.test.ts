@@ -14,7 +14,7 @@ import { observed } from './fixtures/screen-evidence.ts';
 import { rememberState } from '../src/screen/state-check.ts';
 import { createReview } from '../src/screen/screen-review.ts';
 
-const cli = fileURLToPath(new URL('../src/review/review.ts', import.meta.url));
+const cli = [fileURLToPath(new URL('../src/cli/hwamyeon-gyeol.ts', import.meta.url)), 'review'];
 test('결정 재개 시 병합으로 사라진 번호를 다른 후보에 적용하지 않고 이전 CSS도 제거한다', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'review-cards-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -33,7 +33,7 @@ test('결정 재개 시 병합으로 사라진 번호를 다른 후보에 적용
   };
   writeFileSync(source, JSON.stringify(snapshot));
   const run = (...args: string[]) =>
-    spawnSync(process.execPath, [cli, source, ...args], { cwd: dir, encoding: 'utf8' });
+    spawnSync(process.execPath, [...cli, source, ...args], { cwd: dir, encoding: 'utf8' });
   const approve = run('approve', '1', '2');
   assert.equal(approve.status, 0, approve.stderr);
   const css = join(dir, 'out', 'screen', 'approved.css');
@@ -102,7 +102,7 @@ test('단계 복귀 후에는 직전 화면과 유지 기준을 바꿔 보고, �
   const file=join(dir,'screen.json');
   const show=()=>{
     writeFileSync(file,JSON.stringify(snapshot));
-    return spawnSync(process.execPath,[cli,file,'show','1'],{cwd:dir,encoding:'utf8'}).stdout;
+    return spawnSync(process.execPath,[...cli,file,'show','1'],{cwd:dir,encoding:'utf8'}).stdout;
   };
   assert.match(show(),/선택 → 다음 → 복귀.*유지 확인/);
   await page.setContent(renderBoard(snapshot,input,false,dir).html);
@@ -159,7 +159,7 @@ test('여러 선택지는 원본에만 남고, 연속된 한 과업의 각 확�
   assert.deepEqual(compiled.plans[0].options,{});
   const file=join(dir,'task.json');
   writeFileSync(file,JSON.stringify(sample));
-  const discussed=spawnSync(process.execPath,[cli,file,'discuss','1'],{cwd:dir,encoding:'utf8'});
+  const discussed=spawnSync(process.execPath,[...cli,file,'discuss','1'],{cwd:dir,encoding:'utf8'});
   assert.equal(discussed.status,0,discussed.stderr);
   assert.doesNotMatch(discussed.stdout,/recommended|composite|신청 초안|checked\.png/);
   const html=join(dir,'board.html');
@@ -349,7 +349,7 @@ test('선택한 화면과 대조 사례의 전후 PNG·빠진 상태를 열어�
   assert.throws(()=>renderBoard(partial,compileScreen(partial),false,folder),/폴더 안/);
   incomplete.transitions[0].before='../outside.png';
   assert.throws(()=>compileScreen(partial),/동작 근거/);
-  const invalid=spawnSync(process.execPath,[cli,'--evidence-dir',folder,'--no-open'],{cwd:dir,encoding:'utf8',timeout:3000});
+  const invalid=spawnSync(process.execPath,[...cli,'--evidence-dir',folder,'--no-open'],{cwd:dir,encoding:'utf8',timeout:3000});
   assert.equal(invalid.status,2,invalid.stderr);
   assert.match(invalid.stderr,/저장한 화면/);
 });
@@ -383,7 +383,7 @@ test('웹 검토는 서버에서 승인 CSS를 다시 만들고 오래된 탭의
   const initial = await fetch(origin + '/review');
   const etag = initial.headers.get('etag')!;
   assert.equal(await initial.json(), null);
-  const cliResult = spawnSync(process.execPath, [cli, path, '--out', join(dir, 'other'), 'approve', '1']);
+  const cliResult = spawnSync(process.execPath, [...cli, path, '--out', join(dir, 'other'), 'approve', '1']);
   assert.equal(cliResult.status, 0);
   const data = JSON.parse(readFileSync(join(dir, 'other', 'review.json'), 'utf8'));
   data.decisions[0].classes = ['forged'];

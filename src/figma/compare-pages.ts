@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Compare Figma Desktop MCP get_metadata text exports. No network or model calls.
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -33,8 +32,9 @@ const group = (screens: Screen[]) => {
   }
   return m;
 };
-try {
+export function comparePages(args: string[]) {
   const { positionals, values } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       'min-width': { type: 'string', default: '1024' },
@@ -44,7 +44,7 @@ try {
   });
   if (positionals.length < 1 || positionals.length > 2)
     throw Error(
-      'usage: node src/figma/compare-pages.ts BASE.txt [TARGET.txt] [--mapping FILE] [--min-width 1024 --min-height 600]',
+      'usage: hwamyeon-gyeol figma compare BASE.txt [TARGET.txt] [--mapping FILE] [--min-width 1024 --min-height 600]',
     );
   const dims = [Number(values['min-width']), Number(values['min-height'])] as const;
   if (!dims.every((n) => Number.isFinite(n) && n > 0)) throw Error('dimensions must be positive');
@@ -122,7 +122,4 @@ try {
     report.pairs.push(row);
   }
   console.log(JSON.stringify(report, null, 2));
-} catch (e) {
-  console.error(e instanceof Error ? e.message : e);
-  process.exitCode = 2;
 }

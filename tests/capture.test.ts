@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -10,8 +10,6 @@ const fixture = (t: TestContext) => {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, 'snapshot');
   mkdirSync(dir, { recursive: true });
-  for (const f of ['figma-metadata.ts', 'capture.ts'])
-    copyFileSync(new URL(`../src/figma/${f}`, import.meta.url), join(root, f));
   const meta =
     '<canvas id="3:2" name="UI 작업완료">' +
     [1, 2, 3].map((n) => `<frame id="1:${n}" name="screen${n}" width="1440" height="900"/>`).join('') +
@@ -30,8 +28,8 @@ const fixture = (t: TestContext) => {
       [
         '--import',
         './transport.ts',
-        'capture.ts',
-        dir,
+        join(import.meta.dirname, '../src/cli/hwamyeon-gyeol.ts'),
+        'figma', 'capture', dir,
         'https://www.figma.com/design/sample/page?node-id=3-2',
         ...args,
       ],
@@ -48,14 +46,14 @@ test('no request on plan, stops at first refusal, resumes selected captures only
   const plan = run(['--plan']);
   assert.equal(plan.status, 0, plan.stderr);
   assert.equal(JSON.parse(plan.stdout).counts.pending, 3);
-  assert.throws(() => readFileSync(join(dir, 'calls.log')), { code: 'ENOENT' });
+  assert.throws(() => readFileSync(join(dir, '..', 'calls.log')), { code: 'ENOENT' });
   const statuses = () =>
     JSON.parse(readFileSync(index, 'utf8')).frames.map((f: { status: string }) => f.status);
   assert.equal(run(['1:1', '1:2'], true).status, 1);
   assert.deepEqual(statuses(), ['failed', 'pending', 'pending']);
   assert.equal(run(['1:2']).status, 0);
   assert.deepEqual(statuses(), ['failed', 'captured', 'pending']);
-  const calls = () => readFileSync(join(dir, 'calls.log'), 'utf8');
+  const calls = () => readFileSync(join(dir, '..', 'calls.log'), 'utf8');
   const previous = calls();
   assert.equal(run(['1:2']).status, 0);
   assert.equal(calls(), previous);

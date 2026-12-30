@@ -5,6 +5,9 @@ import { tabTarget } from '../../system/tab-target.ts';
 import { choiceCode, choiceContract, choiceExamples, contractHTML, type ChoiceExample, type ComponentContract } from './component-contract.ts';
 import { mountChoicePreview } from './choice-preview.ts';
 import { numberContracts } from './number-contracts.ts';
+import { compositionExample, compositionTemplate, mountComposition } from './composition-sheet.ts';
+import { exampleResult } from './composition-example.ts';
+import type { InputDesign } from './input-design.ts';
 import type { ComponentFamily } from './screen-inventory.ts';
 
 const fieldProps: ComponentContract['props'] = [
@@ -180,9 +183,11 @@ function mountExample(root:HTMLElement, kind:string, kit:Kit, example:ChoiceExam
 }
 
 // The executable code comes only from this module and the bundled system, never from captured markup.
-export function componentLibrary(families:ComponentFamily[], choices:typeof choiceExamples=choiceExamples) {
+export function componentLibrary(families:ComponentFamily[], choices:typeof choiceExamples=choiceExamples, designs:InputDesign[]=[]) {
   const available = new Set(families.map(f=>f.kind));
-  const templates=Object.entries(examples).filter(([kind])=>available.has(kind)).map(([kind,spec])=>{
+  const compositions = Object.fromEntries(designs.map(d => [d.id, compositionExample(d)]));
+  const proposals = designs.map(d => compositionTemplate(d, compositions[d.id])).join('');
+  const templates=proposals+Object.entries(examples).filter(([kind])=>available.has(kind)).map(([kind,spec])=>{
     const native=['link','summary','select','checkbox','radio'].includes(kind);
     const details=choices!==choiceExamples && (kind==='cardCheckbox'||kind==='cardRadio') ? choiceContract(kind,choices[kind]) : spec;
     return `<template data-component="${kind}" data-title="${spec.title}">${contractHTML(details,native?spec.code:'')}</template>`;
@@ -192,11 +197,17 @@ export function componentLibrary(families:ComponentFamily[], choices:typeof choi
   const runtime=`(() => {
     const createCardChoice=${createCardChoice}, button=${ds.button}, tabTarget=${tabTarget};
     let tabSetId=0;
-    const kit={dimensionInput:${ds.dimensionInput},sliderInput:${ds.sliderInput},
+    const sliderInput=${ds.sliderInput};
+    const kit={dimensionInput:${ds.dimensionInput},sliderInput,
       statusBanner:${ds.statusBanner},cardCheckbox:${ds.cardCheckbox},cardRadio:${ds.cardRadio},button,field:${ds.field},modal:${ds.modal},
       tabs:${ds.tabs},toggleSwitch:${ds.toggleSwitch},card:${ds.card},cardLink:${ds.cardLink},badge:${ds.badge}};
     const examples=${JSON.stringify(choices).replaceAll('<','\\u003c')};
-    return (root,kind)=>(${mountExample})(root,kind,kit,examples[kind],${mountChoicePreview},${choiceCode});
+    ${designs.length ? `const compositions=${JSON.stringify(compositions).replaceAll('<','\\u003c')};
+    const mountComposition=${mountComposition}, compose=${ds.inputComposition}, result=${exampleResult};` : ''}
+    return (root,kind)=>{
+      ${designs.length ? 'if (Object.hasOwn(compositions,kind)) return mountComposition(root,compositions[kind],compose,result);' : ''}
+      return (${mountExample})(root,kind,kit,examples[kind],${mountChoicePreview},${choiceCode});
+    };
   })()`;
   return {templates,styles,runtime};
 }

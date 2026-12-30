@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join, dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-const cli = fileURLToPath(new URL('../src/cli/compare-consumers.ts', import.meta.url));
+const cli = fileURLToPath(new URL('../src/cli/hwamyeon-gyeol.ts', import.meta.url));
 // Resolve TypeScript exactly as the CLI does; launch from the product checkout.
 const tsDir = dirname(createRequire(resolve('package.json')).resolve('typescript/package.json'));
 test('counts direct imports including aliases, not comments, shadowed bindings, or untouched paths', (t) => {
@@ -34,7 +34,7 @@ test('counts direct imports including aliases, not comments, shadowed bindings, 
   );
   const after = commit();
   const run = (path: string) =>
-    spawnSync(process.execPath, [cli, before, after, '--module', 'ui/brand', '--export', 'Logo', path], {
+    spawnSync(process.execPath, [cli, 'consumers', before, after, '--module', 'ui/brand', '--export', 'Logo', path], {
       cwd: dir,
       encoding: 'utf8',
     });

@@ -21,6 +21,21 @@
 #componentTitle {font-size:clamp(23px,2.1vw,30px);line-height:1.28;letter-spacing:-.045em}
 #componentCaption {font-size:14px;color:var(--sub)}
 #componentSamples {margin-left:auto;color:var(--accent)}
+#componentList button small {font-size:12px;line-height:1.4;color:var(--accent)}
+.composition-source,.composition-events {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:var(--sub)}
+.composition-source {margin-bottom:20px}
+.composition-source a,.composition-evidence a,.effect-design {color:var(--accent);font-weight:650;text-underline-offset:3px}
+.composition-note {color:var(--sub);font-size:14px}
+.composition-note strong {color:var(--accent)}
+.composition-events output {color:var(--accent);flex:1 1 150px}
+.composition-events button {flex:none}
+.composition-example {display:grid;justify-items:center;gap:20px;padding:22px 10px 12px;background:white;border-radius:8px;border:1px solid var(--line)}
+.composition-example__caption {font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.composition-evidence ul {list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.composition-evidence li {font-size:14px;line-height:1.8}
+.effect-design {display:inline-block;margin:6px 16px 6px 0;font-size:14px}
+.effect-node:target {background:var(--soft);outline:2px solid var(--accent);outline-offset:3px}
+#componentSheet .ds-composition-results pre {padding:10px 12px;max-height:175px;line-height:1.5;font-size:13px}
 #componentPanel article {min-width:0}
 #componentSheet .api-stage {--ds-brand:var(--accent);--ds-accent-ink:#06497c;--ds-font:var(--font-ui)}
 #componentSheet .api-stage> :is(button,.ds-badge) {justify-self:start}
@@ -61,6 +76,7 @@
 .input-effects .effect-stop {color:#8d2d21}
 .effect-node {display:grid;grid-template-columns:minmax(120px,26%) 1fr auto;align-items:center;gap:10px 18px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
 .effect-node p {margin:2px 0 0;overflow-wrap:anywhere}
+.input-effects .effect-generation {color:#136951;font-weight:650}
 .effect-node a {font-size:13px;color:var(--accent);text-underline-offset:3px}
 .effect-original {min-width:0;text-align:center;background:var(--paper);padding:8px;border-radius:4px}
 .effect-original img {max-width:100%;max-height:90px;vertical-align:middle}

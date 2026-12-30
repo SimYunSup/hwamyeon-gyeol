@@ -1,8 +1,6 @@
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium, type Page } from 'playwright';
+import type { Page } from 'playwright';
 import type axe from 'axe-core';
 
 const script = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -52,19 +50,4 @@ export async function checkRender(page: Page, selector: string, output: string) 
   writeFileSync(output, JSON.stringify(report, null, 2));
   if (report.violations.length) throw Error(`WCAG 자동 검사 실패: ${JSON.stringify(report.violations)}`);
   return report;
-}
-
-if (import.meta.main) {
-  const [path, selector = 'body'] = process.argv.slice(2);
-  if (!path) throw Error('usage: node src/audit/render-audit.ts LOCAL.html [SELECTOR]');
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({ locale: 'ko-KR' });
-    await page.goto(pathToFileURL(resolve(path)).href);
-    const report = await auditRender(page, selector);
-    console.log(JSON.stringify(report, null, 2));
-    if (report.violations.length) process.exitCode = 1;
-  } finally {
-    await browser.close();
-  }
 }

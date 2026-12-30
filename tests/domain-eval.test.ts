@@ -244,10 +244,10 @@ test('판정 제출은 단일 코드 블록과 이스케이프된 따옴표만 �
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const file = join(dir,'source.json'), response = join(dir,'reply.txt');
   writeFileSync(file,JSON.stringify(snapshot));
-  const cli = join(import.meta.dirname,'../src/review/review.ts');
+  const cli = join(import.meta.dirname,'../src/cli/hwamyeon-gyeol.ts');
   const run = (body:string) => {
     writeFileSync(response,body);
-    return spawnSync(process.execPath,[cli,file,'discover',response],{encoding:'utf8'});
+    return spawnSync(process.execPath,[cli,'review',file,'discover',response],{encoding:'utf8'});
   };
   const observed = "We're comparing 'today' with \\'yesterday\\'.";
   const json = JSON.stringify({...report,findings:[{...finding,observed}]});
@@ -270,8 +270,8 @@ test('기본 분류가 없어도 보드에서 출처별로 영역을 읽고 CLI�
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'source.json');
   writeFileSync(file, JSON.stringify(snapshot));
-  const cli = join(import.meta.dirname, '../src/review/review.ts');
-  const result = spawnSync(process.execPath, [cli, file, 'discover'], { encoding: 'utf8' });
+  const cli = join(import.meta.dirname, '../src/cli/hwamyeon-gyeol.ts');
+  const result = spawnSync(process.execPath, [cli, 'review', file, 'discover'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /비공개 이름|data:image/);
   const packet = JSON.parse(result.stdout);
@@ -545,7 +545,7 @@ test('원본만 열어 역방향 드래그와 키보드로 경계를 수정하�
   await page.setContent('<fieldset><legend>게임 인원</legend><button>?</button> 3 ~ 4 명</fieldset>');
   await page.screenshot({path:original});
   await page.setViewportSize({width:1200,height:800});
-  const cli = [join(import.meta.dirname,'../src/review/review.ts'),'--image',original,'discover'];
+  const cli = [join(import.meta.dirname,'../src/cli/hwamyeon-gyeol.ts'),'review','--image',original,'discover'];
   const command = (...args:string[]) => spawnSync(process.execPath,[...cli,...args],{encoding:'utf8'});
   const start=command('--out',dir);
   assert.equal(start.status,0,start.stderr);
@@ -961,7 +961,7 @@ test('이미지 사전 검수는 이견이 있는 화면부터 표시하고 다�
     ] }));
     return file;
   });
-  const args = [join(import.meta.dirname, '../src/review/review.ts'), ...paths.flatMap(p => ['--image', p])];
+  const args = [join(import.meta.dirname, '../src/cli/hwamyeon-gyeol.ts'), 'review', ...paths.flatMap(p => ['--image', p])];
   const cli = spawnSync(process.execPath, [...args, 'discover', ...files, '--out', dir], { encoding:'utf8' });
   assert.equal(cli.status, 0, cli.stderr);
   const html = join(dir, 'discovery.html');
