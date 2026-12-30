@@ -3,6 +3,19 @@ import type { ComponentContract } from './component-contract.ts';
 import { previewProperties, type InputEffects, type PreviewProperty } from './input-checks.ts';
 import type { Snapshot } from './observe-screen.ts';
 
+export interface DesignReplay {
+  status: 'match' | 'mismatch' | 'invalid';
+  issue?: string;
+  steps: {
+    source: number;
+    control: 'number' | 'slider';
+    trial: number;
+    expected: number[];
+    changed: number[];
+    issue?: string;
+  }[];
+}
+
 export interface InputDesign extends Omit<ComponentContract, 'code'> {
   id: string;
   title: string;
@@ -13,6 +26,8 @@ export interface InputDesign extends Omit<ComponentContract, 'code'> {
   evidence: { id: string; node: number; check?: number }[];
   changes: { source: string; target: string; properties: PreviewProperty[] }[];
   state: { editable: string[]; readOnly: string[] };
+  // Isolated replay of the exported module. Not part of the original observations.
+  replay?: DesignReplay;
 }
 
 // A shared result can bring independent controls into one screen composition.

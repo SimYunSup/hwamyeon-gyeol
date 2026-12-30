@@ -10,6 +10,7 @@ import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
 import {chromium,type Browser} from 'playwright';
 import {captureProbedPage} from '../src/screen/capture-screen.ts';
+import {replayDesign} from '../src/review/design-replay.ts';
 import {discoveryRegions} from '../src/screen/domain-discovery.ts';
 import {generatedTogether} from '../src/screen/input-checks.ts';
 import {compileScreen,renderBoard} from '../src/screen/screen-system.ts';
@@ -191,10 +192,15 @@ test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분�
   const system=JSON.parse(await readFile(join(dir,'1/system.json'),'utf8'));
   const [design]=system.inputDesigns;
   assert.deepEqual(design.definition.fields.map((f:{targets:string[]})=>f.targets),[['input2','output3'],['input1','output3']]);
+  assert.equal(design.replay.status,'match');
+  assert.deepEqual(design.replay.steps.map((s:{changed:number[]})=>s.changed),[[1,2],[1,2],[0,2],[0,2]]);
   assert.deepEqual(design.state,{editable:['input1','input2'],readOnly:[]});
   assert.deepEqual(JSON.parse(await readFile(join(dir,'1/inventory.json'),'utf8')).inputDesigns,system.inputDesigns);
   assert.doesNotMatch(JSON.stringify(design),/40\\.25|80\\.5|120\\.75/);
   await page.getByRole('link',{name:/LinkedInputs 설계안/}).click();
+  const playback=page.locator('#componentSheet .composition-replay');
+  await playback.locator('summary').click();
+  assert.match(await playback.innerText(),/일치 · 조작 4회.*기록 2번, 3번 → 실행 2번, 3번/s);
   const sheet=page.locator('#componentSheet');
   const fields=sheet.getByRole('spinbutton');
   const initial=await fields.first().inputValue();
@@ -271,6 +277,17 @@ test('같은 위치의 다른 화면은 따로 설계하고 한 방향과 공통
   await page.locator('#componentEvidence a[href=\"#input-effects-1-2\"]').first().click();
   assert(await page.locator('#input-effects-1-2').isVisible());
   assert(await page.locator('#input-effects-0').isHidden());
+  const original=data.inputProbes![0]!.effects!;
+  const design=compiled.inputDesigns[0];
+  const ok=await replayDesign(browser,design,original);
+  assert.equal(ok.status,'match');
+  assert.deepEqual(ok.steps.at(-1)?.changed,[0]);
+  const fieldsWithCascade=design.definition.fields.map((field,i)=>
+    i===2 ? {...field,targets:['input1','input2']} : field);
+  const broken=await replayDesign(browser,{...design,definition:{...design.definition,fields:fieldsWithCascade}},original);
+  assert.equal(broken.status,'mismatch');
+  assert.deepEqual(broken.steps.at(-1),{source:2,control:'number',trial:1,
+    expected:[0],changed:[0,1],issue:'반응한 위치가 다릅니다.'});
   data.inputProbes![0]!.effects!.notRestored=[10,110,90,30];
   assert.throws(()=>compileScreen(data),/입력 자동 검사/);
 });
@@ -400,6 +417,11 @@ test('검증한 슬라이더·숫자 쌍 하나로 SVG와 코드가 바뀌면 �
   assert.equal(await page.getByRole('spinbutton').inputValue(),'3');
   const compiled=compileScreen(data);
   assert.deepEqual(compiled.inputDesigns[0].definition.fields.map(f=>f.kind),['sliderInput']);
+  const replay=await replayDesign(browser,compiled.inputDesigns[0],probe.effects!);
+  assert.equal(replay.status,'match');
+  assert.deepEqual(replay.steps.map(s=>[s.control,s.changed]),[
+    ['slider',[1,2]],['slider',[1,2]],['number',[1,2]],['number',[1,2]],
+  ]);
   await page.setContent(renderBoard(data,compiled).html);
   const demo=page.locator('#componentSheet .api-stage');
   const curve=demo.locator('svg path'),code=demo.locator('pre');

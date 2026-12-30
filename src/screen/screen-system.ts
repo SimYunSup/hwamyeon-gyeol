@@ -9,6 +9,7 @@ import { radiusReports } from './screen-radii.ts';
 import { currentSystem } from './screen-baseline.ts';
 import { mountBoard } from './screen-board.ts';
 import { brandReview } from '../review/brand.ts';
+import { replayDesigns } from '../review/design-replay.ts';
 import { componentInventory, pieceLabel } from './screen-inventory.ts';
 import { mountInventory } from './inventory-board.ts';
 import { componentLibrary } from './component-library.ts';
@@ -833,8 +834,9 @@ function inventory(snapshot: Snapshot, fingerprint: string, designs: InputDesign
     research:researchFor(components,snapshot), adExclusions:snapshot.adExclusions, transitionTargets:snapshot.transitionTargets ?? [] };
 }
 
-export function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
+export async function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
   const compiled = compileScreen(snapshot);
+  await replayDesigns(snapshot, compiled.inputDesigns);
   const { html, css } = renderBoard(snapshot, compiled, false, evidenceDir);
   const { fingerprint, candidates, classes, tokens: all } = compiled;
   const { viewport, variants, groups } = snapshot;

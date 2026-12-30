@@ -15,6 +15,9 @@ export interface ReviewNote {
   decision: string;
   accept: string[];
   note?: string;
+  requiredEvidence?: string[];
+  unresolved?: string[];
+  counterexamples?: string[];
   unit?: ReviewUnit;
   comparison?: StateComparison;
 }
@@ -40,6 +43,10 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
   const role = get('noteRole') as HTMLInputElement;
   const observed = get('observed') as HTMLTextAreaElement;
   const why = get('why') as HTMLTextAreaElement;
+  const requiredEvidence = get('requiredEvidence') as HTMLTextAreaElement;
+  const unresolved = get('unresolved') as HTMLTextAreaElement;
+  const counterexamples = get('counterexamples') as HTMLTextAreaElement;
+  const lines = (field:HTMLTextAreaElement) => field.value.split('\n').map(v=>v.trim()).filter(Boolean);
   const decision = get('decision') as HTMLSelectElement;
   const unit = get('unit') as HTMLSelectElement;
   for (const [value,label] of Object.entries(units)) unit.add(new Option(label,value));
@@ -248,6 +255,9 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
     // Never copy a model's opinion or prose into the fact field.
     observed.value = saved?.observed ?? '';
     why.value = saved?.note ?? '';
+    requiredEvidence.value = saved?.requiredEvidence?.join('\n') ?? '';
+    unresolved.value = saved?.unresolved?.join('\n') ?? '';
+    counterexamples.value = saved?.counterexamples?.join('\n') ?? '';
     decision.value = saved?.decision ?? '';
     updateChoices();
     for (const key of saved?.accept ?? []) {
@@ -255,7 +265,8 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
       if (input && !input.disabled) input.checked = true;
     }
     unit.value = saved?.unit ?? '';
-    more.open = !!why.value || !!saved?.accept.length || !!saved?.unit;
+    more.open = !!why.value || !!saved?.accept.length || !!saved?.unit ||
+      !!requiredEvidence.value || !!unresolved.value || !!counterexamples.value;
     get('noteError').textContent = '';
     get('noteHeading').textContent = `화면 ${at.screen} · ${saved ? '메모 수정' : '확인한 사실 적기'}`;
     const url = originals?.[at.screen-1];
@@ -317,6 +328,8 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
       caption.textContent = `화면 ${item.target.screen}${after} · ${item.target.role}${scope} · ${labels[item.decision]}`;
       const facts = document.createElement('p');
       facts.textContent = item.observed;
+      const criteria = document.createElement('small');
+      criteria.textContent = `필수 근거 ${item.requiredEvidence?.length ?? 0}개 · 남은 조건 ${item.unresolved?.length ?? 0}개 · 반례 ${item.counterexamples?.length ?? 0}개`;
       const edit = document.createElement('button');
       edit.textContent = '수정';
       edit.setAttribute('aria-label',`${item.target.role} 수정`);
@@ -340,7 +353,7 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
         get('saveStatus').append(' ',undo);
         undo.focus();
       };
-      entry.append(caption,facts,edit,remove);
+      entry.append(caption,facts,criteria,edit,remove);
       list.append(entry);
     }
   }
@@ -396,7 +409,8 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
     const item: ReviewNote = { target:selection, observed:fact, decision:decision.value, comparison,
       unit:(unit.value || undefined) as ReviewUnit|undefined,
       accept:[...extra.values()].filter(input => !input.disabled && input.checked).map(input => input.value),
-      note:why.value.trim() || undefined };
+      note:why.value.trim() || undefined, requiredEvidence:lines(requiredEvidence),
+      unresolved:lines(unresolved), counterexamples:lines(counterexamples) };
     if (editing) notes[notes.indexOf(editing)] = item;
     else {
       item.target.checkId = nextId++;
@@ -407,10 +421,14 @@ export function mountFeedback({ fingerprint, labels, units, originals, images, s
     changed(item);
   };
   button('saveNotes').onclick = () => {
-    const findings = notes.map(({target:{screen,box,regionIds,role,locations},observed,decision,accept,note,comparison,unit}) => ({
+    const findings = notes.map(({target:{screen,box,regionIds,role,locations},observed,decision,accept,note,
+      comparison,unit,requiredEvidence,unresolved,counterexamples}) => ({
       ...(regionIds ? { regionIds } : { screen,box }), role, observed, decision, comparison, unit,
       ...(originals && locations.length>1 ? {targets:locations.slice(1).map(loc=>loc.box)} : {}),
       ...(accept.length ? {accept} : {}), note,
+      ...(requiredEvidence?.length ? {requiredEvidence} : {}),
+      ...(unresolved?.length ? {unresolved} : {}),
+      ...(counterexamples?.length ? {counterexamples} : {}),
     }));
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify({fingerprint,findings},null,2)],{type:'application/json'}));

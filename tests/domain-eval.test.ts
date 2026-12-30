@@ -185,11 +185,78 @@ test('검수 답을 숨기고 누락 위치와 같은 사실에서의 경계 이
   assert('checks' in result);
   assert.deepEqual(result.checks?.map(c => c.discovery[0].next), ['원본에서 누락 확인', '구조 단서 확인']);
   assert.deepEqual(result.checks?.map(c => c.boundary.map(b => b.next)),
-    [['허용 범위', '경계 근거 대조'], ['기준 보류', '기준 보류']]);
+    [['근거 미검증', '근거 미검증'], ['근거 미검증', '근거 미검증']]);
+  assert.deepEqual(result.counts, { answers:4, evidenceRequired:0, evidenceSlots:0, claims:0, decidable:0,
+    unsupported:0, unnecessaryHolds:0, unresolved:0, unjudged:4 });
   assert.throws(() => evaluateDiscovery(evidence, [answers], report), /관찰 사실/);
   assert.throws(() => evaluateDiscovery(evidence, [answers], { ...feedback, fingerprint: 'old' }), /같은 원본/);
   for (const invalid of [answers.answers.slice(1), [answers.answers[0], answers.answers[0]]])
     assert.throws(() => evaluateDiscovery(evidence, [{ ...answers, answers: invalid }], feedback), /검수 번호/);
+});
+
+test('문단 명령·표 값 복사의 외형과 동작은 모두 재사용해도 각 단위의 근거를 따로 요구한다', () => {
+  const observations = [
+    '문단의 설치 명령은 npm install sample이고 버튼은 그 옆에 있다.',
+    '문단 복사 후 클립보드에는 npm install sample만 남고 성공 안내가 나타났다. 권한 거부 시 성공 안내는 없었다.',
+    '표의 해당 행 값은 row-42이고 버튼은 그 셀에 있다.',
+    '표 복사 후 클립보드에는 row-42만 남고 성공 안내가 나타났다. 권한 거부 시 성공 안내는 없었다.',
+  ];
+  const feedback = { fingerprint:evidence.fingerprint, findings:observations.map((observed,i)=>({
+    screen:i<2 ? 1 : 2, box:[20,30,240,90], role:i<2 ? '명령 복사' : '표 값 복사',
+    observed, unit:i%2 ? 'behavior' : 'appearance', decision:'reuse', accept:['compose'],
+    requiredEvidence:i%2 ? ['지정한 원문을 복사했는가','권한 거부 시 성공 안내가 없는가'] :
+      ['버튼이 원문 옆의 해당 배치에 있는가'],
+    counterexamples:['권한 거부에도 성공 안내가 나타나는 경우'],
+  })) };
+  const packet = evaluateDiscovery(evidence, [], feedback);
+  assert(packet.facts);
+  assert.equal(packet.facts.length,4);
+  assert.doesNotMatch(JSON.stringify(packet), /권한 거부에도|명령 복사|표 값 복사|accept/);
+  const grounded = packet.facts.map((fact,i)=>({
+    id:fact.id, decision:i===3 ? 'compose' : 'reuse', reason:'기존 버튼과 복사 처리는 쓰고 문자열과 배치는 화면이 정한다.',
+    citations:[{requirement:1,factId:fact.id,quote:i===0 ? 'npm install sample이고 버튼은 그 옆' :
+      i===1 ? '클립보드에는 npm install sample만' : i===2 ? 'row-42이고 버튼은 그 셀' : '클립보드에는 row-42만',
+      basis:i%2 ? '복사 결과의 실제 원문을 확인했다.' : '해당 위치의 원문 옆 배치를 확인했다.'},
+      ...(i%2 ? [{requirement:2,factId:fact.id,quote:'권한 거부 시 성공 안내는 없었다.',
+        basis:'실패에는 성공 안내가 없음을 관찰했다.'}] : [])],
+  }));
+  const answers = {fingerprint:packet.fingerprint,model:'복사 검토',answers:grounded};
+  const result = evaluateDiscovery(evidence,[answers],feedback);
+  assert('checks' in result);
+  assert.deepEqual(result.checks?.map(c=>c.boundary[0].next),Array(4).fill('근거 인용 · 허용 범위 검토'));
+  assert.deepEqual(result.counts,{answers:4,evidenceRequired:6,evidenceSlots:6,claims:4,decidable:4,
+    unsupported:0,unnecessaryHolds:0,unresolved:0,unjudged:0});
+  assert.deepEqual(result.checks?.[1].counterexamples,['권한 거부에도 성공 안내가 나타나는 경우']);
+  const alwaysReuse=evaluateDiscovery(evidence,[{...answers,answers:grounded.map(a=>({
+    ...a,decision:'reuse',citations:[],reason:'재사용'
+  }))}],feedback);
+  assert('counts' in alwaysReuse);
+  assert.equal(alwaysReuse.counts.unsupported,4);
+  const alwaysHold=evaluateDiscovery(evidence,[{...answers,answers:grounded.map(a=>({
+    ...a,decision:'hold',citations:[],reason:'근거 없이 보류'
+  }))}],feedback);
+  assert('counts' in alwaysHold);
+  assert.equal(alwaysHold.counts.unnecessaryHolds,4);
+  const swapped = grounded.map(a=>({...a,citations:a.citations.map(c=>({...c}))}));
+  swapped[0].citations[0].factId=2;
+  assert.throws(()=>evaluateDiscovery(evidence,[{...answers,answers:swapped}],feedback),/같은 판정 단위/);
+  swapped[0].citations[0].factId=1;
+  swapped[0].citations[0].quote='클립보드에는 npm install sample만';
+  assert.throws(()=>evaluateDiscovery(evidence,[{...answers,answers:swapped}],feedback),/해당 단위/);
+  const pending={...feedback,findings:feedback.findings.map((f,i)=>i===1 ?
+    {...f,unresolved:['권한 거부 시 안내를 재검사']} : f)};
+  const pendingPacket=evaluateDiscovery(evidence,[],pending);
+  assert('facts' in pendingPacket);
+  const unresolved=evaluateDiscovery(evidence,[{...answers,fingerprint:pendingPacket.fingerprint,
+    answers:grounded.map((a,i)=>i===1 ? {...a,citations:[],unanswered:[1,2]} : a)}],pending);
+  assert('counts' in unresolved);
+  assert.equal(unresolved.counts.unsupported,1);
+  assert.equal(unresolved.counts.unresolved,1);
+  assert.equal(unresolved.checks?.[1].boundary[0].next,'근거 없는 단정');
+  assert.throws(()=>evaluateDiscovery(evidence,[],{...feedback,findings:[
+    {...feedback.findings[0],requiredEvidence:['']},...feedback.findings.slice(1)]}),/requiredEvidence/);
+  assert.throws(()=>evaluateDiscovery(evidence,[{...answers,answers:grounded.map((a,i)=>i===0 ?
+    {...a,citations:[{...a.citations[0],requirement:2}]} : a)}],feedback),/같은 판정 단위/);
 });
 
 test('동일한 위치의 보이는 구성과 동작을 따로 묻고 판정과 메모를 감춘 채 해당 입력의 답만 받는다',async t=>{
@@ -576,6 +643,9 @@ test('원본만 열어 역방향 드래그와 키보드로 경계를 수정하�
   await page.locator('#more summary').click();
   await page.locator('#alternatives input[value=compose]').check();
   await page.locator('#why').fill(note);
+  await page.locator('#requiredEvidence').fill('선택 후에도 값과 안내를 함께 확인\n초기화가 원본과 같은지 확인');
+  await page.locator('#unresolved').fill('키보드에서 도움말이 읽히는가');
+  await page.locator('#counterexamples').fill('복사 실패에도 성공 안내가 나타남');
   await page.locator('#keep').click();
   await page.locator('#notes summary').click();
   assert.equal(await page.locator('#noteList p').innerText(),observed);
@@ -587,12 +657,16 @@ test('원본만 열어 역방향 드래그와 키보드로 경계를 수정하�
   const file=join(dir,'feedback.json');
   await (await download).saveAs(file);
   const feedback=JSON.parse(readFileSync(file,'utf8'));
-  assert.deepEqual(feedback.findings,[{screen:1,box:selected,role,observed,decision:'composite',accept:['compose'],note}]);
+  assert.deepEqual(feedback.findings,[{screen:1,box:selected,role,observed,decision:'composite',accept:['compose'],note,
+    requiredEvidence:['선택 후에도 값과 안내를 함께 확인','초기화가 원본과 같은지 확인'],
+    unresolved:['키보드에서 도움말이 읽히는가'],counterexamples:['복사 실패에도 성공 안내가 나타남']}]);
   const packet=command('--against',file);
   assert.equal(packet.status,0,packet.stderr);
   const boundary=JSON.parse(packet.stdout);
-  assert.deepEqual(boundary.facts,[{id:1,screen:1,box:selected,observed}]);
-  assert.doesNotMatch(packet.stdout,/검수용 인원|내 메모|example\.test|data:image/);
+  assert.deepEqual(boundary.facts,[{id:1,screen:1,box:selected,observed,
+    requiredEvidence:['선택 후에도 값과 안내를 함께 확인','초기화가 원본과 같은지 확인'],
+    unresolved:['키보드에서 도움말이 읽히는가']}]);
+  assert.doesNotMatch(packet.stdout,/검수용 인원|내 메모|example\.test|data:image|복사 실패/);
   const reopened=command('--against',file,'--out',dir);
   assert.equal(reopened.status,0,reopened.stderr);
   await page.setViewportSize({width:320,height:640});
@@ -601,6 +675,9 @@ test('원본만 열어 역방향 드래그와 키보드로 경계를 수정하�
   await page.locator('#notes summary').click();
   await page.getByRole('button',{name:`${role} 수정`}).click();
   assert.equal(await page.locator('#why').inputValue(),note);
+  assert.equal(await page.locator('#requiredEvidence').inputValue(),'선택 후에도 값과 안내를 함께 확인\n초기화가 원본과 같은지 확인');
+  assert.equal(await page.locator('#unresolved').inputValue(),'키보드에서 도움말이 읽히는가');
+  assert.equal(await page.locator('#counterexamples').inputValue(),'복사 실패에도 성공 안내가 나타남');
   assert(await page.locator('#alternatives input[value=compose]').isChecked());
   assert(await page.locator('#editor').evaluate(node=>node.scrollWidth<=node.clientWidth));
   await page.getByRole('button',{name:'실제 크기'}).press('Enter');

@@ -224,8 +224,11 @@ function reviewedFacts(input: unknown, evidence: Evidence) {
     input.findings.length, '검수 기준은 같은 원본의 비어 있지 않은 판정이어야 합니다.');
   const items = input.findings.map((value, i) => {
     requireThat(record(value), '검수 항목이 필요합니다.');
-    const { accept = [], note, comparison, unit, ...rest } = value;
+    const { accept = [], note, comparison, unit, requiredEvidence = [], unresolved = [], counterexamples = [], ...rest } = value;
     requireThat(note === undefined || text(note), '검수 메모는 비어 있지 않은 문장이어야 합니다.');
+    for (const [name, entries] of Object.entries({ requiredEvidence, unresolved, counterexamples }))
+      requireThat(Array.isArray(entries) && entries.every(text),
+        `${name}은 비어 있지 않은 문장 배열이어야 합니다.`);
     const finding = readObservation(rest, evidence, i);
     requireThat(Array.isArray(accept) && accept.every(isDecision),
       '추가 허용 판정을 확인하세요.');
@@ -236,20 +239,26 @@ function reviewedFacts(input: unknown, evidence: Evidence) {
         '조작 후 원본은 다른 이미지로 지정하고 확인한 조작을 적으세요.');
       after = { ...readPosition(evidence,comparison.screen,comparison.box,comparison.targets), trigger:comparison.trigger };
     }
-    return { id: i + 1, finding, accepted: [...new Set([finding.decision, ...accept])], note, after, unit:readUnit(unit) };
+    return { id: i + 1, finding, accepted: [...new Set([finding.decision, ...accept])], note, after,
+      unit:readUnit(unit), requiredEvidence:requiredEvidence as string[], unresolved:unresolved as string[],
+      counterexamples:counterexamples as string[] };
   });
   // Bind replies to the exact observed facts, never to answer labels or reviewer identity.
-  const facts = items.map(({ id, finding: f, after, unit }) => ({
+  const facts = items.map(({ id, finding: f, after, unit, requiredEvidence, unresolved }) => ({
     id, screen: f.screen, box: f.box, regionIds: f.regionIds, observed: f.observed,
     ...(f.targets ? {targets:f.targets} : {}),
     ...(unit ? {unit} : {}),
     ...(after ? { comparison:after } : {}),
+    ...(requiredEvidence.length ? {requiredEvidence} : {}),
+    ...(unresolved.length ? {unresolved} : {}),
   }));
   const fingerprint = createHash('sha256').update(JSON.stringify([evidence.fingerprint, facts])).digest('hex');
   return { fingerprint, facts, items };
 }
 
-type Answer = { id: number; decision: keyof typeof decisions; reason: string };
+type Citation = { requirement: number; factId: number; quote: string; basis: string; stage?: 'before' | 'after' };
+type Answer = { id: number; decision: keyof typeof decisions; reason: string;
+  citations?: Citation[]; unanswered?: number[] };
 
 export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedback?: unknown, mode: 'auto' | 'inspect' = 'auto') {
   const reference = feedback === undefined ? undefined : reviewedFacts(feedback, evidence);
@@ -267,11 +276,15 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
       ...boundaryRules,
       '기본 부품으로 충분한지, 다른 과업에서 같은 연결을 재사용할 근거가 있는지 대조하세요. 근거가 부족하면 hold와 확인할 조건을 적으세요.',
       ...(reference.facts.some(f => f.comparison) ? ['comparison은 같은 과업의 조작과 결과 위치입니다. 전후 두 장을 독립 사용처 두 곳으로 세지 마세요.'] : []),
+      '각 id의 requiredEvidence를 따로 확인하세요. citations에는 같은 id의 observed 원문 또는 comparison.trigger에서 직접 인용한 구절과 요구 번호, 그 구절이 자신의 판정을 뒷받침하는 이유(basis)를 적으세요. 출처만 기계적으로 확인하며 타당성은 사람이 다시 봅니다.',
+      '요구 번호는 항목마다 1부터 셉니다. 아직 확인하지 못한 번호는 인용 대신 unanswered에, 남은 검증 조건은 reason에 적으세요. 필수 근거가 없는 항목의 인용은 채점하지 않습니다.',
       '각 id에 한 번씩, response 형식으로만 답하세요.',
     ],
-    response: { fingerprint: reference.fingerprint, model: '실행 식별자', answers: [
-      { id: 1, decision: Object.keys(decisions).join(' | '), reason: '근거와 판정을 바꿀 조건' },
-    ] },
+    response: { fingerprint: reference.fingerprint, model: '실행 식별자', answers: reference.facts.map(({id, requiredEvidence}) => ({
+      id, decision: Object.keys(decisions).join(' | '), reason: '근거와 판정을 바꿀 조건',
+      citations: requiredEvidence?.map((_, i) => ({ requirement:i+1, factId:id, quote:'해당 관찰의 원문 구절',
+        basis:'이 구절이 판정을 지지하는 이유', stage:'before' })) ?? [], unanswered: [],
+    })) },
   };
   if (!reports.length && mode === 'auto') return {
     schema: 'domain-discovery/1', ...evidence,
@@ -322,6 +335,28 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
           a.id >= 1 && a.id <= answers.length && text(a.reason) &&
           isDecision(a.decision)) &&
         new Set(answers.map(a => a.id)).size === answers.length, '모든 검수 번호에 판정과 근거를 하나씩 적으세요.');
+      for (const answer of answers as Answer[]) {
+        const fact = reference.facts[answer.id - 1];
+        requireThat(answer.citations === undefined || Array.isArray(answer.citations), '근거 인용 배열을 확인하세요.');
+        requireThat(answer.unanswered === undefined || Array.isArray(answer.unanswered), '미확인 번호 배열을 확인하세요.');
+        const required = fact.requiredEvidence?.length ?? 0;
+        const seen = new Set<number>();
+        for (const citation of answer.citations ?? []) {
+          requireThat(record(citation) && Number.isSafeInteger(citation.requirement) &&
+            citation.requirement >= 1 && citation.requirement <= required &&
+            citation.factId === answer.id && text(citation.quote) && text(citation.basis) &&
+            (citation.stage === undefined || citation.stage === 'before' || citation.stage === 'after') &&
+            Object.keys(citation).every(k => ['requirement','factId','quote','basis','stage'].includes(k)),
+            '근거 인용은 같은 판정 단위의 요구 번호와 원본 구절이어야 합니다.');
+          const source = citation.stage === 'after' ? fact.comparison?.trigger : fact.observed;
+          requireThat(!!source && source.includes(citation.quote.trim()), '근거 인용이 해당 단위의 원본 관찰·조작과 다릅니다.');
+          seen.add(citation.requirement);
+        }
+        requireThat(answer.unanswered?.every(n => Number.isSafeInteger(n) && n >= 1 && n <= required &&
+          !seen.has(n)) ?? true, '미확인 번호는 해당 단위의 인용과 겹칠 수 없습니다.');
+        requireThat(new Set(answer.unanswered ?? []).size === (answer.unanswered?.length ?? 0),
+          '미확인 번호가 중복되었습니다.');
+      }
       boundaries.set(model, new Map(answers.map(a => [a.id, a])));
       return [];
     }
@@ -358,7 +393,8 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
     }
     return { left: a.model, right: b.model, pairs, onlyLeft: onlyA, onlyRight: [...onlyB].map(j => j + 1) };
   }));
-  const checks = reference?.items.map(({ id, finding, accepted, note, after, unit }) => {
+  const checks = reference?.items.map(({ id, finding, accepted, note, after, unit,
+    requiredEvidence, unresolved, counterexamples }) => {
     const regionIds = anchors(finding, evidence);
     const discovery = readings.map(({ model, findings }) => {
       const matches: number[] = [], nested: number[] = [];
@@ -376,14 +412,35 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
     });
     const boundary = Array.from(boundaries, ([model, answers]) => {
       const answer = answers.get(id)!;
-      const next = finding.decision === 'hold' ? '기준 보류'
-        : accepted.includes(answer.decision) ? '허용 범위' : '경계 근거 대조';
-      return { model, decision: answer.decision, reason: answer.reason, next };
+      const cited = new Set(answer.citations?.map(c => c.requirement) ?? []);
+      const missing = requiredEvidence.map((_, i) => i + 1).filter(n => !cited.has(n));
+      const unjudged = !requiredEvidence.length;
+      const differs = finding.decision !== 'hold' && !accepted.includes(answer.decision);
+      const decidable = !unjudged && !accepted.includes('hold') && !unresolved.length;
+      const next = unjudged ? '근거 미검증'
+        : answer.decision === 'hold'
+          ? decidable ? '불필요한 보류 검토' : '보류 조건 확인'
+          : missing.length || finding.decision === 'hold' ? '근거 없는 단정'
+          : differs ? '경계 근거 대조' : '근거 인용 · 허용 범위 검토';
+      return { model, decision: answer.decision, reason: answer.reason, next, differs, decidable,
+        citations: answer.citations ?? [], missing, unanswered: answer.unanswered ?? [],
+        unjudged };
     });
     return { id, screen: finding.screen, box: finding.box, role: finding.role, observed: finding.observed,
       ...(finding.targets ? {targets:finding.targets} : {}),
-      accepted, regionIds, citedRegionIds: finding.regionIds, note, comparison:after, unit, discovery, boundary };
+      accepted, regionIds, citedRegionIds: finding.regionIds, note, comparison:after, unit,
+      requiredEvidence, unresolved, counterexamples, discovery, boundary };
   });
-  return { schema: 'domain-comparison/1', ...evidence, readings, comparisons, checks,
-    limit: '번호는 1부터 셉니다. 영역 번호 공유 또는 위치 겹침은 검토 단서일 뿐 의미 일치가 아닙니다. 경계는 같은 관찰 사실에 대한 별도 답변만 대조합니다. 판정 수·다수결은 점수나 승인이 아닙니다.' };
+  const boundary = checks?.flatMap(check => check.boundary) ?? [];
+  const counts = { answers:boundary.length, evidenceRequired:checks?.reduce((n,c)=>n+c.requiredEvidence.length,0) ?? 0,
+    evidenceSlots:checks?.reduce((n,c)=>n+c.requiredEvidence.length*c.boundary.length,0) ?? 0,
+    claims:boundary.filter(b=>!b.unjudged && b.decision!=='hold').length,
+    decidable:boundary.filter(b=>b.decidable).length,
+    unsupported:boundary.filter(b=>b.next==='근거 없는 단정').length,
+    unnecessaryHolds:boundary.filter(b=>b.next==='불필요한 보류 검토').length,
+    unresolved:checks?.reduce((n,c)=>n+c.boundary.filter(b=>c.unresolved.length || b.unanswered.length ||
+      b.next==='보류 조건 확인').length,0) ?? 0,
+    unjudged:boundary.filter(b=>b.unjudged).length };
+  return { schema: 'domain-comparison/1', ...evidence, readings, comparisons, checks, counts,
+    limit: '인용의 출처만 기계적으로 확인합니다. 미확인·근거 없는 단정·불필요한 보류 검토는 사람의 결론이나 모델 점수가 아닙니다. 경계는 같은 관찰 사실에 대한 별도 답변만 대조합니다.' };
 }

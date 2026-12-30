@@ -26,6 +26,8 @@ const usage = `hwamyeon-gyeol review [SNAPSHOT.json | --url URL] [--out DIR] [--
   --static: 서버 대신 DIR에 정적 보드와 디자인 시스템을 생성합니다. 입력 반응은 자동으로 설계안에 연결합니다.
   --evidence-dir DIR: 저장된 관찰의 동작 기록이 참조하는 PNG를 해당 폴더에서만 읽어 로컬 보드에 표시합니다.
   로컬 웹 검토를 시작합니다. 파일을 생략하면 브라우저에서 관찰 JSON을 선택합니다.
+hwamyeon-gyeol review --examples [--out DIR]
+  --examples: 로컬 예제 6쌍과 고장 낸 대조군을 실행하고 동작과 판정 근거를 DIR/behavior.html에 저장합니다.
 hwamyeon-gyeol review SNAPSHOT.json discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
 hwamyeon-gyeol review --image IMAGE [--image IMAGE ...] discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
   --out: 로컬 사전 검수 화면을 DIR/discovery.html에 저장합니다. 판정 파일 없이 원본부터 검수할 수도 있습니다.
@@ -73,6 +75,7 @@ export async function reviewCommand(argv: string[]) {
       screen: { type: 'string', multiple: true },
       image: { type: 'string', multiple: true },
       against: { type: 'string' },
+      examples: { type: 'boolean' },
       'evidence-dir': { type:'string' },
       channel: { type: 'string' },
       labels: { type: 'boolean' },
@@ -89,6 +92,12 @@ export async function reviewCommand(argv: string[]) {
     return;
   }
   const [path, command, ...args] = positionals;
+  if (values.examples) {
+    if (positionals.length || Object.keys(values).some(key => !['examples', 'out'].includes(key)) ||
+        (values.out !== undefined && !values.out.trim())) throw Error('review --examples [--out DIR]는 로컬 예제만 실행합니다.');
+    const { runExamples } = await import('./behavior-report.ts');
+    return runExamples(values.out ?? join('out', 'examples'));
+  }
   if (values.static && (!values.out?.trim() || command || values.port !== undefined || values['no-open'] ||
       (!path && !values.url && !values.screen)))
     throw Error('--static은 화면과 --out DIR을 지정해야 하며 서버 옵션이나 검토 명령과 함께 사용할 수 없습니다.');
@@ -158,8 +167,10 @@ export async function reviewCommand(argv: string[]) {
       }
     }
     if (values.static) {
-      const designs = generate(data!, values.out!, values['evidence-dir']);
-      console.log(`정적 보드 · ${join(values.out!, 'index.html')} · 자동 설계안 ${designs.length}개`);
+      const designs = await generate(data!, values.out!, values['evidence-dir']);
+      const matched = designs.filter(d => d.replay?.status === 'match').length;
+      console.log(`정적 보드 · ${join(values.out!, 'index.html')} · 자동 설계안 ${designs.length}개` +
+        (designs.length ? ` · 동작 대조 ${matched}/${designs.length} 일치` : ''));
     }
     const server = values.static ? undefined :
       serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);

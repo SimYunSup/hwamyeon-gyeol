@@ -7,6 +7,7 @@ import type { Snapshot } from '../screen/observe-screen.ts';
 import { combineScreens, compileScreen, renderBoard } from '../screen/screen-system.ts';
 import { createReview } from '../screen/screen-review.ts';
 import { brandReview } from './brand.ts';
+import { replayDesigns } from './design-replay.ts';
 
 export function openReview(snapshot: Snapshot, output?: string) {
   const input = compileScreen(snapshot);
@@ -46,7 +47,11 @@ function launch(url: string) {
 
 function board(snapshot: Snapshot, output?: string, evidenceDir?:string) {
   const store = openReview(snapshot, output);
-  const { html } = renderBoard(snapshot, store.input, true, evidenceDir);
+  let rendered: Promise<string> | undefined;
+  function html() {
+    return rendered ??= replayDesigns(snapshot, store.input.inputDesigns)
+      .then(() => renderBoard(snapshot, store.input, true, evidenceDir).html);
+  }
   return { ...store, html };
 }
 function revision(raw: string) {
@@ -78,7 +83,7 @@ export function serveReview(
       if (req.method === 'GET' && req.url === '/')
         return send(
           200,
-          session?.html ?? brandReview(readFileSync(new URL('./review-open.html', import.meta.url), 'utf8'), true),
+          session ? await session.html() : brandReview(readFileSync(new URL('./review-open.html', import.meta.url), 'utf8'), true),
           'text/html',
         );
       if (req.method === 'GET' && (req.url === '/fonts/Paperlogy-7Bold.woff2' || req.url === '/fonts/SUITE-Variable.woff2')) {

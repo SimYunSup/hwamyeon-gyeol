@@ -59,7 +59,7 @@ export function mountComposition(
   stage.querySelector('.composition-events')!.before(component.element);
 }
 
-function moduleSource({ id, definition }: InputDesign) {
+export function moduleSource({ id, definition }: InputDesign) {
   const rows = (items: readonly object[]) => items.map((item) => `    ${JSON.stringify(item)},`).join('\n');
   return `import { inputComposition } from 'hwamyeon-gyeol';
 import 'hwamyeon-gyeol/styles.css';
@@ -94,6 +94,23 @@ function usage(design: InputDesign, example: CompositionExample, source: string)
   return lines.join('\n');
 }
 
+function replayDetails({ replay, screen }: InputDesign) {
+  if (!replay) return '';
+  const state = { match: '일치', mismatch: '불일치', invalid: '실행 무효' }[replay.status];
+  const positions = (ids: number[]) => ids.map(i => `${i + 1}번`).join(', ') || '없음';
+  const rows = replay.steps.map(step => {
+    const label = `${step.source + 1}번 ${step.control === 'slider' ? '슬라이더' : '숫자 입력'} · ${step.trial}차`;
+    return `<li><a href="#input-effects-${screen}-${step.source}">${label}</a>
+      <span>기록 ${positions(step.expected)} → 실행 ${positions(step.changed)}</span>
+      <b>${step.issue ?? '초점·초기화 일치'}</b></li>`;
+  });
+  return `<details class="composition-replay" data-status="${replay.status}"${replay.status === 'match' ? '' : ' open'}>
+    <summary>설계안 동작 대조 · ${state}${rows.length ? ` · 조작 ${rows.length}회` : ''}</summary>
+    ${replay.issue ? `<strong>${replay.issue}</strong>` : ''}
+    <p>내려받을 모듈에 예시 값을 넣고, 원본에 기록된 반응 방향과 비교했습니다. 초점과 초기화는 설계안에서 확인합니다. 원본 계산식과 미검사 동작은 비교하지 않습니다.</p>
+    ${rows.length ? `<ol>${rows.join('')}</ol>` : ''}</details>`;
+}
+
 export function compositionTemplate(design: InputDesign, example: CompositionExample) {
   const { id, title, screen, label, evidence, changes, definition } = design;
   const source = moduleSource(design);
@@ -124,6 +141,7 @@ export function compositionTemplate(design: InputDesign, example: CompositionExa
   return `<template data-component="${id}" data-title="${title}" data-screen="${screen}" data-label="${label}">
     <div class="composition-source"><span>확인한 방향만 연결한 화면별 설계안 · 공용 승인 전</span>
       <a download="${id}.js" href="data:text/javascript;charset=utf-8,${encodeURIComponent(source)}">컴포넌트 코드 받기</a></div>
+    ${replayDetails(design)}
     ${contractHTML({ ...design, code }, stage)}
     <div class="composition-evidence"><h3>사용 근거 · 확인한 입력과 결과</h3>
       <p>번호를 누르면 조작 전 원본과 검증 내역을 볼 수 있습니다. 화살표는 직접 확인한 방향입니다.</p>

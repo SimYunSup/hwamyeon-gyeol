@@ -2,7 +2,21 @@
 
 [설치](../README.md#시작하기) 후 저장소 루트에서 `npm run gyol -- <명령>`을 실행합니다. `npm link`로 등록했다면 다른 프로젝트에서도 `hwamyeon-gyeol <명령>`으로 실행할 수 있습니다. JSON을 파일로 받을 때는 `npm run -s gyol --`로 npm 안내 문구를 빼세요.
 
-[화면 수집](#collect) · [입력 자동 검사](#probe-inputs) · [저장과 검토](#review) · [원본 검수](#feedback) · [추가 도구](#tools) · [개발](#checks)
+[동작 대조 예제](#behavior) · [화면 수집](#collect) · [입력 자동 검사](#probe-inputs) · [저장과 검토](#review) · [원본 검수](#feedback) · [추가 도구](#tools) · [개발](#checks)
+
+<a id="behavior"></a>
+## 동작 대조 예제
+
+```sh
+npm run gyol -- review --examples --out out/examples
+```
+
+`behavior.html`에서 한 사례를 펼치면 **검수 기준 / 원본 / 설계안**을 조작 순서대로 볼 수 있습니다. `behavior.json`은 같은 실행의 기록입니다. 원본과 제안은 각각 새 Chromium 환경에서 실행합니다. 외부 사이트나 로그인 세션을 열지 않습니다.
+
+- 숫자 입력 두 사례는 로컬 원본을 조작해 관계를 찾고 내보낸 모듈에 예제의 계산식을 연결합니다. 나머지는 기본 웹 요소로 만든 원본과 화면결 부품을 조합한 모듈을 비교합니다. [전체 6쌍의 기준](roadmap.md)을 확인하세요.
+- 복사는 문단과 표에서 키보드와 클릭을 각각 시험합니다. 격리된 브라우저에서 허용·거절을 따로 검사합니다. **복사 전후와 판정 근거 보기**에서 원문을 인용한 예시와 무조건 재사용·보류를 택한 답을 대조합니다. 실제 모델 점수가 아닙니다.
+- 정상본이 일치하면 복사 클릭 처리 제거, 합계 고정, 초기화 누락을 각각 따로 시험합니다. 두 구현이 똑같이 틀려도 기준과 다르면 통과하지 않습니다.
+- 종료 코드는 `0` 정상 예제 일치 및 지정한 결함 발견, `1` 불일치 또는 결함 누락, `2` 실행 환경이나 입력 오류입니다. 브라우저나 권한 조건을 준비하지 못한 결과는 기존 정상 기록과 섞이지 않게 `invalid/`에 저장합니다.
 
 <a id="collect"></a>
 ## 화면 수집
@@ -52,6 +66,10 @@ npm run gyol -- probe https://example.org/editor https://example.org/convert --o
 - `1 → 2`, `2 → 3`만 확인했다면 1번을 편집해도 3번까지 연쇄 계산하지 않습니다. 반응만 확인한 입력은 읽기 전용입니다. **초기화**는 처음 값과 결과를 복원합니다.
 - `system.json`과 `inventory.json`의 `inputDesigns`에 조합(`definition`), 편집 상태(`state`), Props와 근거(`evidence`)를 저장합니다. `definition`을 `inputComposition`에 직접 넘길 수도 있습니다. 근거 번호는 `screens.json`의 같은 화면 `inputProbes[].effects.nodes`를 0부터 가리키며 보드에는 1부터 표시합니다.
 
+**설계안 동작 대조**는 `probe` 또는 `review`로 보드를 만들 때 자동으로 실행합니다. 별도의 오프라인 브라우저에서 **컴포넌트 코드 받기**와 같은 모듈을 불러옵니다. 편집 가능한 입력마다 서로 다른 두 값을 넣고, 어느 위치가 반응했는지 저장된 관찰과 비교합니다. 매번 편집 초점과 초기화도 확인합니다. 처음 어긋난 조작은 보드와 `inputDesigns[].replay`에 표시합니다.
+
+`match`는 기록된 반응 방향과 예제에서의 초점·초기화가 맞았다는 뜻입니다. 원본의 수치·서버 계산식까지 같다는 뜻은 아닙니다. `mismatch`는 동작 불일치, `invalid`는 실행하지 못한 경우입니다. 저장한 관찰을 열 때 원본 사이트를 다시 방문하지 않습니다.
+
 <a id="review"></a>
 ## 저장과 검토
 
@@ -97,6 +115,20 @@ npm run gyol -- review --image before.png --image after.png discover --out out/s
 
 <a id="models"></a>
 판정 대조는 선택 사항입니다. `review FILE discover`는 질문을, `review FILE discover first.json second.json`은 제출한 답변의 차이를 출력합니다. `--against feedback.json`으로 먼저 사실만 전달하고 누락과 경계 이견을 구분하세요. 원본을 외부로 보내거나 모델을 호출하지 않습니다. [판정 절차](../skills/design-change/references/component-inventory.md#독립-평가)
+
+### 외형과 동작을 따로 검토하기
+
+[동작 대조 예제](#behavior)를 실행한 뒤, 복사 전후의 같은 위치에서 외형과 동작을 따로 묻는 질문을 확인할 수 있습니다.
+
+```sh
+npm run -s gyol -- review --image out/examples/copy-before.png --image out/examples/copy-after.png discover --against out/examples/feedback.json
+```
+
+**확인한 사실 적기 → 판정 단위·필수 근거·남은 확인·반례**에서 필수 근거와 아직 확인할 조건을 한 줄씩 적으세요. 답변자에게는 관찰과 확인할 조건만 전달됩니다. 검토자가 정한 판정·허용안·반례·메모는 전달하지 않습니다.
+
+- 답변은 질문의 `response` 형식을 따릅니다. `citations`에 해당 단위의 `factId`, 1부터 시작하는 근거 번호 `requirement`, 관찰 원문 `quote`, 그 구절이 판단을 뒷받침하는 이유 `basis`를 씁니다. 조작 설명을 인용할 때만 `stage`를 `after`로 지정합니다. 확인하지 못한 번호는 인용 대신 `unanswered`에 씁니다.
+- 다른 단위의 근거를 인용하면 제출을 거절합니다. 필수 근거를 지정하지 않은 항목은 ‘근거 미검증’입니다. 인용이 맞아도 판단의 타당성은 사람이 검토합니다.
+- `counts.unsupported`는 근거 기준이 있는 단정(`claims`) 중 필수 인용이 빠졌거나 검토자가 보류한 항목을 단정한 수입니다. `unnecessaryHolds`는 검토자가 근거를 지정하고 보류 사유를 남기지 않은 항목(`decidable`) 중 보류한 답입니다. 두 수는 검토할 항목이지 모델 점수가 아닙니다.
 
 <a id="tools"></a>
 ## 추가 도구

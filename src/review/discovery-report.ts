@@ -21,11 +21,16 @@ type Entry = {
   locations: Location[];
   regionIds?: number[];
   missed?: { id: number; models: string[]; locations: Location[] }[];
-  rechecks?: { model:string; decision:string; result:string }[];
+  rechecks?: { model:string; decision:string; result:string; reason:string;
+    citations:{ requirement:number; factId:number; quote:string; basis:string; stage?:'before'|'after' }[];
+    missing:number[]; unanswered:number[] }[];
   checkId?: number;
   edited?: true;
   unit?: ReviewUnit;
   comparison?: StateComparison;
+  requiredEvidence?: string[];
+  unresolved?: string[];
+  counterexamples?: string[];
   flags: string[];
 };
 
@@ -179,28 +184,39 @@ function reviewScreens(result: Result, snapshot?: Snapshot) {
     const entry: Entry = {
       model: '검수 기준', role: check.role, observation: check.observed,
       decision: check.accepted.map(d => names[d]).join(' / '), locations: locations(check),
-      regionIds:check.citedRegionIds, checkId:check.id, comparison:check.comparison, unit:check.unit, flags: [], reasons: [],
+      regionIds:check.citedRegionIds, checkId:check.id, comparison:check.comparison, unit:check.unit,
+      requiredEvidence:check.requiredEvidence, unresolved:check.unresolved,
+      counterexamples:check.counterexamples, flags: [], reasons: [],
     };
     const { screen, box, role, observed, note } = check;
     notes.push({ target:{ screen, box, role, checkId:check.id, regionIds:check.citedRegionIds, locations:entry.locations },
-      observed, decision:check.accepted[0], accept:check.accepted.slice(1), note, comparison:check.comparison, unit:check.unit });
+      observed, decision:check.accepted[0], accept:check.accepted.slice(1), note, comparison:check.comparison,
+      unit:check.unit, requiredEvidence:check.requiredEvidence, unresolved:check.unresolved,
+      counterexamples:check.counterexamples });
     if (note) entry.reasons.push(['검수 메모',note]);
+    for (const [index, requirement] of check.requiredEvidence.entries())
+      entry.reasons.push([`필수 근거 ${index+1}`,requirement]);
+    for (const condition of check.unresolved) entry.reasons.push(['남은 확인',condition]);
+    for (const counterexample of check.counterexamples) entry.reasons.push(['반례',counterexample]);
     for (const item of check.discovery) {
       entry.reasons.push([`${item.model} · 처음 찾은 위치`, item.next]);
       if (!item.matches.length) flag(entry, item.nested.length ? '범위 차이' : '검수 위치 누락');
       else if (item.matches.length > 1) flag(entry, '관찰 차이');
     }
-    for (const { model, decision, reason, next } of check.boundary) {
+    for (const { model, decision, reason, next, citations, missing, unanswered, differs } of check.boundary) {
       const label = names[decision];
-      entry.reasons.push([`${model} · 사실 확인 후 ${label}`, reason]);
-      const differs = next === '경계 근거 대조';
-      (entry.rechecks ??= []).push({ model, decision:label, result:differs ? '기준과 다름' : next });
+      (entry.rechecks ??= []).push({ model, decision:label, result:differs ? `기준과 다름 · ${next}` : next,
+        reason, citations, missing, unanswered });
       if (differs) flag(entry, '경계 이견');
-      else if (next === '기준 보류') flag(entry, '근거 보류');
+      if (next === '근거 없는 단정') flag(entry, '근거 없는 단정');
+      else if (next === '불필요한 보류 검토') flag(entry, '보류 재검토');
+      else if (next === '보류 조건 확인' || next === '근거 미검증')
+        flag(entry, '근거 보류');
     }
     screens[check.screen - 1].entries.push(entry);
   }
-  const priority = ['경계 이견', '검수 위치 누락', '판정 차이', '미대조', '관찰 제한', '모두 미대조', '근거 보류', '관찰 차이', '일부 미대조', '범위 차이', '기본 구성 차이'];
+  const priority = ['근거 없는 단정', '보류 재검토', '경계 이견', '검수 위치 누락', '판정 차이',
+    '미대조', '관찰 제한', '모두 미대조', '근거 보류', '관찰 차이', '일부 미대조', '범위 차이', '기본 구성 차이'];
   const rank = (entry: Entry) => entry.flags.length ? priority.indexOf(entry.flags[0]) : priority.indexOf('일부 미대조');
   for (const screen of screens) {
     for (const entry of screen.entries) entry.flags.sort((a,b) => priority.indexOf(a) - priority.indexOf(b));
@@ -217,7 +233,7 @@ function reviewScreens(result: Result, snapshot?: Snapshot) {
   const units:Record<ReviewUnit,string>={appearance:'보이는 구성',behavior:'조작과 상태'};
   const unavailable = routes?.filter(p=>p.screen===undefined).length ?? 0;
   return { screens, queue, images, manual, notes, labels:names, units, fingerprint:result.fingerprint,
-    routeCount:routes?.length, unavailable };
+    counts:result.counts, routeCount:routes?.length, unavailable };
 }
 
 export function discoveryReport(result: Result, snapshot?: Snapshot, originals?: string[]) {
@@ -314,10 +330,13 @@ function mountReport(data: ReturnType<typeof reviewScreens> & { originals?: stri
         if (entry.flags.includes('경계 이견')) disputed++;
       }
     }
-    filter.value = disputed ? '경계 이견' : '같은 사실 대조';
+    filter.value = data.counts?.unsupported ? '근거 없는 단정' :
+      data.counts?.unnecessaryHolds ? '보류 재검토' : disputed ? '경계 이견' : '같은 사실 대조';
     filter.options[0].text = `원본 이견 포함 · ${flagged.length}`;
-    get('total').textContent = `${screens.length}개 화면 중 ${reviewed}개 대조 · 판정 단위 ${units}개 · 경계 이견 ${disputed}개`;
-    get('intro').textContent = '경계 이견은 같은 사실과 판정 단위에서 검수 기준을 벗어난 경우입니다. 최초 판정의 차이와는 별개이며, 허용 범위 안에서도 근거를 확인하세요.';
+    const counts = data.counts;
+    get('total').textContent = `${screens.length}개 화면 중 ${reviewed}개 대조 · 판정 단위 ${units}개 · 경계 이견 ${disputed}개` +
+      (counts ? ` · 답변 ${counts.answers}건 · 단정 ${counts.claims}건 중 근거 부족 ${counts.unsupported}건 · 판단 가능 ${counts.decidable}건 중 보류 ${counts.unnecessaryHolds}건 · 미해결 ${counts.unresolved}건 · 기준 미지정 ${counts.unjudged}건` : '');
+    get('intro').textContent = '인용은 원문과 판정 단위의 일치만 확인합니다. 판단의 타당성·대안의 적합성·보류 필요성은 사람이 검토하세요. 집계는 답변 건수 기준이며 승인이나 모델 점수가 아닙니다.';
   }
   if (manual) {
     filter.value = pairs ? '전후 비교' : 'all';
@@ -346,9 +365,15 @@ function mountReport(data: ReturnType<typeof reviewScreens> & { originals?: stri
     }
     if (!removed) {
       const entry:Entry = { model:'검수 기준', role, checkId, regionIds, edited:true, comparison:note.comparison, unit:note.unit,
-        locations, observation:note.observed,
+        locations, observation:note.observed, requiredEvidence:note.requiredEvidence,
+        unresolved:note.unresolved, counterexamples:note.counterexamples,
         decision:[note.decision,...note.accept].map(key=>data.labels[key as keyof typeof data.labels]).join(' / '),
-        flags:[], reasons:note.note ? [['검수 메모',note.note]] : [] };
+        flags:[], reasons:[
+          ...(note.note ? [['검수 메모',note.note] as [string,string]] : []),
+          ...(note.requiredEvidence ?? []).map((value,i):[string,string]=>[`필수 근거 ${i+1}`,value]),
+          ...(note.unresolved ?? []).map((value):[string,string]=>['남은 확인',value]),
+          ...(note.counterexamples ?? []).map((value):[string,string]=>['반례',value]),
+        ] };
       item.entries.splice(Math.max(0,index),0,entry);
       selected.set(screen,entry);
       current=screen;
@@ -570,15 +595,23 @@ function mountReport(data: ReturnType<typeof reviewScreens> & { originals?: stri
         const minor=entry.flags[0]==='범위 차이'||entry.flags[0]==='기본 구성 차이';
         card.append(text(minor ? 'small' : 'em', entry.flags.join(' · ')));
       }
-      if (!shared) card.append(text('p', entry.observation));
+      if (!shared) {
+        if (entry.checkId) card.append(text('strong','① 무엇을 봤나 · 위치와 관찰'));
+        card.append(text('p', entry.observation));
+      }
       if (entry.rechecks) {
         const comparison = text('div', '');
         comparison.className = 'rechecks';
-        comparison.append(text('strong','같은 사실을 준 뒤'));
+        comparison.append(text('strong','② 무엇을 공유하거나 남기나 · 답과 인용'));
         for (const answer of entry.rechecks) {
           const row = text('div','');
           row.append(text('small',answer.model),text('span',answer.decision),
-            text(answer.result === '기준과 다름' ? 'em' : 'small',answer.result));
+            text(answer.result.startsWith('기준과 다름') ? 'em' : 'small',answer.result));
+          row.append(text('p',`판정 이유: ${answer.reason}`));
+          for (const cite of answer.citations)
+            row.append(text('small',`필수 근거 ${cite.requirement} · ${cite.stage === 'after' ? '조작' : '관찰'} 원문: “${cite.quote}” · 연결 설명: ${cite.basis}`));
+          if (answer.missing.length) row.append(text('small',`인용 누락: ${answer.missing.join(', ')}`));
+          if (answer.unanswered.length) row.append(text('small',`미확인: ${answer.unanswered.join(', ')}`));
           comparison.append(row);
         }
         card.append(comparison);
@@ -608,7 +641,8 @@ function mountReport(data: ReturnType<typeof reviewScreens> & { originals?: stri
         card.append(row);
       }
       const reasons = document.createElement('details');
-      reasons.append(text('summary', entry.missed ? '확인할 점' : paired ? '추가 확인과 한계' : '근거와 반례'));
+      reasons.append(text('summary', entry.missed ? '확인할 점' : paired ? '추가 확인과 한계' :
+        entry.checkId ? '③ 남은 검증 · 필수 근거와 반례' : '근거와 반례'));
       reasons.open = expanded.has(entry);
       reasons.ontoggle = () => {
         if (reasons.open) {

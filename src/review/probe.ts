@@ -11,7 +11,7 @@ import { brandReview } from './brand.ts';
 const usage='hwamyeon-gyeol probe URL [URL ...] [--out DIR] [--viewport 390x844] [--hide-ads]';
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 type Result={host:string; route?:string; path?:string; topic?:string; probe?:InputProbe; issue?:string; preview?:string;
-  designs?: Pick<InputDesign,'id'|'title'>[]};
+  designs?: Pick<InputDesign,'id'|'title'|'replay'>[]};
 
 function index(results:Result[]) {
   const totals=results.flatMap(r=>r.probe?.checks??[]).filter(c=>c.status==='verified');
@@ -39,6 +39,12 @@ function index(results:Result[]) {
     if (directions && nodes?.every(n=>n.affects.length===nodes.length-1)) messages.push(`입력 ${nodes.length}곳 모두 양방향 연동`);
     else if (directions) messages.push(`입력 반응 ${directions}개 방향`);
     else if (probe?.effects?.attempted && !probe.effects.notRestored) messages.push(`추가 입력 ${probe.effects.attempted}곳에서 반응 미확인`);
+    if (designs?.length) {
+      const matches = designs.filter(d => d.replay?.status === 'match').length;
+      const invalid = designs.filter(d => d.replay?.status === 'invalid').length;
+      messages.push(`설계안 동작 대조 ${matches}/${designs.length} 일치`);
+      if (invalid) messages.push(`실행 무효 ${invalid}건`);
+    }
     if (probe?.effects?.notRestored) messages.push(`${restoreSummary(probe.effects)} · 검사 중단`);
     else if (probe?.checks.some(c=>c.status==='notRestored')) messages.push('원상복구 실패로 중단');
     if (probe?.effects?.limited || probe?.checks.some(c=>c.status==='limit')) messages.push('일부 한도 초과');
@@ -89,7 +95,7 @@ export async function probeCommand(args: string[]) {
       const probe=data.inputProbes![0]!;
       const first=data.pieces?.find(p=>p.variant==='linked' && (p.kind==='sliderInput'||p.kind==='dimensionInput'));
       const dir=join(root,String(i+1));
-      const designs=generate(data,dir).map(({id,title})=>({id,title}));
+      const designs=(await generate(data,dir)).map(({id,title,replay})=>({id,title,replay}));
       writeFileSync(join(dir,'screens.json'),JSON.stringify(data),{mode:0o600});
       const source=probe.effects?.nodes.find(node=>node.affects.length);
       const preview=first?.image??(source?regionImages(data).get(`1:${source.box}`)?.image:undefined);
