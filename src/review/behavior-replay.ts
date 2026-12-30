@@ -18,18 +18,29 @@ type Flow = {
   steps: { label: string; action?: Action; expect: Observation; original: Observation; proposal: Observation; differences: string[] }[];
 };
 type Run = Omit<Scenario, 'steps' | 'initial' | 'denied'> & { status: Outcome; flows: Flow[] };
-const faults = [
-  { id: 'copy-command', label: '복사 클릭 처리 제거', field: 'text:notice', fault: 'click' },
-  { id: 'total', label: '합계를 처음 값으로 고정', field: 'text:result', fault: 'result' },
-  { id: 'linked', label: '초기화 처리 제거', field: 'value:first', fault: 'reset' },
-] as const;
-type Fault = typeof faults[number]['fault'];
+type Fault = { label: string; step: number; differences: Observation; denied?: boolean };
+// Before running a control, specify the earliest affected action (0 = initial)
+// and the exact wrong readings. An unrelated failure must never earn credit.
+const faults: Record<Scenario['id'], Fault> = {
+  linked: { label: '초기화 처리 제거', step: 3, differences: { 'value:first': '20', 'value:second': '40' } },
+  total: { label: '합계를 처음 값으로 고정', step: 1, differences: { 'text:result': '30' } },
+  single: { label: '단일 선택에서 첫 선택도 유지', step: 3, differences: { 'checked:first': true } },
+  multiple: { label: '복수 선택에서 첫 선택 해제', step: 4, differences: { 'checked:first': false } },
+  'copy-command': { label: '복사 클릭 처리 제거', step: 2, differences: { 'text:notice': '', clipboard: '대상과 다름' } },
+  'copy-table': { label: '거절 안내 직전에 성공 문구 노출', step: 2, differences: { falseSuccess: true }, denied: true },
+  'rating-read': { label: '읽기 전용 별점에 초점 추가', step: 1, differences: { focus: 'rating' } },
+  'rating-edit': { label: '2점을 골라도 이전 점수 표시', step: 3, differences: { 'text:result': '1점' } },
+  current: { label: '현재 상태로 과거 기록 추정', step: 0, differences: { 'exists:previous': true } },
+  history: { label: '빈 날짜를 정상으로 표시', step: 0, differences: { 'text:missing': '6월 2일 · 정상' } },
+  plain: { label: '초기화 후 선택 수 유지', step: 6, differences: { 'text:count': '1/2' } },
+  guidance: { label: '두 번째 선택 뒤 안내 갱신 누락', step: 4, differences: { 'text:notice': '한 개 더 선택하세요' } },
+};
 export type BehaviorReport = {
   schema: 'behavior-comparison/1';
   browser?: string;
   cases: Run[];
   controlCount: number;
-  controls: {id: string; label: string; detected: boolean; flow: Flow}[];
+  controls: {id: Scenario['id']; label: string; expectedStep: number; expectedDifferences: Observation; detected: boolean; flow: Flow}[];
 };
 
 // Synthetic local originals. The proposal below is built from the directions
@@ -84,9 +95,9 @@ function observe(keys: string[]) {
   for (const key of keys) {
     const [kind, id] = key.split(':');
     const el = document.getElementById(id);
-    if (kind === 'focus') state[key] = document.activeElement?.id ?? '';
+    if (kind === 'focus') state[key] = document.activeElement === document.body ? '' : document.activeElement?.id || '식별할 수 없는 요소';
     else if (kind === 'exists') state[key] = !!el;
-    else if (kind === 'clipboard') continue;
+    else if (kind === 'clipboard' || kind === 'falseSuccess') continue;
     else if (kind === 'radios') state[key] = String(document.querySelectorAll('input[type=radio]').length);
     else if (!el) state[key] = '요소 없음';
     else if (kind === 'text') state[key] = el.innerText.trim();
@@ -114,18 +125,70 @@ async function prepareCopy(page: Page, permission: 'allow' | 'deny') {
   }, permission);
 }
 
-function injectFault(fault: Fault) {
-  if (fault === 'result') {
-    const output = document.getElementById('result')!;
-    output.replaceWith(output.cloneNode(true));
-  } else {
-    document.getElementById(fault === 'click' ? 'copy' : 'reset')!
-      .addEventListener('click', event => event.stopImmediatePropagation(), true);
+// Mutations are confined to a fresh copy of the proposal, never the original
+// or any user-supplied page. They change behavior, not the recorded answers.
+function injectFault(id: Scenario['id']) {
+  const get = (name: string) => document.getElementById(name)!;
+  const first = get('first') as HTMLInputElement;
+  const second = get('second') as HTMLInputElement;
+  switch (id) {
+    case 'copy-command':
+    case 'linked':
+      get(id === 'linked' ? 'reset' : 'copy').addEventListener('click', event => event.stopImmediatePropagation(), true);
+      break;
+    case 'total':
+      get('result').replaceWith(get('result').cloneNode(true));
+      break;
+    case 'single':
+    case 'multiple':
+      second.addEventListener('change', () => {
+        if (id === 'single') first.name = 'other';
+        first.checked = id === 'single';
+      });
+      break;
+    case 'copy-table':
+      get('copy').addEventListener('click', () => { get('notice').textContent = '복사 완료'; }, true);
+      break;
+    case 'rating-read':
+      get('rating').tabIndex = 0;
+      break;
+    case 'rating-edit':
+      second.addEventListener('change', () => { get('result').textContent = '1점'; });
+      break;
+    case 'current': {
+      const past = document.createElement('span');
+      past.id = 'previous';
+      past.textContent = get('current').textContent;
+      document.body.append(past);
+      break;
+    }
+    case 'history':
+      get('missing').textContent = '6월 2일 · 정상';
+      break;
+    case 'plain':
+      get('reset').addEventListener('click', () => { get('count').textContent = '1/2'; });
+      break;
+    case 'guidance':
+      document.addEventListener('change', () => {
+        if (first.checked && second.checked) get('notice').textContent = '한 개 더 선택하세요';
+      });
+      break;
   }
 }
 
 async function record(page: Page, scenario: Scenario, permission?: 'allow' | 'deny', capture?: Buffer[]): Promise<Trace> {
   const states = [await page.evaluate(observe, Object.keys(scenario.initial))];
+  // A final rejection can hide an earlier (and potentially announced) success.
+  const sawSuccess = permission === 'deny' ? await page.evaluateHandle(() => {
+    let seen = false;
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.oldValue === '복사 완료' || Array.from(record.addedNodes).some(n => n.textContent === '복사 완료')) seen = true;
+      }
+    });
+    observer.observe(document.getElementById('notice')!, { childList:true, subtree:true, characterDataOldValue:true });
+    return () => seen;
+  }) : undefined;
   if (capture) capture.push(await page.screenshot());
   for (const { action, expect } of permission === 'deny' ? scenario.denied! : scenario.steps) {
     const copying = permission && !!expect['text:notice'];
@@ -146,6 +209,7 @@ async function record(page: Page, scenario: Scenario, permission?: 'allow' | 'de
       }
     }
     const state = await page.evaluate(observe, Object.keys(expect));
+    if (sawSuccess && 'falseSuccess' in expect) state.falseSuccess = await sawSuccess.evaluate(read => read());
     if (expect.clipboard) {
       state.clipboard = await page.evaluate(async expected =>
         await navigator.clipboard.readText() === expected ? expected : '대상과 다름', String(expect.clipboard));
@@ -172,7 +236,7 @@ function compare(scenario: Scenario, original: Trace, proposal: Trace, permissio
 
 export async function runBehaviorExamples() {
   const browser = await launchReplay();
-  const report: BehaviorReport = { schema: 'behavior-comparison/1', browser: browser?.version(), cases: [], controlCount: faults.length, controls: [] };
+  const report: BehaviorReport = { schema: 'behavior-comparison/1', browser: browser?.version(), cases: [], controlCount: behaviorCases.length, controls: [] };
   const images: Buffer[] = [];
   const modules: Record<string, string> = {};
   try {
@@ -182,22 +246,28 @@ export async function runBehaviorExamples() {
     for (const scenario of behaviorCases) {
       const { steps, denied, initial, ...info } = scenario;
       const flows: Flow[] = [];
+      const control = faults[scenario.id];
+      const targetPermission = denied ? control.denied ? 'deny' : 'allow' : undefined;
+      let reference: Trace | undefined;
       for (const permission of denied ? ['allow', 'deny'] as const : [undefined]) {
         const original = await trace(browser, scenario, 'mountOriginal', modules, permission,
           scenario.id === 'copy-command' && permission === 'allow' ? images : undefined);
         const proposal = await trace(browser, scenario, 'mountProposal', modules, permission);
-        const flow = compare(scenario, original, proposal, permission);
-        flows.push(flow);
-        const control = faults.find(f => f.id === scenario.id);
-        if (control && permission !== 'deny' && flow.status === 'match') {
-          const broken = await trace(browser, scenario, 'mountProposal', modules, permission, undefined, control.fault);
-          const result = compare(scenario, original, broken, permission);
-          const detected = result.first !== undefined && result.steps[result.first].differences.includes(control.field);
-          report.controls.push({ id: control.id, label: control.label, detected, flow: result });
-        }
+        flows.push(compare(scenario, original, proposal, permission));
+        if (permission === targetPermission) reference = original;
       }
       const status = flows.some(f => f.status === 'invalid') ? 'invalid' : flows.some(f => f.status === 'mismatch') ? 'mismatch' : 'match';
       report.cases.push({ ...info, status, flows });
+      if (status !== 'match' || !reference) continue;
+      const broken = await trace(browser, scenario, 'mountProposal', modules, targetPermission, undefined, scenario.id);
+      const result = compare(scenario, reference, broken, targetPermission);
+      const found = result.steps[control.step];
+      const detected = result.first === control.step &&
+        found.differences.length === Object.keys(control.differences).length &&
+        found.differences.every(key => Object.hasOwn(control.differences, key) &&
+          found.proposal[key] === control.differences[key]);
+      report.controls.push({ id: scenario.id, label: control.label, detected, flow: result,
+        expectedStep: control.step, expectedDifferences: control.differences });
     }
     return { report, images, modules };
   } finally {
@@ -206,7 +276,7 @@ export async function runBehaviorExamples() {
 }
 
 async function trace(browser: Browser | undefined, scenario: Scenario, side: 'mountOriginal' | 'mountProposal',
-  modules: Record<string, string>, permission?: 'allow' | 'deny', capture?: Buffer[], fault?: Fault): Promise<Trace> {
+  modules: Record<string, string>, permission?: 'allow' | 'deny', capture?: Buffer[], fault?: Scenario['id']): Promise<Trace> {
   if (!browser) return { states: [], issue: launchIssue };
   const numeric = scenario.pair === 'inputs';
   const key = scenario.id === 'total' ? 'liveResult.js' : 'linkedInputs.js';

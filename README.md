@@ -23,7 +23,7 @@ npx playwright install chromium --only-shell
 npm run gyol -- review --examples
 ```
 
-`out/examples/behavior.html`에서 정상 예제 6쌍과 일부러 고장 낸 설계안을 비교합니다. 복사 버튼을 눌렀을 때 실제로 어떤 값이 복사됐는지, 권한을 거절했을 때도 성공으로 표시하지는 않았는지 확인해 보세요. [예제와 판정 근거](docs/cli.md#behavior)
+`out/examples/behavior.html`에서 정상 예제 12개와 각각 한 곳씩 고장 낸 설계안을 비교합니다. 복사 권한을 거절했는데도 성공 안내가 잠깐 나타났거나, 초기화 뒤 선택 수가 남았다면 처음 어긋난 조작을 보여 줍니다. [예제와 판정 근거](docs/cli.md#behavior)
 
 ### 입력을 바꿔 설계안 만들기
 

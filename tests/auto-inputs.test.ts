@@ -11,6 +11,9 @@ import {promisify} from 'node:util';
 import {chromium,type Browser} from 'playwright';
 import {captureProbedPage} from '../src/screen/capture-screen.ts';
 import {replayDesign} from '../src/review/design-replay.ts';
+import {replayPage} from '../src/review/behavior-browser.ts';
+import {moduleSource} from '../src/screen/composition-sheet.ts';
+import type {InputDesign} from '../src/screen/input-design.ts';
 import {discoveryRegions} from '../src/screen/domain-discovery.ts';
 import {generatedTogether} from '../src/screen/input-checks.ts';
 import {compileScreen,renderBoard} from '../src/screen/screen-system.ts';
@@ -20,6 +23,11 @@ import type {Snapshot} from '../src/screen/observe-screen.ts';
 let browser:Browser;
 before(async()=>{browser=await chromium.launch()});
 after(async()=>browser.close());
+async function exported(t:TestContext,design:InputDesign) {
+  const page=await replayPage(browser,moduleSource(design));
+  t.after(()=>page.close());
+  return page;
+}
 async function open(t:TestContext,html:string) {
   const p=await browser.newPage({offline:true});t.after(()=>p.close());
   await p.setContent('<!doctype html><style>input{display:block;margin:6px}</style>'+html);
@@ -193,14 +201,14 @@ test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분�
   const [design]=system.inputDesigns;
   assert.deepEqual(design.definition.fields.map((f:{targets:string[]})=>f.targets),[['input2','output3'],['input1','output3']]);
   assert.equal(design.replay.status,'match');
-  assert.deepEqual(design.replay.steps.map((s:{changed:number[]})=>s.changed),[[1,2],[1,2],[0,2],[0,2]]);
+  assert.deepEqual(design.replay.steps.filter((s:{phase:string})=>s.phase==='return').map((s:{changed:number[]})=>s.changed),[[1,2],[0,2]]);
   assert.deepEqual(design.state,{editable:['input1','input2'],readOnly:[]});
   assert.deepEqual(JSON.parse(await readFile(join(dir,'1/inventory.json'),'utf8')).inputDesigns,system.inputDesigns);
   assert.doesNotMatch(JSON.stringify(design),/40\\.25|80\\.5|120\\.75/);
   await page.getByRole('link',{name:/LinkedInputs 설계안/}).click();
   const playback=page.locator('#componentSheet .composition-replay');
   await playback.locator('summary').click();
-  assert.match(await playback.innerText(),/일치 · 조작 4회.*기록 2번, 3번 → 실행 2번, 3번/s);
+  assert.match(await playback.innerText(),/일치 · 10단계.*기록 2번, 3번 → 실행 2번, 3번.*직접 복원/s);
   const sheet=page.locator('#componentSheet');
   const fields=sheet.getByRole('spinbutton');
   const initial=await fields.first().inputValue();
@@ -279,14 +287,16 @@ test('같은 위치의 다른 화면은 따로 설계하고 한 방향과 공통
   assert(await page.locator('#input-effects-0').isHidden());
   const original=data.inputProbes![0]!.effects!;
   const design=compiled.inputDesigns[0];
-  const ok=await replayDesign(browser,design,original);
-  assert.equal(ok.status,'match');
+  const ok=await replayDesign(await exported(t,design),design,original);
+  assert.equal(ok.status,'partial');
+  assert.match(ok.issue!,/원본 복원 실패/);
   assert.deepEqual(ok.steps.at(-1)?.changed,[0]);
   const fieldsWithCascade=design.definition.fields.map((field,i)=>
     i===2 ? {...field,targets:['input1','input2']} : field);
-  const broken=await replayDesign(browser,{...design,definition:{...design.definition,fields:fieldsWithCascade}},original);
+  const cascaded={...design,definition:{...design.definition,fields:fieldsWithCascade}};
+  const broken=await replayDesign(await exported(t,cascaded),cascaded,original);
   assert.equal(broken.status,'mismatch');
-  assert.deepEqual(broken.steps.at(-1),{source:2,control:'number',trial:1,
+  assert.deepEqual(broken.steps.at(-1),{source:2,control:'number',phase:'edit',
     expected:[0],changed:[0,1],issue:'반응한 위치가 다릅니다.'});
   data.inputProbes![0]!.effects!.notRestored=[10,110,90,30];
   assert.throws(()=>compileScreen(data),/입력 자동 검사/);
@@ -417,10 +427,11 @@ test('검증한 슬라이더·숫자 쌍 하나로 SVG와 코드가 바뀌면 �
   assert.equal(await page.getByRole('spinbutton').inputValue(),'3');
   const compiled=compileScreen(data);
   assert.deepEqual(compiled.inputDesigns[0].definition.fields.map(f=>f.kind),['sliderInput']);
-  const replay=await replayDesign(browser,compiled.inputDesigns[0],probe.effects!);
+  const replay=await replayDesign(await exported(t,compiled.inputDesigns[0]),compiled.inputDesigns[0],probe.effects!);
   assert.equal(replay.status,'match');
-  assert.deepEqual(replay.steps.map(s=>[s.control,s.changed]),[
-    ['slider',[1,2]],['slider',[1,2]],['number',[1,2]],['number',[1,2]],
+  assert.deepEqual(replay.steps.filter(s=>s.phase==='return'||s.phase==='reset').map(s=>[s.control,s.changed,s.previews?.[0].changed]),[
+    ['slider',[1,2],['geometry']],['slider',[1,2],['geometry']],
+    ['number',[1,2],['geometry']],['number',[1,2],['geometry']],
   ]);
   await page.setContent(renderBoard(data,compiled).html);
   const demo=page.locator('#componentSheet .api-stage');
@@ -492,7 +503,48 @@ test('편집기가 코드 줄을 다시 그려도 같은 선언 영역에서 바
   assert.equal(generatedTogether(probe),1);
   assert.deepEqual(probe.effects!.nodes.map(n=>n.kind),['number','code','preview']);
   assert.equal(await page.locator('div>div').first().innerText(),'border-radius:5px;');
-  compileScreen(data);
+  const compiled=compileScreen(data);
+  const [design]=compiled.inputDesigns;
+  const swapped:InputDesign={...design,changes:design.changes.map(c=>({...c,properties:['background']}))};
+  const wrong=await replayDesign(await exported(t,swapped),swapped,probe.effects!);
+  assert.equal(wrong.status,'mismatch');
+  const first=wrong.steps[0];
+  assert.equal(first.phase,'edit');
+  assert.deepEqual(first.changed,first.expected);
+  assert.deepEqual(first.previews,[{target:2,expected:['radius'],changed:['background']}]);
+  design.replay=wrong;
+  await page.setContent(renderBoard(data,compiled).html);
+  const detail=page.locator('#componentSheet .composition-replay[open]');
+  assert.match(await detail.innerText(),/불일치.*모서리 → 배경.*첫 편집/s);
+});
+
+test('초기화 버튼이 정상이어도 값을 직접 되돌릴 때 갱신을 잃으면 그 자리에서 중단한다',async t=>{
+  const original=await open(t,`<input type="number" value="8">
+    <pre>border-radius:8px;</pre><div style="width:100px;height:70px;background:teal;border-radius:8px"></div>
+    <script>const n=document.querySelector('input');
+      n.oninput=()=>{
+        document.querySelector('pre').textContent='border-radius:'+n.value+'px;';
+        document.querySelector('div').style.borderRadius=n.value+'px';
+      };</script>`);
+  const snapshot=await captureProbedPage(original,false,undefined);
+  const [design]=compileScreen(snapshot).inputDesigns;
+  const page=await exported(t,design);
+  await page.evaluate(()=>{
+    let start:string;
+    document.addEventListener('focusin',e=>{
+      if (e.target instanceof HTMLInputElement) start??=e.target.value;
+    });
+    document.addEventListener('input',e=>{
+      if (e.target instanceof HTMLInputElement && e.target.value===start) e.stopImmediatePropagation();
+    },true);
+  });
+  const result=await replayDesign(page,design,snapshot.inputProbes![0]!.effects!);
+  assert.equal(result.status,'mismatch');
+  assert.equal(result.steps.at(-1)?.phase,'return');
+  assert.deepEqual(result.steps.at(-1)?.remaining,[1,2]);
+  const stale=await page.locator('pre').innerText();
+  await page.getByRole('button',{name:'초기화'}).click();
+  assert.notEqual(await page.locator('pre').innerText(),stale);
 });
 
 test('조작한 값만 돌아오고 코드와 미리보기가 남으면 두 결과를 명시하고 성공으로 세지 않는다',async t=>{

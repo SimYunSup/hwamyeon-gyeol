@@ -23,7 +23,7 @@ type Entry = {
   missed?: { id: number; models: string[]; locations: Location[] }[];
   rechecks?: { model:string; decision:string; result:string; reason:string;
     citations:{ requirement:number; factId:number; quote:string; basis:string; stage?:'before'|'after' }[];
-    missing:number[]; unanswered:number[] }[];
+    missing:number[]; repeated:number[]; unanswered:number[] }[];
   checkId?: number;
   edited?: true;
   unit?: ReviewUnit;
@@ -203,10 +203,11 @@ function reviewScreens(result: Result, snapshot?: Snapshot) {
       if (!item.matches.length) flag(entry, item.nested.length ? '범위 차이' : '검수 위치 누락');
       else if (item.matches.length > 1) flag(entry, '관찰 차이');
     }
-    for (const { model, decision, reason, next, citations, missing, unanswered, differs } of check.boundary) {
+    for (const { model, decision, reason, next, citations, missing, repeated, unanswered, differs } of check.boundary) {
       const label = names[decision];
       (entry.rechecks ??= []).push({ model, decision:label, result:differs ? `기준과 다름 · ${next}` : next,
-        reason, citations, missing, unanswered });
+        reason, citations, missing, repeated, unanswered });
+      if (repeated.length) flag(entry, '같은 인용 재검토');
       if (differs) flag(entry, '경계 이견');
       if (next === '근거 없는 단정') flag(entry, '근거 없는 단정');
       else if (next === '불필요한 보류 검토') flag(entry, '보류 재검토');
@@ -215,7 +216,7 @@ function reviewScreens(result: Result, snapshot?: Snapshot) {
     }
     screens[check.screen - 1].entries.push(entry);
   }
-  const priority = ['근거 없는 단정', '보류 재검토', '경계 이견', '검수 위치 누락', '판정 차이',
+  const priority = ['근거 없는 단정', '같은 인용 재검토', '보류 재검토', '경계 이견', '검수 위치 누락', '판정 차이',
     '미대조', '관찰 제한', '모두 미대조', '근거 보류', '관찰 차이', '일부 미대조', '범위 차이', '기본 구성 차이'];
   const rank = (entry: Entry) => entry.flags.length ? priority.indexOf(entry.flags[0]) : priority.indexOf('일부 미대조');
   for (const screen of screens) {
@@ -330,12 +331,14 @@ function mountReport(data: ReturnType<typeof reviewScreens> & { originals?: stri
         if (entry.flags.includes('경계 이견')) disputed++;
       }
     }
-    filter.value = data.counts?.unsupported ? '근거 없는 단정' :
+    filter.value = data.counts?.unsupported ? '근거 없는 단정' : data.counts?.repeated ? '같은 인용 재검토' :
       data.counts?.unnecessaryHolds ? '보류 재검토' : disputed ? '경계 이견' : '같은 사실 대조';
     filter.options[0].text = `원본 이견 포함 · ${flagged.length}`;
     const counts = data.counts;
     get('total').textContent = `${screens.length}개 화면 중 ${reviewed}개 대조 · 판정 단위 ${units}개 · 경계 이견 ${disputed}개` +
-      (counts ? ` · 답변 ${counts.answers}건 · 단정 ${counts.claims}건 중 근거 부족 ${counts.unsupported}건 · 판단 가능 ${counts.decidable}건 중 보류 ${counts.unnecessaryHolds}건 · 미해결 ${counts.unresolved}건 · 기준 미지정 ${counts.unjudged}건` : '');
+      (counts ? ` · 답변 ${counts.answers}건 · 단정 ${counts.claims}건 중 근거 부족 ${counts.unsupported}건 · 판단 가능 ${counts.decidable}건 중 보류 ${counts.unnecessaryHolds}건` +
+        (counts.repeated ? ` · 같은 인용 재검토 ${counts.repeated}건` : '') +
+        (counts.unresolved ? ` · 미해결 ${counts.unresolved}건` : '') + (counts.unjudged ? ` · 기준 미지정 ${counts.unjudged}건` : '') : '');
     get('intro').textContent = '인용은 원문과 판정 단위의 일치만 확인합니다. 판단의 타당성·대안의 적합성·보류 필요성은 사람이 검토하세요. 집계는 답변 건수 기준이며 승인이나 모델 점수가 아닙니다.';
   }
   if (manual) {
@@ -611,6 +614,7 @@ function mountReport(data: ReturnType<typeof reviewScreens> & { originals?: stri
           for (const cite of answer.citations)
             row.append(text('small',`필수 근거 ${cite.requirement} · ${cite.stage === 'after' ? '조작' : '관찰'} 원문: “${cite.quote}” · 연결 설명: ${cite.basis}`));
           if (answer.missing.length) row.append(text('small',`인용 누락: ${answer.missing.join(', ')}`));
+          if (answer.repeated.length) row.append(text('strong',`같은 구절을 ${answer.repeated.join('·')}번에 인용했습니다. 각 조건을 모두 뒷받침하는지 확인하세요.`));
           if (answer.unanswered.length) row.append(text('small',`미확인: ${answer.unanswered.join(', ')}`));
           comparison.append(row);
         }

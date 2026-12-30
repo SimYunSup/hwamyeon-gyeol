@@ -187,7 +187,7 @@ test('검수 답을 숨기고 누락 위치와 같은 사실에서의 경계 이
   assert.deepEqual(result.checks?.map(c => c.boundary.map(b => b.next)),
     [['근거 미검증', '근거 미검증'], ['근거 미검증', '근거 미검증']]);
   assert.deepEqual(result.counts, { answers:4, evidenceRequired:0, evidenceSlots:0, claims:0, decidable:0,
-    unsupported:0, unnecessaryHolds:0, unresolved:0, unjudged:4 });
+    unsupported:0, repeated:0, unnecessaryHolds:0, unresolved:0, unjudged:4 });
   assert.throws(() => evaluateDiscovery(evidence, [answers], report), /관찰 사실/);
   assert.throws(() => evaluateDiscovery(evidence, [answers], { ...feedback, fingerprint: 'old' }), /같은 원본/);
   for (const invalid of [answers.answers.slice(1), [answers.answers[0], answers.answers[0]]])
@@ -225,7 +225,16 @@ test('문단 명령·표 값 복사의 외형과 동작은 모두 재사용해�
   assert('checks' in result);
   assert.deepEqual(result.checks?.map(c=>c.boundary[0].next),Array(4).fill('근거 인용 · 허용 범위 검토'));
   assert.deepEqual(result.counts,{answers:4,evidenceRequired:6,evidenceSlots:6,claims:4,decidable:4,
-    unsupported:0,unnecessaryHolds:0,unresolved:0,unjudged:0});
+    unsupported:0,repeated:0,unnecessaryHolds:0,unresolved:0,unjudged:0});
+  const repeated=structuredClone(answers);
+  const cites=repeated.answers[1].citations;
+  cites[1].quote=` ${cites[0].quote} `;
+  const reused=evaluateDiscovery(evidence,[repeated],feedback);
+  assert('checks' in reused && reused.checks);
+  assert.equal(reused.counts.repeated,1);
+  assert.equal(reused.counts.unsupported,0);
+  assert.deepEqual(reused.checks[1].boundary[0].repeated,[1,2]);
+  assert.equal(reused.checks[1].boundary[0].next,'같은 인용 재검토');
   assert.deepEqual(result.checks?.[1].counterexamples,['권한 거부에도 성공 안내가 나타나는 경우']);
   const alwaysReuse=evaluateDiscovery(evidence,[{...answers,answers:grounded.map(a=>({
     ...a,decision:'reuse',citations:[],reason:'재사용'

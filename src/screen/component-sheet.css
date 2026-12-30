@@ -1,7 +1,7 @@
 .composition-replay {border:1px solid #cbdbea;border-radius:9px;padding:10px 14px;margin:0 0 16px;background:#f6f9fc;overflow-wrap:anywhere}
 .composition-replay summary {cursor:pointer;color:#175a8d;font-weight:700}
 .composition-replay[data-status=mismatch] summary,.composition-replay strong {color:#a04420}
-.composition-replay[data-status=invalid] summary {color:#695526}
+.composition-replay:is([data-status=invalid],[data-status=partial]) summary {color:#695526}
 .composition-replay p {font-size:14px;line-height:1.6;color:#41566b}
 .composition-replay ol {padding:0;margin:0}
 .composition-replay li {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 15px;padding:8px 0;border-top:1px solid #dae3ec;font-size:14px}

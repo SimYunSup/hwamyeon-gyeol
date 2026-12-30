@@ -7,6 +7,7 @@ import { retentionFor, type Disposition } from '../screen/screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
 import { effectCount, generatedTogether } from '../screen/input-checks.ts';
+import { replaySummary } from '../screen/input-design.ts';
 import { generate, readScreen, readScreens } from '../screen/screen-system.ts';
 import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eval.ts';
 import { discoveryReport } from './discovery-report.ts';
@@ -168,9 +169,8 @@ export async function reviewCommand(argv: string[]) {
     }
     if (values.static) {
       const designs = await generate(data!, values.out!, values['evidence-dir']);
-      const matched = designs.filter(d => d.replay?.status === 'match').length;
       console.log(`정적 보드 · ${join(values.out!, 'index.html')} · 자동 설계안 ${designs.length}개` +
-        (designs.length ? ` · 동작 대조 ${matched}/${designs.length} 일치` : ''));
+        (designs.length ? ` · ${replaySummary(designs)}` : ''));
     }
     const server = values.static ? undefined :
       serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);

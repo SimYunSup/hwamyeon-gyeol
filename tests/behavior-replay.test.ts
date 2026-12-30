@@ -32,25 +32,48 @@ test('독립 실행한 두 화면의 결과와 권한 거절을 확인하고 고
       assert.equal(denied.steps[3][side].focus, 'reset');
     }
   }
-  const broken = report.controls.map(({ id, detected, flow }) => {
-    const step = flow.steps[flow.first!];
-    return [id, detected, flow.first, step.original['text:result'] ?? step.original['value:first'] ?? step.original['text:notice'],
-      step.proposal['text:result'] ?? step.proposal['value:first'] ?? step.proposal['text:notice']];
-  });
-  assert.deepEqual(broken.sort(), [
-    ['copy-command', true, 2, '복사 완료', ''], ['linked', true, 3, '10', '20'], ['total', true, 1, '34', '30'],
-  ]);
+  const controls = Object.fromEntries(report.controls.map(control => [control.id, control]));
+  assert.deepEqual(report.controls.filter(c => !c.detected), []);
+  assert.deepEqual(Object.keys(controls).sort(), report.cases.map(c => c.id).sort());
+  const failure = (id: string) => {
+    const { flow } = controls[id];
+    assert.equal(flow.status, 'mismatch');
+    return flow.steps[flow.first!];
+  };
+  assert.equal(failure('linked').proposal['value:first'], '20');
+  assert.equal(failure('total').original['text:result'], '34');
+  assert.equal(failure('total').proposal['text:result'], '30');
+  assert.equal(failure('copy-command').proposal['text:notice'], '');
+  const denial = failure('copy-table');
+  assert.equal(controls['copy-table'].flow.permission, 'deny');
+  assert.equal(denial.proposal['text:notice'], '복사 거절');
+  assert.equal(denial.original.falseSuccess, false);
+  assert.equal(denial.proposal.falseSuccess, true);
+  assert.equal(failure('single').proposal['checked:first'], true);
+  assert.equal(failure('multiple').proposal['checked:first'], false);
+  assert.equal(failure('rating-read').proposal.focus, 'rating');
+  assert.equal(failure('rating-edit').proposal['text:result'], '1점');
+  assert.equal(failure('current').proposal['exists:previous'], true);
+  assert.equal(failure('history').proposal['text:missing'], '6월 2일 · 정상');
+  assert.equal(failure('plain').proposal['text:count'], '1/2');
+  assert.equal(failure('guidance').proposal['text:notice'], '한 개 더 선택하세요');
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 360, height: 760 } });
   page.setDefaultTimeout(2500);
   await page.goto(pathToFileURL(join(dir, 'behavior.html')).href);
-  await page.getByText('합계를 처음 값으로 고정', { exact: false }).first().click();
-  assert.match(await page.locator('details[open] .fault').innerText(), /첫 불일치.*첫 값 변경/);
+  await page.locator('summary').filter({hasText:'합계를 처음 값으로 고정'}).click();
+  assert.match(await page.locator('details[open] .fault').innerText(), /첫 불일치.*첫 값 변경.*결과 · 기준 34 → 설계안 30/s);
+  await page.locator('summary').filter({hasText:'거절 안내 직전에 성공 문구 노출'}).click();
+  assert.match(await page.locator('#fault-copy-table .fault').innerText(), /권한을 거절한 상태에서 Enter.*거절 전 성공 안내 · 기준 없음 → 설계안 있음/s);
+  await page.locator('#fault-copy-table').getByRole('link', {name:'정상 예제와 대조'}).click();
+  await page.locator('#normal-copy-table').waitFor({state:'visible'});
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.getByRole('link', { name: /복사 전후와 판정 근거/ }).click();
-  assert.match(await page.locator('#total').innerText(), /단정 4건 중 근거 부족 2건.*판단 가능 6건 중 보류 2건/);
+  assert.match(await page.locator('#total').innerText(), /단정 6건 중 근거 부족 2건.*판단 가능 8건 중 보류 2건.*같은 인용 재검토 1건/);
   assert.match(await page.locator('#findings').innerText(), /필수 근거 1.*원문.*무조건 재사용.*인용 누락/s);
+  await page.locator('#filter').selectOption('같은 인용 재검토');
+  assert.match(await page.locator('#findings').innerText(), /같은 구절을 1·2번에 인용/);
   await page.locator('#filter').selectOption('전후 비교');
   await page.locator('#after').click();
   assert.equal(await page.locator('#after').getAttribute('aria-pressed'), 'true');

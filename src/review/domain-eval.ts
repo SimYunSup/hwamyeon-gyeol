@@ -260,6 +260,21 @@ type Citation = { requirement: number; factId: number; quote: string; basis: str
 type Answer = { id: number; decision: keyof typeof decisions; reason: string;
   citations?: Citation[]; unanswered?: number[] };
 
+// A sentence can legitimately support more than one claim. Surface reused
+// evidence for review rather than treating it as independent corroboration.
+function repeatedRequirements(citations: Citation[] | undefined) {
+  if (!citations || citations.length < 2) return [];
+  const first = new Map<string, number>();
+  const repeated = new Set<number>();
+  for (const {stage = 'before', quote, requirement} of citations) {
+    const key = `${stage}:${quote.trim().replace(/\s+/g, ' ')}`;
+    const prior = first.get(key);
+    if (prior === undefined) first.set(key, requirement);
+    else if (prior !== requirement) repeated.add(prior).add(requirement);
+  }
+  return [...repeated].sort((a, b) => a - b);
+}
+
 export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedback?: unknown, mode: 'auto' | 'inspect' = 'auto') {
   const reference = feedback === undefined ? undefined : reviewedFacts(feedback, evidence);
   const boundaryRules = [
@@ -415,14 +430,16 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
       const cited = new Set(answer.citations?.map(c => c.requirement) ?? []);
       const missing = requiredEvidence.map((_, i) => i + 1).filter(n => !cited.has(n));
       const unjudged = !requiredEvidence.length;
+      const repeated = repeatedRequirements(answer.citations);
       const differs = finding.decision !== 'hold' && !accepted.includes(answer.decision);
       const decidable = !unjudged && !accepted.includes('hold') && !unresolved.length;
       const next = unjudged ? '근거 미검증'
         : answer.decision === 'hold'
           ? decidable ? '불필요한 보류 검토' : '보류 조건 확인'
           : missing.length || finding.decision === 'hold' ? '근거 없는 단정'
+          : repeated.length ? '같은 인용 재검토'
           : differs ? '경계 근거 대조' : '근거 인용 · 허용 범위 검토';
-      return { model, decision: answer.decision, reason: answer.reason, next, differs, decidable,
+      return { model, decision: answer.decision, reason: answer.reason, next, differs, decidable, repeated,
         citations: answer.citations ?? [], missing, unanswered: answer.unanswered ?? [],
         unjudged };
     });
@@ -437,6 +454,7 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
     claims:boundary.filter(b=>!b.unjudged && b.decision!=='hold').length,
     decidable:boundary.filter(b=>b.decidable).length,
     unsupported:boundary.filter(b=>b.next==='근거 없는 단정').length,
+    repeated:boundary.filter(b=>b.repeated.length).length,
     unnecessaryHolds:boundary.filter(b=>b.next==='불필요한 보류 검토').length,
     unresolved:checks?.reduce((n,c)=>n+c.boundary.filter(b=>c.unresolved.length || b.unanswered.length ||
       b.next==='보류 조건 확인').length,0) ?? 0,

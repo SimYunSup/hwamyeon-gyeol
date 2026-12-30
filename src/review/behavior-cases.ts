@@ -8,7 +8,8 @@ export type Action =
 export type Step = {label: string; action: Action; expect: Observation};
 
 export type Scenario = {
-  id: string;
+  id: 'linked' | 'total' | 'single' | 'multiple' | 'copy-command' | 'copy-table' |
+    'rating-read' | 'rating-edit' | 'current' | 'history' | 'plain' | 'guidance';
   pair: string;
   title: string;
   observed: string;
@@ -43,6 +44,7 @@ function copied(source: string, focus = '', notice = '', success = false): Obser
   return {
     focus, 'text:source': source, 'text:other': '다른 값', 'text:notice': notice,
     ...(success ? {clipboard: source} : {}),
+    ...(notice === '복사 거절' ? {falseSuccess: false} : {}),
   };
 }
 
@@ -88,7 +90,7 @@ function copyCase(id: 'copy-command' | 'copy-table', source: string): Scenario {
     ],
     denied: [
       step('복사 버튼에 키보드 초점', key('Tab'), copied(source, 'copy')),
-      step('키보드 복사 거절에는 성공 안내 없음', key('Enter'), copied(source, 'copy', '복사 거절')),
+      step('복사 권한을 거절한 상태에서 Enter', key('Enter'), copied(source, 'copy', '복사 거절')),
       step('거절 안내도 초점 이탈 시 소거', key('Tab'), copied(source, 'reset')),
       step('클릭으로 재거절 후 초기화할 상태 생성', click('copy'), copied(source, 'copy', '복사 거절')),
       step('거절 안내 초기화', click('reset'), copied(source, 'reset')),

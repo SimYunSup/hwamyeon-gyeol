@@ -3,17 +3,29 @@ import type { ComponentContract } from './component-contract.ts';
 import { previewProperties, type InputEffects, type PreviewProperty } from './input-checks.ts';
 import type { Snapshot } from './observe-screen.ts';
 
-export interface DesignReplay {
-  status: 'match' | 'mismatch' | 'invalid';
+export interface ReplayStep {
+  source: number;
+  control: 'number' | 'slider';
+  phase: 'edit' | 'again' | 'return' | 'beforeReset' | 'reset';
+  expected: number[];
+  changed: number[];
+  previews?: {target: number; expected: PreviewProperty[]; changed: PreviewProperty[]}[];
+  remaining?: number[];
   issue?: string;
-  steps: {
-    source: number;
-    control: 'number' | 'slider';
-    trial: number;
-    expected: number[];
-    changed: number[];
-    issue?: string;
-  }[];
+}
+
+export interface DesignReplay {
+  status: 'match' | 'partial' | 'mismatch' | 'invalid';
+  issue?: string;
+  steps: ReplayStep[];
+}
+
+export function replaySummary(designs: InputDesign[]) {
+  if (!designs.length) return '';
+  const counts = {match:0, partial:0, mismatch:0, invalid:0};
+  for (const {replay} of designs) counts[replay?.status ?? 'invalid']++;
+  return [`동작 대조 ${counts.match}/${designs.length} 일치`, counts.partial && `부분 일치 ${counts.partial}건`,
+    counts.mismatch && `불일치 ${counts.mismatch}건`, counts.invalid && `실행 무효 ${counts.invalid}건`].filter(Boolean).join(' · ');
 }
 
 export interface InputDesign extends Omit<ComponentContract, 'code'> {

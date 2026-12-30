@@ -1,7 +1,7 @@
 import type { inputComposition } from '../../system/input-composition.ts';
 import { contractHTML } from './component-contract.ts';
 import { exampleResult, type ExampleView } from './composition-example.ts';
-import { previewProperties } from './input-checks.ts';
+import { previewProperties, type PreviewProperty } from './input-checks.ts';
 import type { InputDesign } from './input-design.ts';
 
 export interface CompositionExample {
@@ -96,18 +96,21 @@ function usage(design: InputDesign, example: CompositionExample, source: string)
 
 function replayDetails({ replay, screen }: InputDesign) {
   if (!replay) return '';
-  const state = { match: '일치', mismatch: '불일치', invalid: '실행 무효' }[replay.status];
+  const state = { match: '일치', partial: '부분 일치', mismatch: '불일치', invalid: '실행 무효' }[replay.status];
+  const phases = { edit: '첫 편집', again: '연속 편집', return: '직접 복원', beforeReset: '다시 편집', reset: '초기화 버튼' };
   const positions = (ids: number[]) => ids.map(i => `${i + 1}번`).join(', ') || '없음';
-  const rows = replay.steps.map(step => {
-    const label = `${step.source + 1}번 ${step.control === 'slider' ? '슬라이더' : '숫자 입력'} · ${step.trial}차`;
+  const properties = (keys: PreviewProperty[]) => keys.map(k => previewProperties[k]).join('·') || '없음';
+  const rows = replay.steps.filter(step => step.issue || step.phase === 'reset').map(step => {
+    const label = `${step.source + 1}번 ${step.control === 'slider' ? '슬라이더' : '숫자 입력'}`;
     return `<li><a href="#input-effects-${screen}-${step.source}">${label}</a>
       <span>기록 ${positions(step.expected)} → 실행 ${positions(step.changed)}</span>
-      <b>${step.issue ?? '초점·초기화 일치'}</b></li>`;
+      ${step.previews?.map(p => `<span>${p.target + 1}번 미리보기 · ${properties(p.expected)} → ${properties(p.changed)}</span>`).join('') ?? ''}
+      <b>${step.issue ? `첫 불일치 · ${phases[step.phase]}${step.remaining ? ` · 남은 위치 ${positions(step.remaining)}` : ''}` : '초점·직접 복원·초기화 일치'}</b></li>`;
   });
   return `<details class="composition-replay" data-status="${replay.status}"${replay.status === 'match' ? '' : ' open'}>
-    <summary>설계안 동작 대조 · ${state}${rows.length ? ` · 조작 ${rows.length}회` : ''}</summary>
+    <summary>설계안 동작 대조 · ${state}${replay.steps.length ? ` · ${replay.steps.length}단계` : ''}</summary>
     ${replay.issue ? `<strong>${replay.issue}</strong>` : ''}
-    <p>내려받을 모듈에 예시 값을 넣고, 원본에 기록된 반응 방향과 비교했습니다. 초점과 초기화는 설계안에서 확인합니다. 원본 계산식과 미검사 동작은 비교하지 않습니다.</p>
+    ${replay.status === 'invalid' ? '' : '<p>예시 값을 연이어 바꾸고 직접 되돌린 뒤, 다시 편집해 초기화 버튼을 시험합니다. 원본에 기록된 반응 방향과 미리보기 속성을 대조하며 원본 계산식은 검증하지 않습니다.</p>'}
     ${rows.length ? `<ol>${rows.join('')}</ol>` : ''}</details>`;
 }
 
