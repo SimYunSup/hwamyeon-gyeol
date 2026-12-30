@@ -20,11 +20,11 @@ export interface Plan {
   count: number;
   direction: 'row' | 'column';
   measured: boolean;
-  recommended: Strategy;
-  reason: string;
+  recommended?: Strategy;
+  reason?: string;
   regions: Region[];
   groupKeys: Record<number, string[]>;
-  options: Partial<Record<Strategy, { api: string; usage: string; composition: string; bindings: string[] } | null>>;
+  options: Partial<Record<Strategy, { api: string; usage: string; composition: string; bindings: string[] }>>;
 }
 const components: Record<string, string> = {
   card: 'CardRow',
@@ -45,6 +45,9 @@ const definitions: Record<string, [string, string?]> = {
   actions: ['액션'],
   links: ['링크'],
   input: ['입력', '{ value: string; onChange: (value: string) => void }'],
+  slider: ['슬라이더', '{ label: string; min: number; max: number; step?: number | "any"; value: number; onChange: (value: number) => void }'],
+  spinbutton: ['숫자 조절', '{ label: string; min?: number; max?: number; step?: number | "any"; value: string; onChange: (draft: string) => void }'],
+  colorInput: ['색상 선택', '{ label: string; value: string; onChange: (color: string) => void }'],
   options: ['선택지', '{ value: string; options: readonly string[]; onChange: (value: string) => void }'],
   label: ['레이블', 'string'],
   heading: ['제목', 'string'],
@@ -63,9 +66,15 @@ function isIndicator(role: string) {
   return role === 'meter' || role === 'progress' || role === 'statusHistoryBar';
 }
 
+function isValueControl(role:string) {
+  return role === 'slider' || role === 'spinbutton' || role === 'colorInput';
+}
+
 function regionRole(roles: string[], trailing: boolean) {
   // Preserve a measured mixed region as one replaceable view, not a list of links.
   if (roles.some(isIndicator)) return roles.length === 1 ? roles[0] : 'visual';
+  const control = roles.findIndex(isValueControl);
+  if (control >= 0) return roles.every((role,i) => i === control || role === 'label') ? roles[control] : 'visual';
   if (
     roles.every((r) => ['checkbox', 'radio', 'toggle', 'label'].includes(r)) &&
     roles.some((r) => r !== 'label')
@@ -86,7 +95,7 @@ function regionRole(roles: string[], trailing: boolean) {
 
 // Earlier snapshots contain only ordered leaves. Infer a proposal, never claim a measured layout.
 function inferParts(parts: number[], roles: string[], card: boolean) {
-  if (card && !roles.some(isIndicator)) {
+  if (card && !roles.some(isIndicator) && !roles.some(isValueControl)) {
     let left = 0,
       right = parts.length;
     const chunks: number[][] = [];
@@ -103,7 +112,7 @@ function inferParts(parts: number[], roles: string[], card: boolean) {
   let last = '';
   for (const [i, id] of parts.entries()) {
     const key = regionRole([roles[i]], false);
-    if (key !== last || isIndicator(key)) chunks.push([]);
+    if (key !== last || isIndicator(key) || isValueControl(key)) chunks.push([]);
     chunks.at(-1)!.push(id);
     last = key;
   }
@@ -158,6 +167,12 @@ function controlView(roles: string[], onAction?: string) {
 >${label}</a>`;
 }
 
+function valueControlView(kind: string, data: string, value: string, change: string, attrs = '') {
+  const type = kind === 'slider' ? 'range' : kind === 'spinbutton' ? 'number' : 'color';
+  const bounds = type === 'color' ? '' : ` min={${data}.min} max={${data}.max} step={${data}.step}`;
+  return `<input${attrs} type="${type}" aria-label={${data}.label}${bounds} value={${value}} onChange={e => ${change}} />`;
+}
+
 function indicatorView(kind: string, data: string, attrs = '') {
   if (kind === 'statusHistoryBar')
     return `<div${attrs} role="group" aria-label={${data}.label} style={{ display: 'flex' }}>
@@ -187,7 +202,7 @@ function defaultPart(region: Region, layered: boolean) {
   const data = layered ? 'data' : `data.${key}`;
   const attrs = layered ? ' {...view}' : '';
   const value = layered ? 'value' : `state.${key}`;
-  const field = kind === 'selection' ? 'checked' : 'value';
+  const field = kind === 'selection' ? 'checked' : kind === 'slider' ? 'valueAsNumber' : 'value';
   const change = layered
     ? `onChange(e.currentTarget.${field})`
     : `update({ ...state, ${key}: e.currentTarget.${field} })`;
@@ -201,6 +216,19 @@ function defaultPart(region: Region, layered: boolean) {
     const type = roles.includes('radio') ? 'radio' : 'checkbox';
     const role = roles.includes('toggle') ? ' role="switch"' : '';
     body = `<label${attrs}>\n  <input type="${type}"${role} checked={${value}} onChange={e => ${change}} />\n  {${data}.label}\n</label>`;
+  } else if (isValueControl(kind)) {
+    if (kind === 'slider') {
+      dataType = '{ label: string; min: number; max: number; step?: number | "any" }';
+      initial = optional ? `data.${key}?.min ?? 0` : `data.${key}.min`;
+    } else if (kind === 'colorInput') {
+      dataType = '{ label: string; initialColor: string }';
+      initial = optional ? `data.${key}?.initialColor ?? ''` : `data.${key}.initialColor`;
+    } else {
+      // An empty number field is not zero. Leave validation and parsing to the consumer.
+      dataType = '{ label: string; min?: number; max?: number; step?: number | "any" }';
+      initial = `''`;
+    }
+    body = valueControlView(kind, data, value, change, attrs);
   } else if (kind === 'input' || kind === 'options') {
     const select = kind === 'options';
     dataType = select ? '{ label: string; options: readonly string[] }' : '{ label: string }';
@@ -246,7 +274,7 @@ function managedContract(name: string, parent: string | undefined, regions: Regi
   const setup: string[] = [];
   if (controls.length) {
     const state = controls.map(
-      ({ key }) => `  ${key}: ${regionKind(key) === 'selection' ? 'boolean' : 'string'};`,
+      ({ key }) => `  ${key}: ${regionKind(key) === 'selection' ? 'boolean' : regionKind(key) === 'slider' ? 'number' : 'string'};`,
     );
     api.push(`type ${name}State = {\n${state.join('\n')}\n};`);
     props.push(
@@ -356,6 +384,8 @@ function contract(name: string, parent: string | undefined, regions: Region[], s
     const field = `props.${key}`;
     const child = slot || kind === 'visual'
       ? `{${field}}`
+      : isValueControl(kind)
+        ? valueControlView(kind, field, `${field}.value`, `${field}.onChange(e.currentTarget.${kind === 'slider' ? 'valueAsNumber' : 'value'})`)
       : isIndicator(kind)
         ? indicatorView(kind, field)
         : isCollection(kind)
@@ -386,7 +416,7 @@ ${indent(children.join('\n'), 6)}
     </${tag}>
   );
 }`;
-  } else if (isIndicator(regions[0].key)) {
+  } else if (isIndicator(regions[0].key) || isValueControl(regions[0].key)) {
     composition = `function ${name}(props: ${name}Props) {
   return (
 ${indent(children[0], 4)}
@@ -406,7 +436,8 @@ ${indent(controlView(regions[0].roles), 4)}
 export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] {
   const { variants, groups } = snapshot;
   return candidates.map((candidate) => {
-    const verified = !!candidate.guardrail?.contract;
+    const rule = candidate.guardrail;
+    const canDesign = rule?.contract && !rule.allowed.includes('reuse') && !rule.allowed.includes('compose');
     const observations = candidate.groups.map((i) => groups[i]);
     const first = observations[0];
     const primitive = !first;
@@ -439,7 +470,7 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
       if (keys) groupKeys[candidate.groups[index]] = keys;
       const roles = group.parts.map((id) => (primitive ? role : variants[id].role));
       const collection = !primitive && !group.regions && ['LinkMenu', 'Navigation', 'TabList'].includes(name) &&
-        !roles.some(isIndicator);
+        !roles.some(isIndicator) && !roles.some(isValueControl);
       const chunks =
         primitive || collection
           ? [group.parts]
@@ -457,7 +488,7 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
         const lastMain = chunks.length - 1 - (group.regions?.at(-1)?.below ? 1 : 0);
         const key = collection
           ? 'items'
-          : group.regions?.[i]?.below && !childRoles.some(isIndicator)
+          : group.regions?.[i]?.below && !childRoles.some(isIndicator) && !childRoles.some(isValueControl)
             ? 'supplement'
             : primitive && Object.hasOwn(definitions, role)
               ? role
@@ -503,48 +534,32 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
       const kind = regionKind(r.key);
       if (kind === 'links' && r.roles.includes('button'))
         r.label = (r.roles.includes('link') ? '버튼과 링크' : '버튼') + r.key.slice(kind.length);
-      if (!verified) return r;
+      if (!canDesign) return r;
       const dataType = definitions[kind][1] ?? controlType(r.roles, isCollection(kind) ? 'collection' : 'primitive');
       return { ...r, dataType };
     });
-    const changed = list.filter((r) => r.variable);
-    const stable = list.filter((r) => !r.variable);
-    const recommended: Strategy = primitive
-      ? 'primitive'
-      : !changed.length
-        ? 'composite'
-        : stable.length
-          ? 'hybrid'
-          : 'slot';
-    const variableNames = changed.map((r) => r.label).join('·');
-    const reason = !verified
-      ? '구조 관찰만 확인했습니다. 동작 API는 제안하지 않습니다.'
-      : primitive
-      ? isIndicator(role) ? '표시할 측정값이나 이력을 props로 받습니다.' : '독립 요소입니다. 값과 이벤트를 props로 받습니다.'
-      : recommended === 'composite'
-        ? candidate.count === 1
-          ? '한 번만 관찰했습니다. 우선 내부 조합으로 두고 교체 요구가 생기면 슬롯을 엽니다.'
-          : '영역 안의 역할 순서가 일정합니다. 값과 개수 차이는 props로 처리합니다.'
-        : recommended === 'slot'
-          ? `${variableNames}의 자식 구성이 달라집니다. 외부에서 내용을 채우고 배치만 공통화합니다.`
-          : `역할 순서가 일정한 영역(${stable.map((r) => r.label).join(' · ')})은 내부에서 조합합니다. ${changed.map((r) => `${r.label}(${r.shapes}가지 구조)`).join(' · ')}만 슬롯으로 받습니다.`;
-    const options: Plan['options'] = {};
+    const plan: Plan = {
+      name, parent, count: candidate.count, direction, measured,
+      regions: list, groupKeys, options: {},
+    };
+    if (!canDesign) return plan;
     const strategies: Strategy[] = primitive ? ['primitive'] : ['composite', 'slot'];
     if (list.length > 1) strategies.push('hybrid');
-    if (!primitive || ['input', 'options', 'selection'].includes(list[0].key))
+    if (!primitive || isValueControl(list[0].key) || ['input', 'options', 'selection'].includes(list[0].key))
       strategies.push('managed', 'layered');
-    for (const strategy of strategies) options[strategy] = verified ? contract(name, parent, list, strategy) : null;
-    return {
-      name,
-      parent,
-      count: candidate.count,
-      direction,
-      measured,
-      recommended,
-      reason,
-      regions: list,
-      groupKeys,
-      options,
-    };
+    for (const strategy of strategies) plan.options[strategy] = contract(name, parent, list, strategy);
+
+    // Alternatives for a deliberate local design are not recommendations.
+    // Repetition in a single task cannot establish a shared implementation.
+    if (primitive || !measured || !rule.allowed.includes('extract')) return plan;
+    const changed = list.filter(r => r.variable);
+    const stable = list.filter(r => !r.variable);
+    plan.recommended = !changed.length ? 'composite' : stable.length ? 'hybrid' : 'slot';
+    plan.reason = !changed.length
+      ? '독립 사용처에서 영역의 역할 순서가 같습니다. 값과 개수 차이만 입력으로 받습니다.'
+      : !stable.length
+        ? `${changed.map(r=>r.label).join('·')}의 자식 구성이 달라집니다. 외부에서 내용을 채우고 배치만 공통화합니다.`
+        : `역할 순서가 일정한 영역(${stable.map(r=>r.label).join(' · ')})은 내부에서 조합하고 ${changed.map(r=>r.label).join(' · ')}만 슬롯으로 받습니다.`;
+    return plan;
   });
 }

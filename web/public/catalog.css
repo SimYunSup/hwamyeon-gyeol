@@ -60,6 +60,12 @@ gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
 .spec-sources {display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-weight:650;font-size:13px}
 .spec-view {order:-1;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:180px;padding:20px;border:1px solid var(--gyol-line);border-radius:var(--radius);background:var(--gyol-paper)}
 .spec-view>* {min-width:0}
+.spec:has(.component-api) {grid-column:1/-1;max-width:100%;border-top:1px solid var(--gyol-line)}
+.spec:has(.component-api) h3 {font-size:22px}
+.spec .component-api {margin-top:15px}
+.spec .api-stage .spec-view {padding:0;border:0;background:transparent}
+#button .api-demo-code {grid-template-columns:minmax(0,1fr)}
+#button .api-demo-code>* {grid-area:auto}
 .spec-view:has(>:nth-child(2)) {gap:18px}
 /* Inline-size containment belongs on the cell: a fit-content query container
    measures its own contents as zero, forcing short labels to wrap per glyph. */

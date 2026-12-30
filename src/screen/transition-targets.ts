@@ -10,7 +10,7 @@ export interface TransitionTarget {
 
 // Serialized into the browser. Report structure and dimensions, never copy page text.
 // These are places to inspect in the full viewport, not reusable component nominations.
-export function transitionTargets(): TransitionTarget[] {
+export function transitionTargets(scope?: Element): TransitionTarget[] {
   const found: TransitionTarget[] = [];
   // Search each physical DOM tree separately. A slot's assigned elements are
   // already in the tree that declares them, not children of the slot.
@@ -32,11 +32,17 @@ export function transitionTargets(): TransitionTarget[] {
   const page = document.scrollingElement ?? document.documentElement;
   const bounds = { left: -scrollX, top: -scrollY, right: page.scrollWidth - scrollX, bottom: page.scrollHeight - scrollY };
   const clips = new WeakMap<Element, typeof bounds | null>();
+  function inheritedBounds(el:Element) {
+    const frame = clip(renderedParent(el));
+    if (frame && frame !== bounds && el instanceof HTMLElement && el.offsetParent === null &&
+        (getComputedStyle(el).position === 'fixed' || el.matches(':modal,:popover-open'))) return bounds;
+    return frame;
+  }
   function clip(el: Element | null): typeof bounds | null {
     if (!el || el === page || el === document.documentElement) return bounds;
     const cached = clips.get(el);
     if (cached !== undefined) return cached;
-    let frame = el.matches('[hidden],[aria-hidden="true" i]') ? null : clip(renderedParent(el));
+    let frame = el.matches('[hidden],[aria-hidden="true" i]') ? null : inheritedBounds(el);
     if (frame) {
       const { display, overflowX, overflowY } = getComputedStyle(el);
       const horizontal = overflowX !== 'visible', vertical = overflowY !== 'visible';
@@ -55,11 +61,16 @@ export function transitionTargets(): TransitionTarget[] {
     return frame;
   }
   function frameFor(el: Element) {
+    if (scope && !scope.contains(el)) {
+      let parent = renderedParent(el);
+      while (parent && parent !== scope) parent = renderedParent(parent);
+      if (!parent) return;
+    }
     const rect = el.getBoundingClientRect();
     if (rect.width <= 2 || rect.height <= 2 || rect.bottom <= 0 || rect.top >= innerHeight ||
         rect.right <= 0 || rect.left >= innerWidth || el.matches('[hidden],[aria-hidden="true" i]') ||
         !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return;
-    const frame = clip(renderedParent(el));
+    const frame = inheritedBounds(el);
     if (!frame) return;
     const left = Math.max(frame.left, rect.left), top = Math.max(frame.top, rect.top);
     const right = Math.min(frame.right, rect.right), bottom = Math.min(frame.bottom, rect.bottom);

@@ -79,6 +79,75 @@ test('공개 보고서는 단색 이력·측정·진행 막대를 따로 세고 
   assert.doesNotMatch(JSON.stringify(study) + report, /비공개|화살표|Private|secret@|민감한|2026-12-12|0\.3827|72\.18|0\.3321/);
 });
 
+test('공개 보고서는 열린 모달 뒤의 표와 전환 후보를 세지 않고 제한 사실만 고정 문구로 알린다', async t => {
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true,javaScriptEnabled:false});
+  await page.setContent(`<table><tr><td>숨김 1</td><td>3,000원</td></tr><tr><td>숨김 2</td><td>9,000원</td></tr></table>
+    <div role="dialog" aria-modal="true" style="position:fixed;inset:0;background:white"><button>비공개 조작</button></div>`);
+  const study=await studyPage(page);
+  assert.equal(study.limit,'dialog');
+  assert(!study.roles.some(item=>item.role==='table'));
+  assert(!study.targets.some(target=>target.kind==='comparison'));
+  const report=reportView(study);
+  assert.match(report,/열린 대화상자만 확인/);
+  assert.doesNotMatch(report+JSON.stringify(study),/숨김|비공개 조작|3,000원/);
+});
+
+test('다단계 양식은 현재 번호와 전체 수만 공개하며 별도 수치·숨은 단계·다른 제목은 근거로 삼지 않는다',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true,javaScriptEnabled:false});
+  const nav='<ol><li>도착</li><li><button aria-current="step">02 비공개 단계</button></li><li>완료</li></ol>';
+  const panel='<div><p><span>분류</span><span>02 / 03</span></p><div aria-hidden="true"><span></span></div><h2>비공개 단계</h2><input></div>';
+  for (const content of [panel,'<form><progress max="3" value="2"></progress><input></form>']) {
+    await page.setContent(`<main>${nav}${content}</main>`);
+    const study=await studyPage(page);
+    assert.deepEqual(study.limit,{step:2,total:3});
+    assert.match(reportView(study),/양식 3단계 중 2단계만 확인/);
+    assert.doesNotMatch(JSON.stringify(study)+reportView(study),/비공개 단계|도착|02 \/ 03/);
+  }
+  for (const content of [panel.replace('02 / 03','01 / 03'),panel.replace('비공개 단계','다른 제목'),
+      panel.replace('<input>','<input hidden>'),panel.replace('<span>02','<span hidden>02'),
+      '<form><progress max="100" value="2"></progress></form>']) {
+    await page.setContent(`<main>${nav}${content}</main>`);
+    assert.equal((await studyPage(page)).limit,undefined);
+  }
+});
+
+test('라벨로 보이는 선택지와 범위 입력을 원래 역할로 집계하고 설정값과 설명은 내보내지 않는다', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ offline:true });
+  await page.setContent(`<input id="private" type="checkbox" style="opacity:0"><label for="private">비공개 선택</label>
+    <input type="range" max="84591" value="76041"><div role="slider" aria-valuenow="42971" style="height:18px"></div>`);
+  const study = await studyPage(page);
+  const report = reportView(study);
+  assert.equal(study.roles.find(row => row.role === 'checkbox')?.count, 1);
+  assert.match(report, /<th scope="row">슬라이더<\/th><td>2<\/td>/);
+  assert(!study.roles.some(row => row.role === 'input'));
+  assert.doesNotMatch(JSON.stringify(study)+report, /비공개|84591|76041|42971|private/);
+});
+
+test('동의창은 스크롤을 막고 본문을 가릴 때만 제한으로 남긴다. 색상·숫자 입력값은 내보내지 않는다', async t => {
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true});
+  const fields='<input type="color" value="#a0214f"><input type="number" value="54827">';
+  const banner='<h2>Your cookie settings</h2><button>선택 A</button><button>선택 B</button>';
+  await page.setContent(`${fields}<div style="position:fixed;bottom:0">${banner}</div>`);
+  const visible=await studyPage(page);
+  assert.equal(visible.limit,undefined);
+  assert.match(reportView(visible),/색상 선택/);
+  assert.match(reportView(visible),/숫자 조절/);
+  assert.doesNotMatch(JSON.stringify(visible)+reportView(visible),/a0214f|54827/);
+  await page.setContent(`<style>body{overflow:hidden}</style>${fields}
+    <div style="position:fixed;inset:0;background:rgba(0,0,0,.7)">${banner}</div>`);
+  const covered=await studyPage(page);
+  assert.equal(covered.limit,'overlay');
+  assert(!covered.roles.some(item=>['spinbutton','colorInput'].includes(item.role)));
+  assert.match(reportView(covered),/본문을 가리는 안내창만 확인/);
+});
 test('공개 분석에는 관찰한 표의 변형과 개수만 포함하고 캡처·행 내용은 남기지 않는다', async t => {
   const browser=await chromium.launch();
   t.after(()=>browser.close());
@@ -102,6 +171,7 @@ test('선택 지도·체크 카드·아바타와 두 종류의 메뉴를 구별�
     <img width="80" height="80" alt="비공개 기사 사진" src="data:image/svg+xml,%3Csvg/%3E">
     <img width="80" height="80" style="border-radius:50%" alt="도서 표지" src="data:image/svg+xml,%3Csvg/%3E">
     <label style="display:block" class="card"><input type="checkbox" checked><b>비공개 제목</b><span>곡별 조건</span></label>
+    <label style="display:flex;border:1px solid;padding:12px"><input type="radio" checked>비공개 선택</label>
     <svg role="radiogroup" aria-label="지역 선택" width="164" height="60">
       <rect role="radio" x="0" width="60" height="60" aria-label="비공개 지역1" aria-checked="true"/>
       <rect role="radio" x="79" width="60" height="60" aria-label="비공개 지역2" aria-checked="false"/>
@@ -109,12 +179,28 @@ test('선택 지도·체크 카드·아바타와 두 종류의 메뉴를 구별�
   const study=await studyPage(page);
   assert.deepEqual(study.navigation,{included:1,excluded:1});
   assert.deepEqual(study.pieces?.map(p=>[p.kind,p.variant,p.count]).sort(),[
-    ['avatar','portrait',1],['cardCheckbox','checked',1],['regionMap','regions',1],
+    ['avatar','portrait',1],['cardCheckbox','checked',1],['cardRadio','checked',1],['regionMap','regions',1],
   ]);
   const html=reportView(study);
-  assert.match(html,/아바타.*프로필/);assert.match(html,/체크 카드.*선택/);assert.match(html,/지역 선택 지도.*조작 영역/);
+  assert.match(html,/아바타.*프로필/);assert.match(html,/카드형 체크박스.*선택/);assert.match(html,/카드형 라디오.*선택/);
+  assert.match(html,/지역 선택 지도.*조작 영역/);
   assert.match(html,/내비게이션.*1곳은 하위 링크.*1곳은 하위 목록/);
   assert.doesNotMatch(JSON.stringify(study)+html,/비공개|곡별 조건|#secret|data:image|aria-checked|\"box\"/);
+});
+
+test('상태 배너와 편집 도구는 이름·치수·URL 없이 고정 역할과 변형만 공개한다',async t=>{
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true,javaScriptEnabled:false});
+  await page.setContent(`<!doctype html>
+    <aside role="note" style="padding:12px;background:#def"><strong>점검 중</strong>
+      <p>사내 자료만 읽을 수 있습니다</p><a href="/other-account">포털로</a></aside>
+    <label>비공개 강도<input type="range" value="64"><input type="number" min="0" max="100" value="64"></label>
+    <div style="padding:12px">1.2 MB · 43% 감소 <a href="blob:hidden" download="hidden.jpg">저장</a></div>`);
+  const summary=await studyPage(page);
+  assert.deepEqual(summary.pieces?.map(p=>`${p.kind}/${p.variant}`).sort(),['exportResult/download','sliderInput/paired','statusBanner/link']);
+  const html=reportView(summary);
+  assert.match(html,/상태 안내 배너/);
+  assert.doesNotMatch(JSON.stringify(summary)+html,/사내 자료|비공개 강도|점검 중|포털로|other-account|hidden\\.jpg|1\\.2 MB|\"box\"/);
 });
 
 test('페이지가 브라우저 API를 변조해도 공개 값에 임의 문자열을 넣을 수 없다', async (t) => {

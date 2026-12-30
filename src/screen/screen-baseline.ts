@@ -6,7 +6,7 @@ import { componentSources } from '../../system/observations.ts';
 const family = new Map(Object.entries({
   button:'Button', badge:'Badge', link:'Link', input:'Text input', checkbox:'Checkbox',
   radio:'Radio button', select:'Select', textarea:'Textarea', toggle:'Switch', summary:'Disclosure',
-  tab:'Tabs', dialog:'Dialog', table:'Table',
+  tab:'Tabs', dialog:'Dialog', table:'Table', slider:'Slider', spinbutton:'SpinButton',colorInput:'ColorInput',
   meter:'Meter', progress:'ProgressBar', statusHistoryBar:'StatusHistoryBar',
 }));
 
@@ -135,6 +135,7 @@ export function currentSystem(
     observed[piece.screen??0].components.add(code);
   }
   const sources = componentSources(observed.map(({source,components})=>({source,components:[...components]})));
-  return { project: snapshot.project, screens, survey: snapshot.survey, captures, radii, repeated, singleSource, sources, visualGroups: visualGroups(snapshot) };
+  return { project: snapshot.project, screens, survey: snapshot.survey, surfaceLimits: snapshot.surfaceLimits,
+    inputProbes:snapshot.inputProbes, captures, radii, repeated, singleSource, sources, visualGroups: visualGroups(snapshot) };
 }
 export type CurrentSystem = ReturnType<typeof currentSystem>;

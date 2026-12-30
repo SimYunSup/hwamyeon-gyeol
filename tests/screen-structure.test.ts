@@ -82,7 +82,7 @@ test('한 스타일을 공유해도 이동과 스크립트 실행을 구별하�
       },
     ],
   }).plans[0];
-  assert.equal(plan.recommended, 'composite');
+  assert.equal(plan.recommended, undefined);
   for (const mode of ['composite', 'managed', 'layered'] as const) {
     const { api, composition } = plan.options[mode]!;
     assert.match(api, /kind: 'link'; href: string/);
@@ -129,7 +129,7 @@ test('실행 전용 목록은 주소 없이 버튼으로 동작하고 이동 목
     ...capture,
     groups: [{ ...menu, links: [evidence(0, 'internal'), evidence(1, 'command')] }],
   }).plans;
-  assert.equal(both.recommended, 'composite');
+  assert.equal(both.recommended, undefined);
   assert.match(both.options.managed!.api, /kind: 'action'/);
   assert.match(both.options.managed!.api, /kind: 'link'/);
 });
@@ -171,7 +171,7 @@ test('링크 스타일에서 꺼낸 실행 후보는 Button으로, 이동 후보
   assert.match(link.composition, /<a\s+href=/);
 });
 
-test('한 행의 변하는 본문만 슬롯으로 권고하고 액션 개수와 스타일은 props에 남긴다', () => {
+test('같은 화면의 반복은 추천 없이 직접 고른 방식에서만 본문을 슬롯으로 바꾼다', () => {
   const plan = compileScreen(capture).plans[0];
   assert.equal(plan.parent, 'CardList');
   assert.equal(plan.name, 'CardRow');
@@ -185,7 +185,7 @@ test('한 행의 변하는 본문만 슬롯으로 권고하고 액션 개수와 
       ['actions', 8, 1],
     ],
   );
-  assert.equal(plan.recommended, 'hybrid');
+  assert.equal(plan.recommended, undefined);
   assert.deepEqual(plan.options.hybrid?.bindings, ['fixed', 'fixed', 'slot', 'fixed']);
   assert.match(plan.options.hybrid!.api, /content: ReactNode/);
   assert.match(plan.options.hybrid!.composition, /\{props.content\}/);
@@ -210,7 +210,7 @@ test('실측 영역 키는 빈도순 정렬이나 중간 생략, 같은 역할�
 test('완성형은 행 데이터를 받고 기본 선택 상태를 관리하되 외부 제어 시 자체 상태를 덮어쓰지 않는다', () => {
   const plan = compileScreen(capture).plans[0];
   const managed = plan.options.managed!;
-  assert.equal(plan.recommended, 'hybrid');
+  assert.equal(plan.recommended, undefined);
   assert.deepEqual(managed.bindings, ['managed', 'managed', 'managed', 'managed']);
   assert.match(managed.api, /data: CardRowData/);
   assert.match(managed.api, /defaultState\?: Partial<CardRowState>/);
@@ -237,6 +237,33 @@ test('단계별 계약은 동일한 행의 기본 렌더링과 본문 속성 변
   assert.match(examples[2], /slots=\{\{ content: CustomContent/);
 });
 
+test('검증된 슬라이더는 단독·내부 상태·교체형 제안 모두 숫자 범위와 숫자 이벤트를 전달한다', () => {
+  const [plan] = compileScreen({ ...capture, variants: [{ role: 'slider', count: 1, style: { color: 'teal' } }], groups: [] }).plans;
+  for (const mode of ['primitive', 'managed', 'layered'] as const) {
+    const proposal = plan.options[mode]!;
+    assert.match(proposal.api, /min: number; max: number; step\?: number/);
+    assert.match(proposal.api, mode === 'primitive' ? /onChange: \(value: number\)/ : /slider: number;/);
+    assert.match(proposal.composition, /type="range" aria-label=.*min=.*max=.*step=.*value=/);
+    assert.match(proposal.composition, /e\.currentTarget\.valueAsNumber/);
+    assert.doesNotMatch(proposal.composition, /<a |onPress|checked=/);
+  }
+});
+
+test('숫자 칸과 색상 선택기는 문자열 상태를 유지하고 숫자 칸을 지웠다고 0을 저장하지 않는다', () => {
+  for (const [role, type] of [['spinbutton','number'],['colorInput','color']]) {
+    const [plan]=compileScreen({...capture,groups:[],variants:[{role,count:1,style:{color:'red'}}]}).plans;
+    for(const mode of ['primitive','managed','layered'] as const) {
+      const {composition,api}=plan.options[mode]!;
+      assert.match(composition,new RegExp(`type="${type}" aria-label=`));
+      assert.match(composition,/e\.currentTarget\.value\b/);
+      assert.doesNotMatch(composition,/valueAsNumber|parseInt|Number\(/);
+      assert.match(api,mode==='primitive' ? /value: string/ : new RegExp(`${role}: string;`));
+      if(type==='number')assert.match(composition,/min=.*max=.*step=/);
+      else assert.doesNotMatch(composition,/min=|max=|step=/);
+    }
+  }
+});
+
 test('입력 단독 후보도 상태를 관리하고 정적 목록에는 불필요한 상태를 추가하지 않는다', () => {
   const [menu, input] = compileScreen({
     ...capture,
@@ -245,7 +272,7 @@ test('입력 단독 후보도 상태를 관리하고 정적 목록에는 불필�
   }).plans.filter((p) => p.name === 'LinkMenu' || p.name === 'Input');
   assert.doesNotMatch(menu.options.managed!.api, /useState|onStateChange/);
   assert.match(menu.options.managed!.composition, /data.items.map/);
-  assert.equal(input.recommended, 'primitive');
+  assert.equal(input.recommended, undefined);
   assert.deepEqual(input.groupKeys, {});
   assert.match(input.options.managed!.composition, /input: e.currentTarget.value/);
   assert.match(input.options.layered!.composition, /props.slots\?\.input \?\? defaults.input/);
@@ -253,7 +280,7 @@ test('입력 단독 후보도 상태를 관리하고 정적 목록에는 불필�
 
 test('한 번 생략된 영역은 선택 입력으로 남기며 스타일만 달라져도 슬롯을 강제하지 않는다', () => {
   const plan = compileScreen({ ...capture, groups: [fixed, row([[0], [2, 3], [5]], 3)] }).plans[0];
-  assert.equal(plan.recommended, 'composite');
+  assert.equal(plan.recommended, undefined);
   assert.match(plan.options.composite!.api, /media\?:/);
   assert.equal(plan.regions.find((r) => r.key === 'media')?.observed, 5);
 });

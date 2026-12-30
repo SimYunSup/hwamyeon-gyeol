@@ -1,9 +1,40 @@
 import { tabTarget } from './tab-target.ts';
+export { cardCheckbox, cardRadio } from './card-choice.ts';
+export type { CardCheckboxProps, CardRadioProps } from './card-choice-props.ts';
+export { dimensionInput, sliderInput } from './number-inputs.ts';
+export type { DimensionInputProps, SliderInputProps } from './number-inputs.ts';
 
 export type ButtonVariant = 'primary' | 'outline' | 'soft' | 'ghost' | 'danger';
 export const buttonSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
 export type Size = (typeof buttonSizes)[number];
 export type Tone = 'brand' | 'success' | 'danger' | 'neutral' | 'attention';
+export interface StatusBannerProps {
+  title: string;
+  description: string;
+  action: HTMLAnchorElement | HTMLButtonElement;
+}
+
+/** Static context with one separate, native link or button. */
+export function statusBanner({title, description, action}: StatusBannerProps): HTMLElement {
+  const root = document.createElement('div');
+  root.className = 'ds-status-banner';
+  root.setAttribute('role', 'note');
+  const inner = document.createElement('div');
+  inner.className = 'ds-status-banner__inner';
+  const message = document.createElement('div');
+  message.className = 'ds-status-banner__message';
+  const heading = document.createElement('strong');
+  heading.className = 'ds-status-banner__title';
+  heading.textContent = title;
+  const body = document.createElement('span');
+  body.className = 'ds-status-banner__description';
+  body.textContent = description;
+  message.append(heading, body);
+  action.classList.add('ds-status-banner__action');
+  inner.append(message, action);
+  root.append(inner);
+  return root;
+}
 export interface ButtonOptions {
   icon?: Element;
   iconOnly?: boolean;

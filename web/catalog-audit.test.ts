@@ -40,6 +40,8 @@ test('카탈로그는 단일 역할만 허용하고 실제 화면은 미리보�
     example('Switch','<label><input type="checkbox" role="switch" checked>배송비 포함</label>')),[]);
   const portrait='<img width="64" height="64" alt="기사 사진">';
   const selectable='<label><input type="checkbox"><b>피아노</b><span>1,500원</span></label>';
+  const scale='<fieldset><legend>규모</legend><label><input name="size" type="radio">작음</label><label><input name="size" type="radio">큼</label></fieldset>';
+  assert.deepEqual(await inspect(example('CardRadio',scale)),[]);
   const regions=`<svg role="radiogroup" aria-label="지역 선택">
     <rect x="0" width="24" height="24" role="radio" aria-label="서울" aria-checked="true" tabindex="0"/>
     <rect x="30" width="24" height="24" role="radio" aria-label="부산" aria-checked="false" tabindex="-1"/></svg>`;
@@ -60,6 +62,9 @@ test('카탈로그는 단일 역할만 허용하고 실제 화면은 미리보�
     example('RegionMap',regions.replace('aria-checked="false"','aria-checked="true"')),
     example('CardCheckbox','<article>피아노 1,500원</article>'),
     example('CardCheckbox',selectable+selectable),
+    example('CardRadio',selectable),
+    example('CardCheckbox',scale),
+    example('CardRadio',scale.replace('큼','큼<a href="/detail">설명</a>')),
     example('Card',selectable),
     example('Navigation','<nav><a href="/list" aria-current="page">목록</a><a href="/about">소개</a></nav>'),
     example('InPageNavigation',tab+panel),

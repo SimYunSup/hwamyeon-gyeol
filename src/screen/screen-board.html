@@ -3,29 +3,30 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>화면 구성 검토</title>
+    <title>컴포넌트와 사용 근거 · 화면결</title>
+    <!-- brand-style -->
     <!-- workspace -->
   </head>
   <body>
     <main>
       <header class="topbar">
         <div class="brand">
-          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#ff6b72" d="M1 4h13v13H1z" />
-            <circle fill="#fbb83d" cx="22" cy="10" r="9" />
-            <path fill="#6755ef" d="M1 18 16 9l15 9-15 11z" />
-            <path fill="#ab87ff" d="m16 9 15 9-15 1z" /></svg
-          >화면결
+          <span class="wordmark"><!-- wordmark --></span>
+          <span id="project"></span>
         </div>
-        <div class="crumb"><span id="project"></span></div>
         <div class="board-mode" role="group" aria-label="검토 작업">
-          <button id="browseMode">구성 목록</button><button id="researchMode" hidden>UX 근거</button><button id="reviewMode">후보 검토</button>
+          <button id="browseMode">컴포넌트</button><button id="researchMode" hidden>UX 근거</button><button id="reviewMode">승인 관리</button>
         </div>
         <div class="row file-actions">
           <input type="file" hidden id="import" accept=".json" />
-          <button id="load">불러오기</button><button id="save">검토 JSON</button>
-          <button class="primary" id="export">
-            <svg viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4" /></svg>승인 CSS
+          <button id="load" aria-label="불러오기" title="검토 기록 불러오기">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15V4h6l2 2h7v3M2 16l2-7h14l-2 7z"/></svg><span>불러오기</span>
+          </button>
+          <button id="save" aria-label="검토 JSON" title="검토 JSON 저장">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h11l3 3v11H3zM6 3v5h7V3M6 17v-6h8v6"/></svg><span>검토 JSON</span>
+          </button>
+          <button class="primary" id="export" title="승인한 스타일만 CSS로 저장">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>승인 CSS
           </button>
         </div>
       </header>
@@ -38,43 +39,74 @@
         <p>원본에서 찾은 구성과 관련된 질문입니다. 연구는 적용 범위를 살피고, 다른 제품은 작업 방식만 참고하세요. 어떤 결과가 나오면 시안을 버릴지 정한 뒤 직접 조작해 보세요.</p>
         <div id="researchList"></div>
       </section>
-      <section id="inventory" aria-label="화면 구성 목록" hidden>
-        <aside class="inventory-rail">
-          <input id="inventorySearch" type="search" aria-label="구성·변형 찾기" placeholder="구성·변형 찾기">
-          <button id="inventoryAll">전체 보기</button>
-          <nav id="inventoryNav" aria-label="용도별 구성"></nav>
-        </aside>
-        <div class="inventory-body">
-          <div class="page-title">
-            <div><h1>화면 구성 목록</h1><p id="inventoryCount" role="status"></p></div>
-            <div class="row">
-              <a href="#tokenPanel">공통 토큰</a>
-              <select id="inventorySource" aria-label="표본 출처"><option value="">모든 화면</option></select>
-            </div>
+      <section id="inventory" aria-labelledby="inventoryTitleMain" hidden>
+        <div class="page-title">
+          <div class="inventory-heading">
+            <h1 id="inventoryTitleMain">컴포넌트</h1>
+            <p id="inventoryCount" role="status"></p>
           </div>
-          <!-- capture-mode -->
-          <p id="inventoryNavigation" hidden></p>
-          <div id="inventoryGrid"></div>
-          <p id="inventoryEmpty" hidden>조건에 맞는 구성이 없습니다.</p>
+          <div class="row">
+            <select id="inventorySource" aria-label="표본 출처"><option value="">모든 화면</option></select>
+            <a id="seeOriginals" href="#observations">원본 표본 ↓</a>
+            <a href="#tokenPanel">공통 토큰 <span aria-hidden="true">↓</span></a>
+          </div>
         </div>
+        <!-- capture-mode -->
+        <div class="inventory-tools">
+          <nav id="inventoryNav" aria-label="용도별 구성">
+            <button id="inventoryAll">전체 보기 <b></b></button>
+          </nav>
+          <label class="search">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><path d="m12 12 5 5"/></svg>
+            <input id="inventorySearch" type="search" aria-label="구성·변형 찾기" placeholder="구성, 변형, 관계 검색">
+          </label>
+        </div>
+        <div id="inventoryKinds" role="group" aria-label="구성 유형" hidden></div>
+        <!-- implementations -->
+        <div id="componentPanel" hidden>
+          <nav id="componentList" aria-label="구현된 컴포넌트"></nav>
+          <select id="componentSelect" aria-label="컴포넌트 선택"></select>
+          <article aria-labelledby="componentTitle">
+            <header class="component-heading">
+              <h2 id="componentTitle"></h2><span id="componentCaption"></span>
+              <button id="componentSamples" aria-haspopup="dialog"></button>
+            </header>
+            <div id="componentSheet"></div>
+            <div id="componentEvidence"></div>
+          </article>
+        </div>
+        <!-- input-checks -->
+        <h2 id="observations" tabindex="-1">원본 표본</h2>
+        <div id="inventoryContext">
+          <!-- discovery -->
+        </div>
+        <p id="inventoryNavigation" hidden></p>
+        <div id="inventoryGrid"></div>
+        <p id="inventoryEmpty" hidden>조건에 맞는 구성이 없습니다.</p>
         <template id="inventoryCard">
           <button class="inventory-card" type="button" aria-haspopup="dialog">
+            <span class="inventory-name"><strong></strong><span class="inventory-variants"></span></span>
             <span class="inventory-thumb"></span>
-            <span class="inventory-name"><strong></strong><small></small></span>
-            <span class="inventory-variants"></span>
+            <span class="inventory-info"><span class="inventory-basis"></span><small></small></span>
+            <svg class="view-original" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>
           </button>
         </template>
         <dialog id="inventoryDetail" aria-labelledby="inventoryTitle">
           <div class="page-title">
             <div><small id="inventoryType"></small><h2 id="inventoryTitle"></h2></div>
-            <button id="inventoryClose" autofocus>닫기</button>
+            <button id="inventoryClose">닫기</button>
           </div>
-          <select id="inventorySample" aria-label="관찰한 변형과 출처"></select>
+          <div id="inventoryScreens" role="group" aria-label="사용 화면별 원본" hidden></div>
+          <div id="samplePicker">
+            <button id="previousSample" aria-label="이전 표본">←</button>
+            <select id="inventorySample" aria-label="관찰한 변형과 출처"></select>
+            <button id="nextSample" aria-label="다음 표본">→</button>
+          </div>
           <div id="inventoryFull"></div>
           <p id="inventoryMeta"></p>
           <p id="inventoryBasis" hidden></p>
           <p id="inventoryBoundary"></p>
-          <button id="inventoryReview" class="primary">연결된 후보 검토</button>
+          <button id="inventoryReview" class="primary">이 표본의 근거와 승인 내역</button>
         </dialog>
       </section>
       <aside class="rail">
@@ -97,7 +129,7 @@
       <div class="work">
         <div class="page-title">
           <div>
-            <h1>화면 구성 검토</h1>
+            <h1>스타일 승인 관리</h1>
             <p id="count"></p>
           </div>
           <div class="row">
@@ -116,7 +148,7 @@
           <div class="row scope">
             <select id="screenFilter" aria-label="화면 범위" hidden>
               <option value="">전체 화면</option>
-              <option value="shared">여러 화면 공통</option>
+              <option value="shared">여러 화면에서 관찰</option>
               <option value="single">단일 화면</option>
             </select>
             <select id="filter" aria-label="검토 상태" hidden>
@@ -182,19 +214,23 @@
             <div class="pickers">
               <select class="screen" aria-label="출처 화면" hidden></select>
               <select class="choice" aria-label="원본의 변형" hidden></select>
+              <button class="open-proof" hidden aria-haspopup="dialog">상태별 동작 기록 보기</button>
             </div>
             <div class="stage" aria-label="선택한 변형 미리보기"></div>
             <div class="row design-row">
-              <span class="decision"></span><button class="openDesign">구조·API 제안 ↗</button>
+              <span class="decision"></span><button class="openDesign">원본 구조 보기</button>
             </div>
             <p class="guardrail"></p>
             <div class="controls-panel" hidden>
-              <small>하위 후보 · 별도 검토</small>
+              <small>개별 동작 기록</small>
               <div class="child-menu"></div>
             </div>
             <div class="link-list"></div>
             <p class="observation-count"></p>
-            <div class="evidence"></div>
+            <details class="part-evidence" hidden>
+              <summary></summary>
+              <div class="evidence" tabindex="0" role="group" aria-label="하위 요소 관찰 기록"></div>
+            </details>
           </div>
         </template>
         <dialog id="design" aria-labelledby="designTitle">
@@ -204,8 +240,11 @@
               <button type="button" id="dismissDesign">닫기</button>
             </header>
             <p id="basis"></p>
-            <p id="recommendation"></p>
-            <div id="modes" role="group" aria-label="구현 방식"></div>
+            <p id="recommendation" hidden></p>
+            <details id="designOptions" hidden>
+              <summary>구현 방식 직접 검토</summary>
+              <div id="modes" role="group" aria-label="구현 방식"></div>
+            </details>
             <p id="policy"></p>
             <div id="architecture"></div>
             <p id="origin"></p>
@@ -285,6 +324,36 @@
           없는 기록은 측정값과 예시로 표시합니다. 승인은 묶음 전체에 적용됩니다.
         </p>
       </div>
+      <dialog id="proofDialog" aria-labelledby="proofTitle">
+        <header class="row">
+          <h2 id="proofTitle"></h2><button id="proofClose">닫기</button>
+        </header>
+        <select id="proofSource" aria-label="사용처와 대조 사례"></select>
+        <h3 id="proofContract"></h3>
+        <div id="proofBasis"></div>
+        <p id="proofSummary" hidden></p>
+        <div id="proofLayout">
+          <div id="proofStates" role="group" aria-label="필수 상태"></div>
+          <div id="proofView">
+            <div id="proofPager" class="row" hidden>
+              <h3 id="proofStep" aria-live="polite"></h3>
+              <button id="proofPrev" aria-label="이전 단계">이전</button>
+              <button id="proofNext" aria-label="다음 단계">다음</button>
+            </div>
+            <p id="proofOutcome" hidden></p>
+            <p id="proofMethod" hidden></p>
+            <p id="proofRetention" role="status" hidden></p>
+            <div class="row">
+              <strong id="proofAction" aria-live="polite"></strong>
+              <button id="proofCompare" hidden>유지 기준과 비교</button>
+              <button id="proofSize" hidden>실제 크기</button>
+            </div>
+            <p id="proofNote" role="status"></p>
+            <div id="proofFrames"></div>
+          </div>
+        </div>
+        <small>원본 기록을 보는 화면입니다. 외부 서비스에 다시 요청하거나 컴포넌트를 승인하지 않습니다.</small>
+      </dialog>
       <section id="tokenPanel" tabindex="-1" aria-labelledby="tokenTitle">
         <div class="tokens">
           <div class="row">

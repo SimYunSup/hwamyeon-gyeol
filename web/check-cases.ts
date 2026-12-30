@@ -159,8 +159,17 @@ async function checkBoundaries(tab:Page,service:typeof services[number],model:Mo
     return `${source?screen:'출처 누락'}/${spec.id}`;
   }));
   assert.deepEqual(shown.sort(),expected.sort(),`${help}: 분류 근거와 표본의 출처 불일치`);
-  for(const role of ['avatar','card','cardCheckbox','regionMap','inPageNavigation','sizeComparison']){
+  for(const role of ['avatar','card','cardCheckbox','cardRadio','statusBanner','regionMap','inPageNavigation','sizeComparison']){
     if(await tab.locator(`#${role}`).count())assert(await tab.locator(`#${role} .role-reason`).first().isVisible(),`${help}/${role}: 분류 근거 누락`);
+  }
+  const notices=tab.locator('#statusBanner .spec-view [role=note]');
+  for(const notice of await notices.all()){
+    const action=notice.locator('a[href],button');
+    assert.equal(await action.count(),1,`${help}: 상태 배너에는 다음 행동 한 개만 표시합니다.`);
+    await action.focus();
+    assert(await action.evaluate(el=>el.matches(':focus-visible,:focus')),`${help}: 키보드로 접근할 수 없는 후속 행동`);
+    assert(!await action.evaluate(el=>el.contains(el.closest('[role=note]')!.querySelector('strong'))),
+      `${help}: 상태 문구까지 링크로 묶었습니다.`);
   }
   const map=tab.locator('#regionMap .spec-view');
   if(await map.count()){
@@ -173,12 +182,21 @@ async function checkBoundaries(tab:Page,service:typeof services[number],model:Mo
   }
   const card=tab.locator('#cardCheckbox .spec-view');
   if(await card.count()){
-    const check=card.getByRole('checkbox');
+    const check=card.getByRole('checkbox').first();
     const initial=await check.isChecked();
-    await card.locator('article').click({position:{x:8,y:8}});
+    const article=card.locator('article').first();
+    const body=await article.count()?article:card.locator('label:has(input[type=checkbox])').first();
+    await body.click({position:{x:8,y:8}});
     assert.notEqual(await check.isChecked(),initial,`${help}: 카드 본문 선택 실패`);
     await check.press('Space');
     assert.equal(await check.isChecked(),initial,`${help}: 체크 상태 복구 실패`);
+  }
+  const radios=tab.locator('#cardRadio .spec-view');
+  if(await radios.count()){
+    const options=radios.getByRole('radio');
+    await options.first().check();
+    await radios.locator('label:has(input[type=radio])').nth(1).click({position:{x:6,y:6}});
+    assert(!await options.first().isChecked() && await options.nth(1).isChecked(),`${help}: 카드형 라디오 선택 전환 실패`);
   }
   await checkNavigation(tab,help);
 }

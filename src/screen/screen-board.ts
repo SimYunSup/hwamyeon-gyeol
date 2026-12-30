@@ -6,6 +6,7 @@ import type { LinkEvidence } from './observe-screen.ts';
 import type { ComponentFamily } from './screen-inventory.ts';
 import type { mountInventory } from './inventory-board.ts';
 import type { researchFor } from './ux-research.ts';
+import type { mountTransitionProof } from './transition-proof.ts';
 
 type Disposition = 'reuse' | 'compose' | 'extract' | 'local' | 'hold';
 
@@ -18,6 +19,8 @@ export async function mountBoard(
   browse: typeof mountInventory,
   families: ComponentFamily[],
   research: ReturnType<typeof researchFor>,
+  proof: ReturnType<typeof mountTransitionProof>,
+  mountExample: ((root: HTMLElement, kind: string) => void) | null,
 ) {
   const review = makeReview(input);
   const key = `screen-review/1:${input.fingerprint}`;
@@ -33,7 +36,7 @@ export async function mountBoard(
   const pageButtons: HTMLButtonElement[] = [];
   let activePage = -1;
   get('project').textContent = input.project ?? '로컬 검토';
-  if (input.project) document.title = `${input.project} · 화면 구성 검토`;
+  if (input.project) document.title = `${input.project} · 컴포넌트와 사용 근거`;
   function generationLabel(kind?: string) {
     return kind === 'legacy' ? '레거시' : kind === 'modern' ? '모던' : kind === 'mixed' ? '혼재' : '미확인';
   }
@@ -300,6 +303,13 @@ export async function mountBoard(
       .filter(Boolean)
       .join(' · ');
   }
+  const controlNames = new Map<number,string>();
+  for (const family of families) {
+    if (family.category==='데이터 표시' || family.category==='피드백') continue;
+    for (const sample of family.examples) if (sample.source==='variant') controlNames.set(sample.id,family.name);
+  }
+  for (const choice of document.querySelectorAll<HTMLTemplateElement>('template[data-choice]'))
+    controlNames.set(Number(choice.id.slice('variant-'.length)),choice.dataset.choice!);
   const picked = new Map<number, { group: number; part: number; variant: number }>();
   function childPicture(host: Element, source: number, variant: number) {
     const child = review.candidates[source].child;
@@ -329,15 +339,15 @@ export async function mountBoard(
   function showCapture(
     host: Element,
     plan: Plan,
-    mode: Strategy,
+    mode: Strategy | undefined,
     grouped: boolean,
     part: number,
     large = false,
     onPick?: (part: number | undefined) => void,
-    verified = false,
+    subject = plan.name,
   ) {
     const group = grouped ? input.groups[part] : undefined;
-    const title = plan.parent ? `${plan.parent} → ${plan.name}` : plan.name;
+    const title = !mode ? subject : plan.parent ? `${plan.parent} → ${plan.name}` : plan.name;
     const table = large ? get('regions') : undefined;
     if (!group?.image || !group.box) {
       const sample = preview(grouped, part) as DocumentFragment;
@@ -364,9 +374,9 @@ export async function mountBoard(
       const key = regionKeys[i];
       const position = plan.regions.findIndex((r) => r.key === key);
       const region = plan.regions[position];
-      const binding = plan.options[mode]?.bindings[position];
+      const binding = mode && plan.options[mode]?.bindings[position];
       const label = region
-        ? `${region.label} · ${region.key}${verified && binding ? ` · ${bindingLabel[binding]} 제안` : ''}`
+        ? `${region.label} · ${region.key}${binding ? ` · ${bindingLabel[binding]} 제안` : ''}`
         : `영역 ${i + 1}`;
       return { key, label, box };
     });
@@ -386,35 +396,37 @@ export async function mountBoard(
   function openDesign(index: number, id: number, grouped: boolean, part: number) {
     const plan = review.plans[id];
     const row = review.rows[index];
-    const verified = !!review.candidates[id].guardrail?.contract;
-    get('basis').hidden = !verified;
-    get('policy').hidden = !verified;
-    get('apiSection').hidden = !verified;
-    get('codeGrid').hidden = !verified;
-    design.querySelector<HTMLElement>('.api-column')!.hidden = !verified;
-    design.querySelector<HTMLElement>('.implementation-column')!.hidden = !verified;
-    let selectedMode = row.strategies[row.sources.indexOf(id)];
-    const initial = selectedMode;
-    get('designTitle').textContent = `${review.candidates[id].title} · ${plan.name}`;
+    const subject = review.candidates[id].title;
+    const position = row.sources.indexOf(id);
+    const initial = row.strategies[position];
+    let selectedMode = initial;
+    const recommended = row.disposition==='extract' ? plan.recommended : undefined;
+    const options = get('designOptions') as HTMLDetailsElement;
+    options.hidden = !Object.keys(plan.options).length;
+    options.open = !!initial;
+    get('designTitle').textContent = `${subject} · 원본 구조`;
     if (screens) get('designTitle').textContent += ` · ${screens[screenFor(grouped, part)]}`;
     get('basis').textContent = plan.parent
       ? `${plan.parent}: 목록 순서·항목 키${plan.regions.some((r) => r.key === 'selection') ? '·선택 상태' : ''} 관리. ${plan.name}: 한 항목의 배치와 표시.`
-      : `${plan.name}: ${plan.recommended === 'primitive' ? '요소' : '구성'}의 표시를 맡고, 상태와 업무 처리는 호출부에 둡니다.`;
-    get('recommendation').textContent = verified
-      ? `구현 방식 제안: ${strategyNames[plan.recommended]} — ${plan.reason}`
-      : `구조 방식 제안: ${strategyNames[plan.recommended]} · 행동 계약 미확인`;
+      : `${plan.name}: ${grouped ? '구성' : '요소'}의 표시를 맡고, 상태와 업무 처리는 호출부에 둡니다.`;
+    get('recommendation').hidden = !recommended;
+    get('recommendation').textContent = recommended ? `공통 추출 · ${strategyNames[recommended]} — ${plan.reason}` : '';
     get('origin').textContent = plan.measured
-      ? `DOM 영역 경계와 ${plan.direction === 'row' ? '가로' : '세로'} 배치를 관찰했습니다. 역할 이름과 API는 제안입니다.`
-      : '요소의 순서와 역할에서 추정한 제안입니다. 실제 영역 경계와 데이터 소유권을 확인하세요.';
+      ? `DOM 영역 경계와 ${plan.direction === 'row' ? '가로' : '세로'} 배치를 관찰했습니다.`
+      : '요소의 순서와 역할로 구분한 영역입니다. 실제 경계는 원본과 대조하세요.';
     modes.replaceChildren();
-    function selectMode(mode: Strategy) {
-      selectedMode = mode;
-      const contract = plan.options[mode];
+    function selectMode(choice: Strategy | null) {
+      selectedMode = choice;
+      const mode = choice ?? recommended;
+      const contract = mode && plan.options[mode];
       for (const option of modes.querySelectorAll('button'))
-        option.setAttribute('aria-pressed', String(option.value === mode));
-      get('policy').textContent = policy[mode];
+        option.setAttribute('aria-pressed', String(option.value === (choice ?? '')));
+      for (const key of ['basis','policy','apiSection','codeGrid']) get(key).hidden = !contract;
+      design.querySelector<HTMLElement>('.api-column')!.hidden = !contract;
+      design.querySelector<HTMLElement>('.implementation-column')!.hidden = !contract;
+      get('policy').textContent = mode ? policy[mode] : '';
       if (!childPicture(get('architecture'), id, part))
-        showCapture(get('architecture'), plan, mode, grouped, part, true, undefined, verified);
+        showCapture(get('architecture'), plan, mode, grouped, part, true, undefined, subject);
       const table = get('regions');
       table.replaceChildren();
       for (const [i, r] of plan.regions.entries()) {
@@ -442,7 +454,7 @@ export async function mountBoard(
               : r.dataType ?? '',
         ].entries()) {
           const td = document.createElement('td');
-          td.hidden = !verified && column >= 2;
+          td.hidden = !contract && column >= 2;
           td.textContent = value;
           tr.append(td);
         }
@@ -452,14 +464,14 @@ export async function mountBoard(
       get('composition').textContent = contract?.composition ?? '';
       get('compositionBlock').hidden = !contract?.composition;
       get('usage').textContent = contract?.usage ?? '';
-      button('applyDesign').disabled = mode === initial;
-      button('applyDesign').textContent = mode === initial ? '현재 적용 중' : '적용하고 대기로';
+      design.querySelector('footer')!.hidden = choice === initial;
+      button('applyDesign').textContent = choice ? '적용하고 대기로' : '직접 선택 해제';
     }
-    for (const mode of Object.keys(plan.options) as Strategy[]) {
+    for (const mode of [null, ...Object.keys(plan.options) as Strategy[]]) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.value = mode;
-      btn.textContent = strategyNames[mode];
+      btn.value = mode ?? '';
+      btn.textContent = mode ? strategyNames[mode] : recommended ? '공통 추출안' : '원본만 보기';
       btn.onclick = () => selectMode(mode);
       modes.append(btn);
     }
@@ -469,7 +481,7 @@ export async function mountBoard(
       if (selectedMode === initial) return;
       review.choose(index, id, selectedMode);
       design.close();
-      void update(`${row.title} · ${strategyNames[selectedMode]} 적용. 다시 검토해 주세요.`);
+      void update(`${row.title} · ${selectedMode ? strategyNames[selectedMode]+' 적용' : '직접 선택 해제'}. 다시 검토해 주세요.`);
     };
     design.showModal();
     design.scrollTop = 0;
@@ -482,12 +494,13 @@ export async function mountBoard(
     children.push(id);
     branches.set(parent, children);
   }
-  function goToSource(id: number) {
+  function goToSource(id: number, part?: number) {
     const index = review.rows.findIndex((r) => r.sources.includes(id));
     if (index === -1) return;
     const row = review.rows[index];
+    if (part !== undefined) activeVariants.set(id,part);
     if (row.sources.length > 1) displayed.set(row.sources[0], id);
-    if (filter.value || screenFilter.value || row.sources.length > 1 || activePage !== -1 || find.value) {
+    if (part !== undefined || filter.value || screenFilter.value || row.sources.length > 1 || activePage !== -1 || find.value) {
       resetFilters();
       draw('');
     }
@@ -503,20 +516,11 @@ export async function mountBoard(
     const item = review.candidates[source];
     menu.replaceChildren();
     links.replaceChildren();
-    const children = branches.get(source) ?? [];
-    const childOf = (part: number) => {
-      const region = group.regions?.findIndex((r) => part >= r.start && part < r.end) ?? -1;
-      const area = review.plans[source].groupKeys[groupIndex]?.[region];
-      const link = group.links?.find((l) => l.part === part);
-      return children.find((id) => {
-        const c = review.candidates[id];
-        return (
-          c.child?.area === area &&
-          c.variants.includes(group.parts[part]) &&
-          (!link || c.controlRole === (link.action === 'command' ? 'button' : 'link'))
-        );
-      });
-    };
+    const byPart = new Map<number,number>();
+    for (const id of branches.get(source) ?? []) {
+      for (const sample of review.candidates[id].child!.samples)
+        if (sample.group===groupIndex) byPart.set(sample.part,id);
+    }
     const buttons = new Map<number, HTMLButtonElement>();
     let pinnedPart: number | undefined;
     if (item.child) {
@@ -525,25 +529,21 @@ export async function mountBoard(
       back.onclick = () => goToSource(item.child!.parent);
       menu.append(back);
     }
-    for (const id of children) {
+    for (const id of new Set(byPart.values())) {
       const c = review.candidates[id];
       const existing = review.rows.some((r) => r.sources.includes(id));
       const button = document.createElement('button');
       button.className = 'derive';
       button.dataset.role = c.controlRole!;
-      button.textContent = `${existing ? '보기' : '＋'} ${c.title.slice(item.title.length + 3)} · ${c.count}회`;
+      const preferred = c.child!.samples.find(sample=>sample.group===groupIndex)!;
+      const action = group.partBehavior![preferred.part]!.contract.action;
+      button.textContent = `${c.controlRole} · ${action} ${existing ? '보기' : '검토'}`;
       button.onclick = async () => {
-        if (pinnedPart !== undefined && childOf(pinnedPart) === id) {
-          const variant = group.parts[pinnedPart];
-          picked.set(id, { group: groupIndex, part: pinnedPart, variant });
-          activeVariants.set(id, variant);
-          if (existing) draw('');
-        } else if (!existing) {
-          const preferred = c.child!.samples.find(
-            (sample) => input.groups[sample.group].screen === group.screen,
-          );
-          if (preferred) activeVariants.set(id, preferred.variant);
-        }
+        const part = pinnedPart!==undefined && byPart.get(pinnedPart)===id ? pinnedPart : preferred.part;
+        const variant = group.parts[part];
+        picked.set(id, {group:groupIndex, part, variant});
+        activeVariants.set(id,variant);
+        if (existing) draw('');
         if (!existing) {
           review.promote(id);
           resetFilters();
@@ -561,7 +561,7 @@ export async function mountBoard(
     const linksHere = group.links ?? [];
     function highlight(part: number | undefined) {
       pinnedPart = part;
-      const active = part === undefined ? undefined : childOf(part);
+      const active = part === undefined ? undefined : byPart.get(part);
       for (const [id, btn] of buttons) btn.classList.toggle('matched', id === active);
       for (const [n, l] of linksHere.entries()) rows.children[n].classList.toggle('matched', l.part === part);
     }
@@ -581,7 +581,7 @@ export async function mountBoard(
       entry.append(label, info);
       entry.onclick = () => {
         pane.querySelector<HTMLButtonElement>('.inspect-switch button:last-child')?.click();
-        const target = pane.querySelector<HTMLButtonElement>(`.hit-area[data-part="${link.part}"]`);
+        const target = pane.querySelector<HTMLSpanElement>(`.hit-area[data-part="${link.part}"]`);
         if (target) {
           target.click();
           target.scrollIntoView({ block: 'center' });
@@ -610,9 +610,11 @@ export async function mountBoard(
     const stage = pane.querySelector('.stage')!;
     const summary = pane.querySelector('.observation-count')!;
     const evidence = pane.querySelector('.evidence')!;
+    const parts = pane.querySelector<HTMLDetailsElement>('.part-evidence')!;
     const open = pane.querySelector<HTMLButtonElement>('.openDesign')!;
     const decision = pane.querySelector<HTMLElement>('.decision')!;
     const guardrail = pane.querySelector<HTMLElement>('.guardrail')!;
+    const openProof = pane.querySelector<HTMLButtonElement>('.open-proof')!;
     if (!primary) screen.setAttribute('aria-label', '비교 화면');
     picker.hidden = row.sources.length === 1;
     for (const [n, id] of row.sources.entries()) {
@@ -627,17 +629,14 @@ export async function mountBoard(
       if (primary) displayed.set(row.sources[0], id);
       const source = review.candidates[id];
       const plan = review.plans[id];
-      const strategy = row.strategies[row.sources.indexOf(id)];
-      decision.textContent = `${strategyNames[strategy]} · ${strategy === plan.recommended ? '추천 제안' : '직접 선택'}`;
+      const position=row.sources.indexOf(id);
+      const strategy=review.strategyFor(row,position);
+      decision.textContent = strategy
+        ? `${strategyNames[strategy]} · ${row.strategies[position] ? '직접 선택' : '공통 추출안'}`
+        : '';
       const contract = source.guardrail?.contract;
-      guardrail.textContent = [
-        `구현 세대 · ${generationLabel(source.generation)}`,
-        source.guardrail?.reason ?? '행동 근거 미확인',
-        contract
-          ? `행동 근거 · 역할 ${contract.role} · 동작 ${contract.action} · 결과 ${contract.result}`
-          : '행동 계약 미확인 · API 제안 보류',
-      ].join(' · ');
-      open.textContent = contract ? '구조·API 제안 ↗' : '구조 제안 ↗';
+      const records=source.guardrail?.evidence ?? [];
+      open.textContent = strategy ? '구조·API 보기' : '원본 구조 보기';
       const grouped = source.groups.length > 0;
       const ids = grouped ? source.groups : source.variants;
       const label = grouped ? '구성' : '스타일';
@@ -655,20 +654,49 @@ export async function mountBoard(
       function showVariant() {
         const part = Number(choice.value);
         if (primary) activeVariants.set(id, part);
+        const selectedScreen=screens ? screenFor(grouped,part) : 0;
+        const capture=input.captureSources?.[selectedScreen];
+        proof.bind(openProof,records,source.title,capture);
+        const callers=new Set<string>();
+        for (const record of records) {
+          if (record.source!==capture || !record.implementation) continue;
+          const {file,owner,lines}=record.implementation.consumer;
+          callers.add(`${file}:${lines[0]} (${owner})`);
+        }
+        const existing=records.find(r=>r.source===capture)?.existing;
+        guardrail.textContent=[
+          source.generation && `구현 세대 · ${generationLabel(source.generation)}`,
+          contract && `${contract.action} → ${contract.result}`,
+          existing?.reference,
+          callers.size ? `호출부 · ${[...callers].join(' / ')}` : '',
+        ].filter(Boolean).join(' · ');
         const highlight = controlPanel(pane, id, part);
         if (!childPicture(stage, id, part))
-          showCapture(stage, plan, strategy, grouped, part, false, highlight, !!contract);
+          showCapture(stage, plan, strategy, grouped, part, false, highlight, source.title);
         open.onclick = () => openDesign(index, id, grouped, part);
-        const localIds = screens
-          ? ids.filter((v) => screenFor(grouped, v) === screenFor(grouped, part))
-          : ids;
-        const observations = grouped ? localIds.reduce((n, v) => n + input.groups[v].count, 0) : source.count;
-        summary.textContent = `${screens && !grouped ? '전체 ' : ''}${observations}회 관찰 · ${label} ${localIds.length}종`;
+        const multiple=(source.screenIds?.length ?? 0)>1;
+        const localIds = multiple ? ids.filter(v=>screenFor(grouped,v)===selectedScreen) : ids;
+        const localCount = !multiple ? '' : source.child
+          ? source.child.samples.reduce((n,{group})=>n+(input.groups[group].screen===selectedScreen ? input.groups[group].count : 0),0)
+          : localIds.reduce((n,v)=>n+(grouped ? input.groups[v].count : input.variantCounts![v]),0);
+        summary.textContent = `${multiple ? `이 화면 ${localCount}회 · 전체 ` : ''}${source.count}회 관찰 · ${label} ${localIds.length}종`;
         evidence.replaceChildren();
-        if(grouped)for(const v of new Set(input.groups[part].parts)){
-          const sample = document.createElement('div');
-          if (childPicture(sample, id, v)) evidence.append(sample);
-          else evidence.append(preview(false, v));
+        parts.hidden=!grouped;
+        if (grouped) {
+          const elements=input.groups[part].parts;
+          const counts=new Map<string,number>();
+          for (const v of elements) {
+            const label=controlNames.get(v);
+            if (label) counts.set(label,(counts.get(label)??0)+1);
+          }
+          parts.querySelector('summary')!.textContent=['원본 요소 보기',
+            ...Array.from(counts,([name,n])=>`${name} ${n}개`)].join(' · ');
+          const showParts=()=>{
+            if (!parts.open || evidence.childElementCount) return;
+            for (const v of new Set(elements)) evidence.append(preview(false,v));
+          };
+          parts.ontoggle=showParts;
+          showParts();
         }
       }
       function selectScreen() {
@@ -785,7 +813,7 @@ export async function mountBoard(
         origins.hidden = false;
         origins.classList.toggle('shared', shared);
         const scope = shared
-          ? `${screenIds.length}개 화면 · ${merged ? '직접 병합' : '공통 후보'}`
+          ? `${screenIds.length}개 화면 · ${merged ? '직접 병합' : '같은 동작 관찰'}`
           : '단일 화면';
         origins.textContent = `${scope} · ${screenIds.map((s) => screens[s]).join(' · ')}`;
       }
@@ -863,7 +891,7 @@ export async function mountBoard(
     get('reviewed').textContent = `${total}개 중 ${done}개 검토 완료`;
     get('results').textContent = `후보 ${grid.childElementCount}개`;
     get('count').textContent = screens
-      ? `화면 ${screens.length}개 · 공통 후보 ${sharedCount}개 · 단일 화면 ${total - sharedCount}개`
+      ? `화면 ${screens.length}개 · 여러 화면에서 관찰 ${sharedCount}개 · 한 화면에서 관찰 ${total - sharedCount}개`
       : `전체 후보 ${total}개 · 검토 대기 ${counts.pending}개`;
     get('empty').hidden = grid.childElementCount > 0;
     get('empty').textContent = review.rows.length
@@ -968,20 +996,18 @@ export async function mountBoard(
     void update('검토 기록을 불러왔습니다.');
   };
   draw(notice);
-  browse(families,input,(sample)=>{
-    if(sample.source==='piece')return -1;
-    return review.rows.findIndex(row=>row.sources.some(id=>{
-      const proposal=review.candidates[id];
-      return sample.source==='group'?proposal.groups.includes(sample.id):
-        !proposal.groups.length&&proposal.variants.includes(sample.id);
-    }));
-  },(index)=>{
-    resetFilters();
-    draw('');
-    const card=grid.children[index];
-    card.scrollIntoView({block:'center'});
-    card.querySelector('input')?.focus({preventScroll:true});
-  },research);
+  browse(families,input,review,goToSource,research,mountExample,proof);
+  function openJourney() {
+    const match=/^#flow-([1-9]\d*)$/.exec(location.hash);
+    if (!match) return;
+    const candidate=review.candidates[Number(match[1])-1];
+    const entries=candidate?.guardrail?.evidence;
+    const journey=entries?.find(e=>e.journey);
+    if (!entries || !journey) return;
+    proof.open(entries,candidate.title,journey.source);
+  }
+  window.addEventListener('hashchange',openJourney);
+  openJourney();
   // The initial view scrolls to the top after loading saved reviews.
   document.querySelector('#tokenPanel:target, #tokenPanel .ramp:target')?.scrollIntoView();
 }

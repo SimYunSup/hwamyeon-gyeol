@@ -1,32 +1,61 @@
 import { errors, type Browser, type Response } from 'playwright';
-import { capturePage, captureSettings } from './capture-screen.ts';
+import { capturePage, captureProbedPage, captureSettings, observePage } from './capture-screen.ts';
+import { prepareDimensions } from './dimension-probe.ts';
 import { adSlots, withAdsHidden } from './capture-ads.ts';
 import type { Snapshot } from './observe-screen.ts';
 
 // Runs in the measured document, including its currently open shadow trees.
-function inspect({ discover, slots }: { discover: boolean; slots?: string }) {
+function inspect({ discover, slots }: { discover: boolean; slots?: string }):
+  { skip:string } | { links:string[]; structureOnly:boolean } {
+  const sensitive = '개인정보 또는 검색 조건이 노출된 화면';
   const links = new Set<string>();
   const query = new URL(location.href).searchParams;
   const hashQuery = new URLSearchParams(location.hash.split('?')[1]);
   const terms = [...query.values(), ...hashQuery.values()].filter(Boolean);
-  const sensitive = (text: string) => /[\w.+-]+@[\w.-]+\.[a-z]{2,}|01[016789][- ]?\d{3,4}[- ]?\d{4}/i.test(text) ||
+  const contact = /[\w.+-]+@[\w.-]+\.[a-z]{2,}|01[016789][- ]?\d{3,4}[- ]?\d{4}/i;
+  let structureOnly = false;
+  const reflected = (text: string) =>
     terms.some(value => text.includes(value) && (value.length >= 4 || text.split(/\s+/).includes(value)));
+  // Static contacts (including help text) suppress pixels and labels, not the
+  // link graph. Entered data, reflected queries and gated pages still stop traversal.
+  function inspectText(text: string) {
+    structureOnly ||= contact.test(text);
+    return reflected(text);
+  }
   const roots: (Document | ShadowRoot)[] = [document];
   const nofollow = [...document.querySelectorAll('meta[name="robots" i]')].some(meta =>
     /\b(nofollow|none)\b/i.test(meta.getAttribute('content') ?? ''));
   for (const root of roots) {
     const container = root instanceof Document ? root.body : root.host;
-    if (container instanceof HTMLElement && sensitive(container.innerText)) return { private: true, links: [] };
+    if (container instanceof HTMLElement && inspectText(container.innerText)) return { skip:sensitive };
     for (const el of root.querySelectorAll('*')) {
       if (el.shadowRoot && !(slots && el.closest(slots))) roots.push(el.shadowRoot);
       if (el instanceof HTMLInputElement && el.type === 'password' && el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
-        return { gated: true, links: [] };
+        return { skip:'로그인이 필요한 화면' };
       }
-      if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
-          el.type !== 'hidden' && el.value && sensitive(el.value)) return { private: true, links: [] };
-      if (el instanceof HTMLElement && (el.ariaLabel && sensitive(el.ariaLabel) ||
-          el instanceof HTMLImageElement && sensitive(el.alt) ||
-          el instanceof HTMLInputElement && sensitive(el.placeholder))) return { private: true, links: [] };
+      // Some services return their regular navigation with HTTP 200 and a
+      // human check instead of the requested content. Do not follow that shell.
+      if (el instanceof HTMLElement && (el.localName === 'h1' || el.role === 'heading' && el.ariaLevel === '1') &&
+          el.checkVisibility({ visibilityProperty:true, opacityProperty:true }) &&
+          /^(?:사람 확인|인간 확인|보안 확인|human verification|verify (?:that )?you(?: are|['’]re) (?:a )?human)[.?!]?$/i.test(el.innerText.trim())) {
+        const task = el.closest<HTMLElement>('main,[role=main]') ?? container;
+        if (task instanceof HTMLElement &&
+            /(?:인간|사람)(?:임을|인지)\s*확인(?:해\s*주세요|하세요)|(?:verify|confirm) (?:that )?you(?: are|['’]re) (?:a )?human|i(?: am|['’]m) not a robot/i.test(task.innerText))
+          return { skip:'사람 확인이 필요한 화면' };
+      }
+      if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.type !== 'hidden' && el.value) {
+        if (contact.test(el.value)) return { skip:sensitive };
+        if (reflected(el.value)) {
+          // An unchecked option's value is a possible choice, not an entered answer.
+          if (!(el instanceof HTMLInputElement && !el.checked && !el.indeterminate &&
+                (el.type === 'checkbox' || el.type === 'radio'))) return { skip:sensitive };
+          structureOnly = true;
+        }
+      }
+      if (el instanceof HTMLElement && (el.ariaLabel && inspectText(el.ariaLabel) ||
+          el instanceof HTMLImageElement && inspectText(el.alt) ||
+          (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && inspectText(el.placeholder)))
+        return { skip:sensitive };
       if (!discover || nofollow || !(el instanceof HTMLAnchorElement || el instanceof HTMLAreaElement)) continue;
       if (!el.hasAttribute('href') || el.hasAttribute('download') || /(?:^|\s)nofollow(?:\s|$)/i.test(el.rel)) continue;
       const type = el.getAttribute('type');
@@ -38,27 +67,29 @@ function inspect({ discover, slots }: { discover: boolean; slots?: string }) {
       if (url && url.origin === location.origin && /^https?:$/.test(url.protocol)) links.add(url.href);
     }
   }
-  return { links: [...links] };
+  return { links: [...links], structureOnly };
 }
 
 type Reading = { links: string[]; finalURL: string } & (
-  | { snapshot: Snapshot }
+  | { snapshot: Snapshot; structureOnly: boolean }
   | { issue: 'skipped' | 'failed'; reason: string }
 );
 
 export async function readLinkedScreen(
   browser: Browser,
   url: string,
-  options: { labels: boolean; hideAds: boolean; discover: boolean },
+  options: { labels: boolean; hideAds: boolean; discover: boolean; probeInputs?: boolean; viewport: {width:number; height:number} },
   allow: (url: string) => boolean,
 ): Promise<Reading> {
   const denied = '허용하지 않은 주소로 이동';
   if (!allow(url)) return { issue: 'skipped', reason: denied, links: [], finalURL: '' };
-  const context = await browser.newContext({ ...captureSettings, acceptDownloads: false, serviceWorkers: 'block' });
+  const context = await browser.newContext({ ...captureSettings, viewport:options.viewport, acceptDownloads: false, serviceWorkers: 'block' });
   try {
     const page = await context.newPage();
+    let isolated=false;
     await context.routeWebSocket('**/*', socket => socket.close());
     await context.route('**/*', route => {
+      if (isolated) return route.abort();
       const request = route.request();
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.abort();
       if (request.isNavigationRequest()) {
@@ -76,15 +107,30 @@ export async function readLinkedScreen(
     // document before it reaches the network, including script navigations.
     const session = await context.newCDPSession(page);
     const { frameTree } = await session.send('Page.getFrameTree');
+    // A script can replace an iframe before Chromium delivers its pause.
+    // Only a cancellation of that exact child request retires the pause; the
+    // replacement may use the same frame and must still be intercepted.
+    const canceled = new Set<string>();
+    session.on('Network.loadingFailed', event => {
+      if (event.type === 'Document' && event.canceled) canceled.add(event.requestId);
+    });
+    await session.send('Network.enable', { maxTotalBufferSize:0, maxResourceBufferSize:0, maxPostDataSize:0 });
     let blocked = false;
     let interceptionError: unknown;
-    session.on('Fetch.requestPaused', ({ requestId, request, frameId }) => {
-      const reject = frameId === frameTree.frame.id && !allow(request.url + (request.urlFragment ?? ''));
+    session.on('Fetch.requestPaused', ({ requestId, request, frameId, networkId }) => {
+      const main = frameId === frameTree.frame.id;
+      const retired = () => !main && networkId !== undefined && canceled.has(networkId);
+      if (retired()) return;
+      const reject = main && !allow(request.url + (request.urlFragment ?? ''));
       if (reject) blocked = true;
-      const action = reject
+      const action = isolated || reject
         ? session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
         : session.send('Fetch.continueRequest', { requestId });
-      action.catch(error => { interceptionError = error; });
+      action.catch(error => {
+        // Cancellation may also arrive between sending and acknowledging.
+        if (retired() && error instanceof Error && error.message.endsWith('Invalid InterceptionId.')) return;
+        interceptionError = error;
+      });
     });
     await session.send('Fetch.enable', { patterns: [{ resourceType: 'Document' }] });
     let response: Response | undefined;
@@ -111,18 +157,47 @@ export async function readLinkedScreen(
         return skipped('HTML 화면이 아님');
       }
       const discover = options.discover && !/\b(nofollow|none)\b/i.test(headers['x-robots-tag'] ?? '');
+      let capturedURL=finalURL;
       const measure = async (excluded?: number) => {
         const result = await page.evaluate(inspect, { discover, slots: options.hideAds ? adSlots : undefined });
-        if ('gated' in result) return skipped('로그인이 필요한 화면');
-        if ('private' in result) return skipped('개인정보 또는 검색 조건이 노출된 화면');
+        if ('skip' in result) return skipped(result.skip);
         links = result.links;
-        const snapshot = await capturePage(page, options.labels);
+        let { structureOnly } = result;
+        let snapshot:Snapshot;
+        if (options.probeInputs && !structureOnly) {
+          // Keep the pre-action link graph. From here onward not even a GET,
+          // redirect or autosave may leave this context. Never reconnect it.
+          isolated=true;
+          await context.setOffline(true);
+          let sample;
+          if (await page.locator('input[type=file]').count() && !(await observePage(page)).surfaceLimits?.[0]) {
+            sample=await prepareDimensions(page);
+            if (sample) {
+              // An offline SPA can enter an editor via pushState after decoding
+              // the sample. Leave the survey URL and the original links intact.
+              if (!allow(page.url())) return skipped(denied);
+              if (sample==='loaded') capturedURL=page.url();
+              const prepared=await page.evaluate(inspect,{discover:false,slots:options.hideAds?adSlots:undefined});
+              if ('skip' in prepared) return skipped(prepared.skip);
+              structureOnly=prepared.structureOnly;
+            }
+          }
+          snapshot=structureOnly?await observePage(page):await captureProbedPage(page,options.labels,sample);
+        } else snapshot=structureOnly?await observePage(page):await capturePage(page,options.labels);
+        if (options.probeInputs && structureOnly) snapshot.inputProbes=[{checks:[],skipped:'structureOnly'}];
         if (excluded !== undefined) snapshot.adExclusions = [excluded];
-        return { snapshot, links, finalURL };
+        return { snapshot, links, finalURL, structureOnly };
       };
       const result = options.hideAds ? await withAdsHidden(page, measure) : await measure();
       if (blocked) return { issue: 'skipped', reason: denied, links: [], finalURL };
-      if (page.url() !== finalURL) return failed('촬영 중 화면이 바뀜');
+      if (page.url() !== capturedURL) {
+        // Local editors often mirror their current color/zoom in a fragment.
+        // A fragment is not a new capture unless it is a hash-router address.
+        const start=new URL(capturedURL),end=new URL(page.url());
+        if (!isolated || /^#!?\//.test(start.hash) || /^#!?\//.test(end.hash)) return failed('촬영 중 화면이 바뀜');
+        start.hash=end.hash='';
+        if (start.href!==end.href) return failed('촬영 중 화면이 바뀜');
+      }
       return result;
     } catch (error) {
       if (!browser.isConnected()) throw error;

@@ -98,13 +98,23 @@ export function auditCatalog(labels:Record<string,string>){
         fail('정적 지도와 구분되는 이름·선택 상태·키보드 진입점이 필요합니다');
     }
     const checks='input[type="checkbox"]:is(:not([role]),[role="checkbox"]),[role="checkbox"]:not(input)';
-    if(code==='CardCheckbox'&&(count(checks)!==1||!has('article,label,[role="checkbox"]')||table||tabs||
-      !elements.some(el=>el.matches('strong,b,h2,h3,p,img,span,div')&&!!el.textContent?.trim())))
-      fail('체크 카드에는 항목 설명과 연결된 하나의 체크 상태가 필요합니다');
+    const radios='input[type="radio"]:is(:not([role]),[role="radio"]),[role="radio"]:not(input)';
+    if(code==='CardCheckbox'||code==='CardRadio'){
+      const radio=code==='CardRadio';
+      const options=elements.filter(el=>el.matches(radio?radios:checks));
+      const group='fieldset,[role=group],[role=radiogroup]';
+      if(!options.length||has(radio?checks:radios)||table||tabs||
+          options.some(option=>{
+            const owner=option instanceof HTMLInputElement ? option.labels?.[0] : option;
+            if(!owner || (!owner.textContent?.trim() && !option.getAttribute('aria-label')?.trim()))return true;
+            if(owner.querySelector('a[href],button:not([role=radio],[role=checkbox])'))return true;
+            return options.length>1 && !owner.closest(group);
+          }))fail('선택 카드에는 같은 종류의 입력과 연결된 본문이 필요합니다. 여러 카드는 선택 묶음 안에 두세요');
+    }
     if(code==='Card'&&view.querySelector(':scope > gyol-example'))
       fail('공통 카드가 아니라 실제 화면에서 쓰는 정보와 동작을 보여 주세요');
-    if(code==='Card'&&has('label:has(input[type="checkbox"]):has(strong,b,h2,h3),[role="checkbox"]:has(strong,b,h2,h3)'))
-      fail('카드 자체가 선택과 해제를 담당하면 체크 카드로 구분하세요');
+    if(code==='Card'&&has('label:has(input[type=checkbox],input[type=radio]):has(strong,b,h2,h3),:is([role=checkbox],[role=radio]):has(strong,b,h2,h3)'))
+      fail('카드 전체를 눌러 고르면 카드형 체크박스나 카드형 라디오로 구분하세요');
     if(code==='Badge'&&has('a[href],button,input,select,textarea,[role="button"],[role="link"],[role="checkbox"],[role="switch"],[aria-pressed]'))
       fail('읽기 전용 배지와 선택·해제·이동 동작을 구분하세요');
     if(code==='Switch'){

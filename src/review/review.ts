@@ -2,12 +2,14 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
-import type { Snapshot } from '../screen/observe-screen.ts';
+import { surfaceLabel, type Snapshot } from '../screen/observe-screen.ts';
 import type { Status } from '../screen/screen-review.ts';
-import type { Disposition } from '../screen/screen-evidence.ts';
+import { retentionFor, type Disposition } from '../screen/screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
 import { readScreen, readScreens } from '../screen/screen-system.ts';
+import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eval.ts';
+import { discoveryReport } from './discovery-report.ts';
 import { componentInventory } from '../screen/screen-inventory.ts';
 import { researchFor } from '../screen/ux-research.ts';
 
@@ -15,11 +17,19 @@ const usage = `node src/review/review.ts [SNAPSHOT.json | --url URL] [--out DIR]
   --url URL: 시작 주소부터 같은 출처의 공개 화면을 따라갑니다. 여러 시작 주소를 지정할 수 있습니다.
   --routes FILE: 메뉴에서 연결되지 않은 주소도 먼저 조사합니다. 파일에 한 줄에 한 경로를 적으세요.
   --scope site|listed: 기본 site는 내부 링크를 따라가고, listed는 지정한 화면만 비교합니다.
+  --viewport 390x844: 공개 화면을 이 크기의 CSS 픽셀로 관찰합니다. 기본 1365x900입니다.
   --max-screens N: 방문 한도입니다. 기본 100개 또는 지정 주소 수 중 큰 값입니다. 미방문 경로도 기록합니다.
   --hide-ads: --url 수집 시 명시된 광고 영역을 측정과 캡처에서 제외합니다.
+  --probe-inputs: --url의 공개 화면을 격리한 뒤 슬라이더와 숫자 입력, 너비·높이와 비율 잠금을 자동 조작하고 원상복구를 확인합니다.
   --screen 이름=FILE: 저장한 관찰 기록을 비교하거나 --url 조사에 별도 상태를 추가합니다.
   --out DIR: 검토 저장 위치입니다. --url과 함께 지정하면 화면 조각을 포함한 screens.json도 보관합니다.
+  --evidence-dir DIR: 저장된 관찰의 동작 기록이 참조하는 PNG를 해당 폴더에서만 읽어 로컬 보드에 표시합니다.
   로컬 웹 검토를 시작합니다. 파일을 생략하면 브라우저에서 관찰 JSON을 선택합니다.
+node src/review/review.ts SNAPSHOT.json discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
+node src/review/review.ts --image IMAGE [--image IMAGE ...] discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
+  --out: 로컬 사전 검수 화면을 DIR/discovery.html에 저장합니다. 판정 파일 없이 원본부터 검수할 수도 있습니다.
+  --against: 검수한 관찰만 담은 경계 질문을 만들거나, 제출한 발견·경계 답변을 검수 기준과 대조합니다.
+  discover: 서비스 특화 역할 조사 질문을 만들거나 동일 원본에 대한 하나 이상의 독립 판정을 대조합니다.
 node src/review/review.ts SNAPSHOT.json [--out DIR] COMMAND
   research: 화면별 관찰 요소와 대조할 UX 연구·반례·검증 질문을 JSON으로 출력합니다.
   list | show ID | discuss ID | disposition ID reuse|compose|extract|local|hold
@@ -27,10 +37,28 @@ node src/review/review.ts SNAPSHOT.json [--out DIR] COMMAND
 const statusLabel = { pending: '대기', approved: '승인', rejected: '거절' };
 const actions: Record<string, Status> = { approve: 'approved', reject: 'rejected', pending: 'pending' };
 
+// Model replies are sometimes delivered as a single Markdown code block or
+// with JavaScript's escaped apostrophe. Never evaluate code or guess missing data.
+function readReport(path: string, index: number) {
+  const source = readFileSync(path, 'utf8').trim();
+  const body = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(source)?.[1] ?? source;
+  const json = body.includes("\\'") ? body.replace(/\\(?:\\|')/g, token => token[1] === "'" ? "'" : token) : body;
+  try {
+    const result: unknown = JSON.parse(json);
+    if (json !== body) console.error(`판정 ${index + 1}: 작은따옴표 앞의 불필요한 이스케이프를 제거해 읽었습니다. 원본 파일은 바꾸지 않았습니다.`);
+    return result;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    const location = /line (\d+) column (\d+)/.exec(error.message);
+    const at = location ? ` ${location[1]}행 ${location[2]}열` : '';
+    throw Error(`판정 ${index + 1}${at}: JSON 객체 하나만 제출하세요. 앞뒤 설명이나 잘린 답변이 없는지 확인하세요.`);
+  }
+}
+
 async function main() {
   const {
     values,
-    positionals: [path, command, ...args],
+    positionals,
   } = parseArgs({
     allowPositionals: true,
     options: {
@@ -38,13 +66,18 @@ async function main() {
       url: { type: 'string', multiple: true },
       routes: { type: 'string' },
       scope: { type: 'string' },
+      viewport: { type: 'string' },
       'max-screens': { type: 'string' },
       screen: { type: 'string', multiple: true },
+      image: { type: 'string', multiple: true },
+      against: { type: 'string' },
+      'evidence-dir': { type:'string' },
       channel: { type: 'string' },
       labels: { type: 'boolean' },
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
       'hide-ads': { type: 'boolean' },
+      'probe-inputs': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -52,9 +85,32 @@ async function main() {
     console.log(usage);
     return;
   }
+  const [path, command, ...args] = positionals;
+  if (values.image || command === 'discover' || values.against !== undefined) {
+    if (Object.keys(values).some(key => !['image', 'against', 'out'].includes(key)) ||
+        (values.image ? path : command) !== 'discover') throw Error(usage);
+    const feedback = values.against === undefined ? undefined : JSON.parse(readFileSync(values.against, 'utf8'));
+    const reports = (values.image ? positionals.slice(1) : args).map(readReport);
+    if (values.out !== undefined && !values.out.trim()) throw Error('--out 저장 위치가 필요합니다.');
+    const original: Snapshot | undefined = values.image ? undefined : JSON.parse(readFileSync(path, 'utf8'));
+    const images = values.out && values.image ? [] as string[] : undefined;
+    const evidence = values.image ? await imageEvidence(values.image, images) : snapshotEvidence(original!);
+    const result = evaluateDiscovery(evidence, reports, feedback, values.out ? 'inspect' : 'auto');
+    if (values.out && 'readings' in result) {
+      const html = discoveryReport(result, original, images);
+      mkdirSync(values.out, { recursive: true });
+      const file = join(values.out, 'discovery.html');
+      const temp = `${file}.${process.pid}.tmp`;
+      writeFileSync(temp, html, { mode: 0o600, flag: 'wx' });
+      renameSync(temp, file);
+      console.log(`사전 검수 · ${evidence.screens.length}개 화면 · ${file}`);
+    } else console.log(JSON.stringify(result, null, 2));
+    return;
+  }
   if (path && (values.url || values.screen)) throw Error(usage);
   if (values['hide-ads'] && !values.url) throw Error('--hide-ads는 --url로 원본을 수집할 때만 사용할 수 있습니다.');
-  if (!values.url && [values.routes, values.scope, values['max-screens']].some(v => v !== undefined))
+  if (values['probe-inputs'] && !values.url) throw Error('--probe-inputs는 --url로 새 화면을 수집할 때만 사용할 수 있습니다.');
+  if (!values.url && [values.routes, values.scope, values.viewport, values['max-screens']].some(v => v !== undefined))
     throw Error('조사 범위를 지정하려면 --url 시작 주소가 필요합니다.');
   if (values.scope !== undefined && values.scope !== 'site' && values.scope !== 'listed')
     throw Error('--scope는 site 또는 listed만 지원합니다.');
@@ -63,6 +119,8 @@ async function main() {
     : path
       ? JSON.parse(readFileSync(path, 'utf8'))
       : undefined;
+  if (values['evidence-dir']!==undefined && (!snapshot || command))
+    throw Error('--evidence-dir는 저장한 화면 관찰을 로컬 보드로 열 때만 사용할 수 있습니다.');
   const dir = values.out ?? (path && !snapshot?.screens ? join('out', basename(path, extname(path))) : undefined);
   if (!command) {
     const port = Number(values.port ?? 0);
@@ -75,14 +133,22 @@ async function main() {
       data = await surveyScreens(values.url, {
         routes, scope: values.scope, states: values.screen?.map(readScreen),
         maxScreens: values['max-screens'] === undefined ? undefined : Number(values['max-screens']),
-        channel: values.channel, labels: values.labels, hideAds: values['hide-ads'],
-        report: ({name, result, reason}) => console.log(`${status[result]} · ${stripVTControlCharacters(name)}${reason ? ` · ${reason}` : ''}`),
+        channel: values.channel, labels: values.labels, hideAds: values['hide-ads'], viewport:values.viewport,
+        probeInputs:values['probe-inputs'],
+        report: ({name, result, reason, structureOnly},limit) => console.log(
+          `${status[result]} · ${stripVTControlCharacters(name)}${structureOnly ? ' · 구조만' : ''}${limit ? ` · ${surfaceLabel(limit)}` : ''}${reason ? ` · ${reason}` : ''}`),
       });
       const {pages} = data.survey!;
-      const gaps = pages.filter(p => p.screen === undefined).length;
-      console.log(`경로·상태 ${pages.length}개 · 고유 화면 ${data.screens?.length ?? 1}개 · 미확인 ${gaps}개`);
+      const limits = data.surfaceLimits;
+      const gaps = pages.filter(p => p.screen === undefined || p.structureOnly || limits?.[p.screen]).length;
+      console.log(`경로·상태 ${pages.length}개 · 고유 화면 ${data.screens?.length ?? 1}개 · 미확인·제한 ${gaps}개`);
+      if (values['probe-inputs']) {
+        const checks=data.inputProbes?.flatMap(p=>p?.checks??[])??[];
+        const verified=checks.filter(c=>c.status==='verified');
+        console.log(`입력 자동 검사 · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건`);
+      }
     }
-    const server = serveReview(data, dir, port, !values['no-open']).on('error', fail);
+    const server = serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);
     if (values.url && values.out) {
       try {
         mkdirSync(values.out, {recursive: true});
@@ -100,7 +166,7 @@ async function main() {
   if (!snapshot) throw Error(usage);
   const { input, review, save } = openReview(snapshot, dir);
   if (command === 'research' && !args.length) {
-    const checks = researchFor(componentInventory(snapshot), snapshot.screens?.length ?? 1);
+    const checks = researchFor(componentInventory(snapshot), snapshot);
     console.log(JSON.stringify({schema:'screen-research/1', fingerprint:input.fingerprint, ...checks}, null, 2));
     return;
   }
@@ -143,8 +209,8 @@ async function main() {
         generation: candidate.generation ?? 'unknown',
         observations: candidate.count,
         screens: candidate.screenIds?.length ?? 1,
-        strategy: row.strategies[position],
-        recommended: plan.recommended,
+        strategy: review.strategyFor(row,position),
+        recommended: row.disposition==='extract' ? plan.recommended : undefined,
         regions: plan.regions.map(({ key, roles, optional }) => ({ key, roles, optional })),
         controls: input.branches?.candidates.filter(c => c.child?.parent === source)
           .map(c => ({ area: c.child?.area, role: c.controlRole, count: c.count })),
@@ -159,7 +225,15 @@ async function main() {
     console.log(`#${row.sources[0] + 1} ${stripVTControlCharacters(row.title)} · ${statusLabel[row.status]} · ${row.disposition}`);
     console.log('구현 세대:', review.candidates[row.sources[0]].generation ?? 'unknown');
     const issue = review.approvalIssue(indexes[0]);
-    if (issue) console.log(issue);
+    if (issue) console.log(stripVTControlCharacters(issue));
+    for (const id of row.sources) {
+      for (const item of review.candidates[id].guardrail?.evidence ?? []) {
+        for (const event of item.transitions) {
+          const check=retentionFor(item,event);
+          if (check && check.summary!==issue) console.log(stripVTControlCharacters(`${item.flow} · ${check.summary}`));
+        }
+      }
+    }
     for (const id of groups)
       console.log(
         `ui-composition-${id + 1}: ${snapshot.groups[id].parts.map((p) => input.classes[p]).join(' → ')}`,

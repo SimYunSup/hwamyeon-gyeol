@@ -1,11 +1,12 @@
 import puppeteer, { type Browser, type HTTPRequest } from '@cloudflare/puppeteer';
 import { resolve4, resolve6 } from 'node:dns/promises';
-import { observeScreen, type Snapshot } from '../src/screen/observe-screen.ts';
+import { isSurfaceLimit, observeScreen, type Snapshot, type SurfaceLimit } from '../src/screen/observe-screen.ts';
 import { buildScales, type ObservedToken } from '../src/screen/screen-scales.ts';
 import { transitionTargets } from '../src/screen/transition-targets.ts';
 import { pieceLabel } from '../src/screen/screen-inventory.ts';
 
 export interface Study {
+  limit?: SurfaceLimit;
   pieces?: {kind:string;variant:string;count:number}[];
   navigation?: {included:number;excluded:number};
   roles: { role: string; count: number; styles: number }[];
@@ -69,7 +70,8 @@ async function publicHost(host: string): Promise<boolean> {
 }
 
 const roles = [
-  'tab', 'menuitem', 'icon', 'toggle', 'select', 'button', 'link', 'heading', 'checkbox', 'radio',
+  'tab', 'menuitem', 'icon', 'toggle', 'select', 'button', 'link', 'heading', 'checkbox', 'radio', 'slider',
+  'spinbutton', 'colorInput',
   'textarea', 'input', 'label', 'summary', 'progress', 'meter', 'statusHistoryBar', 'table', 'cell', 'navigation', 'dialog',
   'card', 'group', 'text', 'image', 'notice',
 ];
@@ -80,6 +82,7 @@ const dimensions = Object.entries({
 });
 
 interface Measurements {
+  limit?: SurfaceLimit | null;
   viewport: Snapshot['viewport'];
   variants: Pick<Snapshot['variants'][number], 'role' | 'count' | 'style' | 'segmentColors'>[];
   targets: Study['targets'];
@@ -90,14 +93,14 @@ interface Measurements {
 // Like the harness observers, this runs in the document. Do not transfer whole snapshots,
 // font names, labels, groups, sample runs, image sources or target coordinates to the Worker.
 function measure(observe: typeof observeScreen, transitions: typeof transitionTargets): Measurements {
-  const { variants, viewport, pieces, groups } = observe(false, false);
+  const { variants, viewport, pieces, groups, surfaceLimits, transitionTargets } = observe(false, false, transitions);
   const navigation={included:0,excluded:0};
   for(const group of groups){
     if(group.interaction==='submenu')navigation.included+=group.count;
     else if(group.kind==='navigation'||group.kind==='menu'&&group.links?.length)navigation.excluded+=group.count;
   }
   return {
-    viewport,navigation,
+    viewport,navigation,limit:surfaceLimits?.[0],
     pieces:pieces?.slice(0,128).map(({kind,variant,count})=>({kind,variant,count})),
     variants: variants.filter(v=>!v.contextOnly).slice(0, 4096).map(({ role, count, style, segmentColors }) => ({
       role, count, segmentColors,
@@ -110,7 +113,7 @@ function measure(observe: typeof observeScreen, transitions: typeof transitionTa
         'border-radius': style['border-radius'], 'border-width': style['border-width'],
       },
     })),
-    targets: transitions().slice(0, 16).map(({ kind, count, minHeight, fontSize }) =>
+    targets: transitionTargets!.slice(0, 16).map(({ kind, count, minHeight, fontSize }) =>
       ({ kind, count, minHeight, fontSize })),
   };
 }
@@ -133,7 +136,7 @@ function validCount(value: number) {
 // untrusted, rebuilding the public object using only enumerated labels and bounded numbers.
 export async function studyPage(page: { evaluate(expression: string): Promise<unknown> }): Promise<Study> {
   const result = await page.evaluate(`(${measure})(${observeScreen}, ${transitionTargets})`) as Measurements;
-  const { variants, viewport, targets } = result;
+  const { variants, viewport, targets, limit } = result;
   if (!Array.isArray(viewport) || viewport.length !== 2 || !viewport.every((n) => validCount(n) && n <= 8192) ||
       !Array.isArray(variants) || variants.length > 4096 || !Array.isArray(targets) || targets.length > 16)
     throw Error('화면 관찰 결과가 올바르지 않습니다.');
@@ -201,6 +204,7 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
     ...(pieces.length?{pieces}:{}),
     ...(navigation?{navigation}:{}),
     targets: measured,
+    ...(isSurfaceLimit(limit) ? {limit:typeof limit==='string' ? limit : {step:limit.step,total:limit.total}} : {}),
     viewport: [viewport[0], viewport[1]],
   };
 }

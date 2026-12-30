@@ -4,7 +4,8 @@ import {colorsFor,frequentAccent} from './color-usage.ts';
 import {esc} from './escape.ts';
 import {frame,services,screenName,type Service} from './library.ts';
 import {profiles} from './cases/profile-registry.ts';
-import {usage,type ScreenId} from './cases/screens-registry.ts';
+import {studies,usage,type ScreenId} from './cases/screens-registry.ts';
+import {contractHTML,type ComponentContract} from '../src/screen/component-contract.ts';
 import {commonRole,controls,partsFor,references,variantFor} from './cases/catalog-registry.ts';
 import {componentSources} from '../system/observations.ts';
 import type {DecisionStory} from '../system/decision.ts';
@@ -139,18 +140,22 @@ function example(spec:Spec,{slug,screens}:Service,model:Model) {
     return story?[{item,story}]:[];
   });
   const code=componentCode(id);
-  const search=[name,screen?'':code,description,...stories.flatMap(({story})=>[story.rule,story.reason]),
+  const study=studies[slug as keyof typeof studies] as {componentContracts?:Record<string,ComponentContract>}|undefined;
+  const contract=!screen&&!spec.modeled&&model==='astra'?study?.componentContracts?.[id]:undefined;
+  const preview=`<div class="spec-view">${specimen(spec,slug,model)}</div>`;
+  const search=[name,screen?'':code,description,contract?.signature,...contract?.props.map(([key])=>key)??[],...stories.flatMap(({story})=>[story.rule,story.reason]),
     ...spec.reasons?.map(({reason})=>`분류 근거 ${reason}`)??[]].join(' ');
   return `<article class="spec" id="${id}" data-search="${esc(search)}"${screen?' data-preview':sources.length?' data-sourced':''}${spec.modeled?' data-model-part':''}>
     <h3><a href="#${id}">${esc(name)}</a>${screen?'':` <code>${esc(code)}</code>`}</h3>
     ${!stories.length||spec.modeled&&revisionFor(screens[0].id,model)?`<p>${esc(description)}</p>`:''}
+    ${contract?contractHTML(contract,preview):''}
     ${stories.map(({item,story})=>`<p class="decision-rule" data-source="${item.id}">${esc(story.rule)}</p><p class="decision-reason" data-source="${item.id}">${esc(story.reason)}</p>`).join('')}
     ${spec.reasons?.map(({source,reason})=>`<p class="role-reason" data-source="${source}"><strong>분류 근거</strong> ${esc(reason)}</p>`).join('')??''}
     ${sources.length?`<div class="spec-sources">${sources.map(item=>`<a href="/?case=${item.id}&amp;view=live${screenQuery(item.id,model)}">${esc(screenName(item))} ↗</a>`).join('')}</div>`:''}
     ${reference?.components.includes(id)?`<div class="spec-sources"><a href="${reference.url}" target="_blank" rel="noopener noreferrer">${esc(reference.label)} ↗</a></div>`:''}
     ${screen?`<div class="spec-sources"><span>${screenLabel(screen.id,modelFor(screen.id,model))}</span><a href="/?case=${screen.id}&amp;view=compare${screenQuery(screen.id,model)}">전후 비교 ↗</a><a href="/?case=${screen.id}&amp;view=proof${screenQuery(screen.id,model)}">변경 근거 ↗</a></div>`:''}
     ${stories.map(({item,story})=>decisionContext(story,item.id,model)).join('')}
-    <div class="spec-view">${specimen(spec,slug,model)}</div>
+    ${contract?'':preview}
   </article>`;
 }
 function modelTabs(slug:Service['slug'],first:string,active:Model,desktop:boolean){

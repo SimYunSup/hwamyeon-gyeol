@@ -35,8 +35,9 @@ function cover(title:string, index:number) {
 
 function choices(type:'radio'|'checkbox', label:string, items:string[]) {
   return html`<fieldset class="ds-choices"><legend>${label}</legend>
-    ${items.map((item,i) => html`<label class="choice"><input type=${type} name="choice" value=${item}
-      ?checked=${i === 0} ?disabled=${i === items.length - 1}>${item}</label>`)}
+    ${items.map((item,i) => type === 'radio'
+      ? ds.cardRadio({label:item,name:'choice',value:item,checked:i === 0,disabled:i === items.length - 1})
+      : ds.cardCheckbox({label:item,name:'choice',value:item,checked:i === 0,disabled:i === items.length - 1}))}
   </fieldset>`;
 }
 
@@ -98,6 +99,8 @@ const examples = {
   },
   checkbox() { return choices('checkbox','표시할 항목',filters); },
   radio() { return choices('radio','한 가지 선택',options); },
+  cardCheckbox() { return choices('checkbox','표시할 항목',filters); },
+  cardRadio() { return choices('radio','한 가지 선택',options); },
   select() {
     const {list,sort} = sortedList();
     return html`<label class="ds-field">${noun} 정렬<select class="ds-input"
@@ -138,6 +141,14 @@ const examples = {
     resize(2);
     const slider = ds.stepSlider({label:'글자 크기',options:['12','14','16','18','20'],index:2,onChange:resize});
     return html`${preview}${slider.root}`;
+  },
+  dimensionInput() {
+    const dimensions = ds.dimensionInput({label:'미리보기 크기',width:640,height:480,unit:'px'});
+    return dimensions.element;
+  },
+  sliderInput() {
+    const slider = ds.sliderInput({label:'품질',value:75,unit:'%'});
+    return slider.element;
   },
   ratingInput() { return ds.ratingInput(`${noun}에 별점 주기`,0,undefined,service==='boardlife'?{count:10,max:10}:{}); },
   link() {
@@ -269,7 +280,7 @@ const examples = {
     return html`${row(ds.toggleSwitch('로딩 표시',true,on => {loading.hidden = !on;}))}${loading}`;
   },
 // Cards must use the service's own content and actions, not a generated save button.
-} satisfies Record<Exclude<keyof typeof ds,'button'|'buttonSizes'|'card'> | 'link' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'inputGroup' | 'disclosure' | 'snackbar', () => unknown>;
+} satisfies Record<Exclude<keyof typeof ds,'button'|'buttonSizes'|'card'|'statusBanner'> | 'link' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'inputGroup' | 'disclosure' | 'snackbar', () => unknown>;
 
 class GyolExample extends LitElement {
   static properties = {component:{type:String}};
@@ -282,13 +293,11 @@ class GyolExample extends LitElement {
     [hidden] { display:none !important; }
     :focus-visible { outline:3px solid var(--ds-accent-ink); outline-offset:3px; }
     .stack, form { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ds-space-3); }
-    .row, .choice { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-space-2); }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-space-2); }
     .place-types {display:flex;flex-wrap:wrap;gap:8px}
     .place-types .ds-tab {border:1px solid #7b919e;background:white;color:#242b31;min-height:42px;border-radius:99px}
     .place-types .ds-tab[aria-pressed=true] {background:var(--ds-brand);color:var(--ds-on-brand);border-color:var(--ds-brand)}
-    .choice, summary { cursor:pointer; min-height:var(--ds-md); font:var(--ds-label); }
-    .choice:has(:disabled) { color:var(--ds-muted); cursor:not-allowed; }
-    .choice input { width:18px; height:18px; margin:0; accent-color:var(--ds-brand); }
+    summary { cursor:pointer; min-height:var(--ds-md); font:var(--ds-label); }
     .ds-input-group { padding-inline-end:4px; border-radius:var(--ds-field-radius,var(--ds-radius-sm)); }
     .ds-card { padding:var(--ds-space-4); }
     .ds-tooltip, .ds-link-dropdown { max-width:100%; }

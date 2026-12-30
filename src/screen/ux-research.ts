@@ -1,8 +1,33 @@
 import type { ComponentFamily } from './screen-inventory.ts';
+import type { DomainRegion, Snapshot } from './observe-screen.ts';
 
 // A match is a reason to investigate, not a usability violation. Nothing here
 // grants a component approval or infers how the interface was authored.
 export const research = {
+  reachability: {
+    title:'보이는 위치와 실제 조작 가능성', kind:'ClickWise · 2026.12 공개 원고 §3.1',
+    url:'https://arxiv.org/abs/2612.11116',
+    finding:'대상이 보이더라도 다른 창이 입력을 가로채거나 비활성 상태라면 위치를 맞히는 것만으로는 부족합니다.',
+    question:'지금 이 위치에서 조작을 막는 조건이 있나요?',
+    check:'가리는 요소와 비활성 표시를 구분합니다. 안전한 환경에서 제한을 풀고 같은 위치와 키보드 입력을 다시 대조하세요.',
+    limit:'일부 지점의 포인터 검사나 비활성 선언만으로 실제 실행과 키보드 동작을 단정할 수 없습니다.',
+  },
+  recipient: {
+    title:'누른 부분과 실제로 반응하는 버튼', kind:'GUI-TELL · 2026.12 공개 원고 §3.1',
+    url:'https://arxiv.org/abs/2612.19140',
+    finding:'클릭한 그림 하나나 전체 컨테이너 대신 실제 조작을 받는 범위를 찾으면 대상이 뒤바뀌는 오류를 줄일 수 있습니다.',
+    question:'아이콘이나 체크 표시 옆을 눌러도 되나요?',
+    check:'글자나 빈 곳을 눌러 보세요. 안쪽에 별도 링크가 있다면 그 링크를 눌렀을 때도 같은 항목이 선택되는지 구분합니다.',
+    limit:'연결된 두 위치는 별도 사용처가 아닙니다. 주변 카드 전체가 같은 명령을 받는다는 뜻도 아닙니다.',
+  },
+  retention: {
+    title:'경로 방문과 상태가 이어지는 과업', kind:'WebsiteBench · 2026.12 공개 원고 §3.3',
+    url:'https://arxiv.org/abs/2612.39766',
+    finding:'페이지 응답, 조작 직후 변화, 여러 단계를 거친 뒤의 상태 유지와 복구는 서로 다른 검사입니다.',
+    question:'다음 단계로 갔다 돌아와도 필요한 선택이나 입력이 남나요?',
+    check:'기준이 되는 선택을 만든 뒤 다음 단계와 복귀를 순서대로 기록하세요. 새로고침이나 재시작 뒤에도 남아야 한다면 그 시점에 다시 대조하세요.',
+    limit:'초기화가 의도된 작업은 유지 대상에서 뺍니다. 한 단계의 성공이나 같은 주소를 다시 여는 것만으로는 확인할 수 없습니다.',
+  },
   iterate: {
     title: '계산기를 거꾸로 쓰는 사람들', kind: 'NN/g · 이용자 관찰',
     url: 'https://www.nngroup.com/articles/calculator-expectations/#toc-people-use-calculator-tools-forward-and-backward-6',
@@ -96,8 +121,24 @@ export const research = {
     url: 'https://www.ui-line.com/html/intro/intro00/intro_00_00.php',
     finding: '선으로 이어진 역에서 출발과 도착을 선택하고 환승 노선과 경유 순서를 확인합니다.',
     question: '지점을 바꾸면 연결과 방향도 읽을 수 있나요?',
-    check: '양 끝과 중간 역을 양방향으로 선택합니다. 경유 구간·환승·조회 결과가 어긋나거나 선택 목록만 남으면 다시 설계합니다.',
+    check: '양 끝·중간 역과 분기에서 표식과 이름을 대조합니다. 출발과 도착을 고를 수 있을 때만 방향을 바꿔 경유 구간·환승·조회 결과를 확인합니다.',
     limit: '실제 노선과 지점이 있는 경우입니다. 정적 안내도 파일은 이미지이며, 표식만으로 상호작용을 단정하지 않습니다.',
+  },
+  reorder: {
+    title:'선택과 항목 이동', kind:'W3C APG · 키보드 예시',
+    url:'https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-rearrangeable/',
+    finding:'단일 선택 예시에서는 순서를 바꿔도 같은 항목에 초점이 남습니다. 복수 선택 예시에서는 선택을 유지하며 초점만 옮길 수 있습니다.',
+    question:'초점이 있는 항목과 실제로 이동할 항목을 구별할 수 있나요?',
+    check:'선택한 뒤 초점을 옮겨 보고 이동 전후의 항목·순서·초점을 대조합니다. 비어 있는 쪽도 확인합니다.',
+    limit:'키보드 구현 예시입니다. 표시만 보고 이동 단축키나 다중 선택 방식을 확정하지 않습니다.',
+  },
+  sorting: {
+    title:'정렬을 바꾸는 열 머리글', kind:'W3C APG · 표 예시',
+    url:'https://www.w3.org/WAI/ARIA/apg/patterns/table/examples/sortable-table/',
+    finding:'정렬할 수 있는 열에만 버튼이 있고 지금 정렬한 열에 방향을 표시합니다. 한 열은 정렬 기능이 없습니다.',
+    question:'열의 순서 표시와 실제로 바뀐 행 순서가 일치하나요?',
+    check:'숫자 열을 두 번 정렬한 뒤 다른 열로 바꿉니다. 이전 방향 표시가 남거나 서로 다른 행의 값이 섞이지 않는지 확인합니다.',
+    limit:'정적 표에 정렬이나 편집 기능을 추가하라는 뜻이 아닙니다. 다중 정렬이라면 우선순위도 따로 확인합니다.',
   },
   hierarchy: {
     title: '생성형 시안의 맥락과 시각 위계', kind: 'NN/g · 프로토타입 전문가 평가',
@@ -110,46 +151,96 @@ export const research = {
 } as const;
 
 export type ResearchTopic = keyof typeof research;
+type Signal = DomainRegion['signals'][number];
+const anchors: Partial<Record<ResearchTopic,Signal[]>> = {
+  reachability:['actionLimit'], recipient:['cardCheckbox','cardRadio','actionScope','statusBanner'],
+  workspace:['imageComparison','exportResult'],compare:['imageComparison'],
+  route:['stopSequence'], sorting:['sortOrder'], reorder:['listOrder','listMove'],
+  iterate:['calculate','liveResult'], context:['calculate','liveResult'],
+  fields:['fields','dateParts','bounds','dimensionInput','sliderInput'], payPeriod:['dateRange','dateParts'],
+};
 
-export function researchFor(families: ComponentFamily[], count: number) {
-  const screens = Array.from({ length: count }, () => new Map<string, number>());
+export function researchFor(families: ComponentFamily[], snapshot: Snapshot) {
+  const screens = Array.from({ length: snapshot.screens?.length ?? 1 }, () => ({
+    roles:new Map<string,number>(), clues:new Map<Signal,number>(),
+    several:false, submit:false, multiSubmit:false, disclosure:false, retention:false,
+  }));
   for (const family of families) {
     for (const sample of family.examples) {
-      const roles = screens[sample.screen];
+      const {roles} = screens[sample.screen];
       roles.set(family.kind, (roles.get(family.kind) ?? 0) + sample.count);
     }
   }
+  for (const [i,{screen=0,signals}] of (snapshot.domainRegions ?? []).entries()) {
+    const {clues}=screens[screen];
+    for (const signal of signals) if (!clues.has(signal)) clues.set(signal,i+1);
+  }
+  const inputs = ['input','select','textarea','slider','spinbutton','colorInput'];
+  // Repeated options aren't separate fields. A button or disclosure in an
+  // unrelated part of the page doesn't establish a form-level operation.
+  for (const {behavior,screen=0} of snapshot.variants)
+    if (behavior?.transitions.some(t=>t.retention)) screens[screen].retention=true;
+  for (const {kind,screen=0,parts,behavior,partBehavior} of snapshot.groups) {
+    if (behavior?.transitions.some(t=>t.retention) || partBehavior?.some(b=>b?.transitions.some(t=>t.retention)))
+      screens[screen].retention=true;
+    if (kind !== 'form') continue;
+    let fields=0, action=false, disclosure=false;
+    for (const id of parts) {
+      const role=snapshot.variants[id].role;
+      if (inputs.includes(role)) fields++;
+      if (role==='button') action=true;
+      if (role==='summary') disclosure=true;
+    }
+    if (!fields) continue;
+    screens[screen].several ||= fields>1;
+    screens[screen].submit ||= action;
+    screens[screen].multiSubmit ||= action && fields>1;
+    screens[screen].disclosure ||= disclosure;
+  }
   const sources: Partial<Record<ResearchTopic, typeof research[ResearchTopic]>> = {};
-  const cases = screens.map((roles, screen) => {
-    const questions: { topic: ResearchTopic; kinds: string[] }[] = [];
+  const fields = [...inputs,'radio','checkbox','cardCheckbox','cardRadio'];
+  const outputs = ['table', 'metric', 'descriptionList', 'chart'];
+  const cases = screens.map(({roles,clues,several,submit,multiSubmit,disclosure,retention}, screen) => {
+    const questions: { topic: ResearchTopic; kinds: string[]; regions?:number[] }[] = [];
     const has = (kind: string) => roles.has(kind);
     function suggest(topic: ResearchTopic, ...kinds: string[]) {
+      const observed = kinds.filter(has);
+      const regions=anchors[topic]?.map(key=>clues.get(key)).filter(id=>id!==undefined);
+      if (!observed.length && !regions?.length) return;
       sources[topic] = research[topic];
-      questions.push({ topic, kinds: kinds.filter(has) });
+      questions.push({ topic, kinds: observed, ...(regions?.length ? {regions} : {}) });
     }
-    const fields = ['input', 'select', 'radio', 'checkbox', 'cardCheckbox', 'regionMap', 'textarea'];
-    const outputs = ['table', 'metric', 'descriptionList', 'chart'];
-    const editing = fields.some(has);
+    if (clues.has('actionLimit')) suggest('reachability');
+    if (clues.has('actionScope') || clues.has('cardCheckbox') || clues.has('cardRadio') || has('statusBanner')) suggest('recipient','statusBanner');
+    const limit=snapshot.surfaceLimits?.[screen];
+    if (retention || (limit && typeof limit==='object'))
+      suggest('retention','form','progress',...fields,'toggle','tab','summary','button');
+    const calculation = has('calculator') || clues.has('calculate');
     if (has('routeMap')) suggest('route', 'routeMap', 'select');
-    if (has('calculator') || (editing && has('button') && outputs.some(has))) {
+    if (clues.has('listMove') || clues.has('listOrder')) suggest('reorder','listBox','button');
+    if (clues.has('sortOrder')) suggest('sorting','table','button');
+    if (calculation || clues.has('liveResult')) {
       suggest('iterate', 'calculator', ...fields, ...outputs, 'button');
       suggest('context', 'calculator', ...fields, ...outputs);
-      if ((roles.get('input') ?? 0) > 1) suggest('payPeriod', 'input', ...outputs);
+      if (calculation && has('price') && (clues.has('dateRange') || clues.has('dateParts')))
+        suggest('payPeriod', 'price', ...inputs, ...outputs);
     }
-    if (fields.reduce((n, key) => n + (roles.get(key) ?? 0), 0) > 1) {
-      suggest('fields', ...fields);
-      if (has('form')) suggest('formStudy', 'form', ...fields);
+    if (several || clues.has('fields') || clues.has('dateParts') || clues.has('bounds') || has('dimensionInput') || has('sliderInput')) {
+      suggest('fields', ...fields,'dimensionInput','sliderInput');
+      if (multiSubmit && has('form')) suggest('formStudy', 'form', ...fields);
     }
-    if (editing && has('button')) suggest('errors', ...fields, 'button');
-    if (has('textarea') || (editing && has('summary'))) suggest('workspace', ...fields, 'button', 'summary');
+    if (submit || clues.has('calculate')) suggest('errors', ...fields, 'button');
+    if (has('textarea') || disclosure || has('imageComparison') || has('exportResult'))
+      suggest('workspace', ...fields, 'button', 'summary', 'imageComparison','exportResult');
     if (has('textarea') && has('button')) {
       suggest('editor', 'textarea', 'button');
       if (has('input') && has('checkbox')) suggest('match', 'input', 'checkbox', 'textarea');
       if (has('tab') || has('tabs') || has('menu') || has('navigation') || (roles.get('button') ?? 0) >= 3)
         suggest('tools', 'tab', 'tabs', 'menu', 'navigation', 'textarea', 'button');
     }
-    if (has('tabs') || has('tab') || (roles.get('textarea') ?? 0) > 1) suggest('compare', 'tabs', 'tab', 'textarea');
-    if (has('cardGroup') || (roles.get('card') ?? 0) > 1 || (editing && has('button')))
+    if (has('tabs') || has('tab') || (roles.get('textarea') ?? 0) > 1 || has('imageComparison'))
+      suggest('compare', 'tabs', 'tab', 'textarea', 'imageComparison');
+    if (has('cardGroup') || (roles.get('card') ?? 0) > 1 || multiSubmit)
       suggest('hierarchy', 'cardGroup', 'card', 'button', ...outputs);
     return { screen, observations: Object.fromEntries(roles), questions };
   });

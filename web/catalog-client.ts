@@ -6,9 +6,10 @@ import './desktop-catalog.ts';
 import './frames.ts';
 import './requests-client.ts';
 import styles from '../system/styles.css';
+import sheetStyles from '../src/screen/component-sheet.css';
 
 const css = new CSSStyleSheet();
-css.replaceSync(styles);
+css.replaceSync(styles+'\n'+sheetStyles);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets,css];
 
 const searchTerm=(value:string)=>value.toLowerCase().replace(/\s/g,'');

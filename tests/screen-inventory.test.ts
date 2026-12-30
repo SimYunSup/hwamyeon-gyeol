@@ -67,6 +67,14 @@ test('실측 도표의 변형과 출처를 바꿔 보아도 임의의 재사용 
   const {html}=renderBoard(combined,compiled);await page.setContent(html);
   const button=page.locator('.inventory-card[data-kind=chart]');await button.click();
   const img=page.locator('#inventoryFull img');assert.equal(await img.getAttribute('src'),pieces[0].image);
+  const back=page.getByRole('button',{name:'이전 표본'}),next=page.getByRole('button',{name:'다음 표본'});
+  assert(await back.isDisabled());
+  await next.press('Enter');
+  assert.equal(await img.getAttribute('src'),pieces[1].image);
+  assert.match(await page.locator('#inventoryMeta').innerText(),/기간별 · 막대/);
+  assert(await next.isDisabled());
+  await back.press('Enter');
+  assert.equal(await img.getAttribute('src'),pieces[0].image);
   await page.locator('#inventorySample').selectOption('1');assert.equal(await img.getAttribute('src'),pieces[1].image);
   assert.match(await page.locator('#inventoryMeta').innerText(),/기간별 · 막대/);
   assert.equal(await page.locator('#inventoryReview').isVisible(),false);
@@ -74,7 +82,11 @@ test('실측 도표의 변형과 출처를 바꿔 보아도 임의의 재사용 
   assert.equal(await page.locator('.inventory-card').count(),1);
   assert.equal(await button.locator('img').getAttribute('src'),pieces[1].image);
   await page.locator('#inventorySource').selectOption('0');assert(await page.locator('#inventoryEmpty').isVisible());
-  await page.locator('#inventoryAll').click();await page.locator('.inventory-card[data-kind=button]').click();
+  await page.locator('#inventoryAll').click();
+  await page.locator('#inventoryNav').getByRole('button',{name:/액션/}).press('Enter');
+  assert.equal(await page.locator('.inventory-card').count(),1);
+  await page.locator('.inventory-card[data-kind=button]').click();
+  assert(await page.locator('#samplePicker').isHidden());
   await page.locator('#inventoryReview').click();assert(await page.locator('#candidates').isVisible());
   assert.equal(await page.locator('#export').isDisabled(),true);assert.deepEqual(errors,[]);
 });
@@ -172,13 +184,125 @@ test('체크 카드의 상태와 일반 체크박스를 구별하고 독립 실�
   assert.doesNotMatch(JSON.stringify(snapshot),/개별선택|별도선택|묶음선택/);
   const families=componentInventory(snapshot);
   const cards=families.find(row=>row.kind==='cardCheckbox')!;
-  assert.equal(cards.name,'체크 카드');
+  assert.equal(cards.name,'카드형 체크박스');
   assert.deepEqual(cards.examples.map(e=>[e.label,e.count,e.box?.[2]]),[['선택',1,262],['미선택',2,262],['부분 선택',1,262]]);
   assert.ok(cards.examples.every(e=>snapshot.pieces![e.id].image));
   assert.equal(families.find(row=>row.kind==='checkbox')!.examples.reduce((n,e)=>n+e.count,0),5);
   assert.ok(!families.some(row=>row.kind==='cardGroup'));
   assert.equal(families.find(row=>row.kind==='card')!.examples.length,1);
   assert.ok(compileScreen(snapshot).candidates.every(c=>c.guardrail?.allowed[0]==='hold'));
+});
+
+test('한 줄 선택 카드도 복수·단일 동작을 나누고 같은 카드를 입력과 별도 위치로 중복 표시하지 않는다',async t=>{
+  const page=await browser.newPage({offline:true,viewport:size});
+  t.after(()=>page.close());
+  page.setDefaultTimeout(3500);
+  const options=(type:string,name:string)=>`<fieldset><legend>${name}</legend>
+    <label class="tile"><input type="${type}" name="${name}"><span>첫 항목</span></label>
+    <label class="tile"><input type="${type}" name="${name}"><span>둘째 항목</span></label></fieldset>`;
+  const screen=async(width:number)=>{
+    await page.setContent(`<style>.tile{display:flex;align-items:center;box-sizing:border-box;border:1px solid;padding:8px;width:${width}px;height:44px}</style>
+      ${options('checkbox','project')}${options('radio','size')}${options('radio','timeline')}`);
+    const choices=page.locator('.tile');
+    for(const i of [0,1,2,3,4])await choices.nth(i).click({position:{x:width-12,y:22}});
+    assert.deepEqual(await page.locator('input').evaluateAll(ns=>ns.map(el=>(el as HTMLInputElement).checked)),[true,true,false,true,true,false]);
+    return capturePage(page);
+  };
+  const first=await screen(280);
+  assert.deepEqual(first.domainRegions?.map(r=>[r.signals,r.count]),[
+    [['cardCheckbox'],2],[['cardRadio'],2],[['cardRadio'],2],
+  ]);
+  const inventory=componentInventory(first);
+  assert(!inventory.some(f=>['radio','checkbox'].includes(f.kind)));
+  assert.equal(inventory.find(f=>f.kind==='cardRadio')!.examples.reduce((n,e)=>n+e.count,0),4);
+  const combined=combineScreens([{name:'문의',snapshot:first},{name:'지원서',snapshot:await screen(200)}]);
+  const input=compileScreen(combined);
+  assert.equal(input.branches.candidates.length,0);
+  await page.setContent(renderBoard(combined,input).html);
+  const sheet=page.locator('#componentSheet');
+  const liveOptions=sheet.locator('.choice-options input');
+  await sheet.getByLabel('label',{exact:true}).fill('관심 분야 <A>');
+  await sheet.getByLabel('hint',{exact:true}).fill('선택 사항');
+  await sheet.getByLabel('value',{exact:true}).fill('a"b');
+  await sheet.getByLabel('name · 그룹').fill('interests');
+  await sheet.getByLabel('indeterminate').check();
+  assert(await liveOptions.first().evaluate((n:HTMLInputElement)=>n.indeterminate));
+  await sheet.getByRole('checkbox',{name:'관심 분야 <A>'}).press('Space');
+  assert.equal(await sheet.locator('output').innerText(),'onChange(true, "a\\\"b")');
+  await liveOptions.nth(1).check();
+  assert.deepEqual(await sheet.locator('form').evaluate((n:HTMLFormElement)=>new FormData(n).getAll('interests')),['a"b','sms']);
+  await sheet.getByLabel('disabled').check();
+  assert(await liveOptions.first().isDisabled());
+  const code=await sheet.locator('pre').innerText();
+  assert(code.includes('a\\\"b')&&code.includes('disabled: true')&&code.includes('선택 사항'));
+  assert.equal(await sheet.locator('pre a').count(),0);
+  await page.locator('#inventorySearch').fill('CardRadio');
+  assert.equal(await sheet.getByLabel('indeterminate').count(),0);
+  await liveOptions.first().check();
+  await liveOptions.first().press('ArrowRight');
+  assert(!await liveOptions.first().isChecked()&&await liveOptions.nth(1).isChecked());
+  assert.equal(await sheet.locator('output').innerText(),'onChange("week")');
+  assert(await page.locator('#export').isDisabled());
+  await page.locator('#inventorySource').selectOption('1');
+  const uses=page.locator('#componentEvidence .component-captures button');
+  assert.equal(await uses.count(),1);
+  assert.match(await uses.first().innerText(),/지원서/);
+  await page.locator('#inventorySource').selectOption('');
+  await page.locator('.inventory-card[data-kind=cardRadio]').click();
+  const gallery=page.locator('#inventoryScreens');
+  assert.equal(await gallery.locator('button img').count(),2);
+  for (const [screen,name] of [[1,'지원서'],[0,'문의']] as const) {
+    await gallery.getByRole('button',{name:new RegExp(name)}).click();
+    const original=combined.pieces!.find(p=>p.screen===screen && p.kind==='cardRadio')!;
+    const [, ,w,h]=original.box!;
+    const meta=await page.locator('#inventoryMeta').innerText();
+    assert(meta.startsWith(name) && meta.includes(`${w} × ${h}px`));
+    assert.equal(await page.locator('#inventoryFull img').getAttribute('src'),original.image);
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('#inventorySearch').fill('카드형');
+  await page.locator('#discovery summary').click();
+  assert.match(await page.locator('#discovery').innerText(),/CardCheckbox.*CardRadio/s);
+  assert.doesNotMatch(await page.locator('#discovery').innerText(),/조작 범위|선택 표시와 옆에/);
+});
+
+test('같은 섀도 입력이라도 카드 본문까지 레이블이 덮는 경우만 카드형으로 구분한다',async t=>{
+  const page=await browser.newPage({offline:true,viewport:size});t.after(()=>page.close());
+  await page.setContent(`<style>article{position:relative;border:1px solid;width:300px;height:90px}
+    x-pick{position:static;display:block;text-align:right}button{position:relative;z-index:1}</style>
+    <article>카드<x-pick extended></x-pick><button>미리 보기</button></article>
+    <article>일반<x-pick></x-pick></article>
+    <script>for(const n of document.querySelectorAll('x-pick'))n.attachShadow({mode:'open'}).innerHTML=
+    '<style>label{display:inline-flex;padding:4px}:host([extended]) label::before{content:\"\";position:absolute;inset:0}</style><label><input aria-label=\"선택\" type=\"checkbox\"></label>'</script>`);
+  for(const row of await page.locator('article').all())await row.click({position:{x:15,y:12}});
+  await page.getByRole('button').click();
+  assert.deepEqual(await page.locator('input').evaluateAll(es=>es.map(e=>(e as HTMLInputElement).checked)),[true,false]);
+  const data=await capturePage(page);
+  const cards=data.pieces!.filter(p=>p.kind==='cardCheckbox');
+  assert.deepEqual(cards.map(p=>[p.variant,p.count,p.box?.[2]]),[['checked',1,302]]);
+  const families=componentInventory(data);
+  assert(families.some(f=>f.kind==='checkbox') && families.some(f=>f.kind==='button'));
+});
+
+test('표면 없는 일반 입력·혼합 묶음·독립 링크·스위치·유효하지 않은 라디오 상태를 카드로 바꾸지 않는다',async t=>{
+  const page=await browser.newPage({offline:true,viewport:size});
+  t.after(()=>page.close());
+  await page.setContent(`<style>.box{display:flex;padding:12px;border:1px solid}</style>
+    <fieldset>
+      <label class="box"><input type="radio" name="size">소형</label>
+      <label><input type="radio" name="size">대형</label>
+    </fieldset>
+    <label class="box"><input type="checkbox">동의 <a href="#terms">약관</a></label>
+    <label class="box"><input type="checkbox" role="switch">알림</label>
+    <fieldset class="box"><label><input type="checkbox">A</label><label><input type="checkbox">B</label></fieldset>
+    <div class="box" role="radio" aria-checked="mixed">잘못된 상태</div>
+    <div class="box" role="radio" aria-checked="false">직접 만든 항목</div>`);
+  const shot=await capturePage(page);
+  assert.deepEqual(shot.pieces?.filter(p=>p.kind.startsWith('card')).map(p=>[p.kind,p.variant,p.count]),
+    [['cardRadio','unchecked',2]]);
+  const signals=shot.domainRegions!.flatMap(r=>r.signals);
+  assert(signals.includes('radio') && signals.includes('checkbox'));
+  assert(!signals.includes('cardRadio') && !signals.includes('cardCheckbox'));
 });
 
 test('내비게이션 포함·제외 근거를 출처별로 제시하고 접힌 메뉴에서도 연결된 하위 링크를 찾는다',async t=>{
@@ -234,6 +358,32 @@ test('같은 대상을 조작하는 컨트롤과 하위 목록을 여는 메뉴�
   assert.ok(compiled.plans.some(plan=>plan.name==='Navigation'));
   assert.ok(compiled.candidates.every(c=>c.guardrail?.allowed[0]==='hold'));
   assert.equal(createReview(compiled).approvedCSS(),'');
+});
+
+test('좁은 후보 미리보기에서 목록과 사진으로 같은 위치를 고정하고 해제할 수 있다',async t=>{
+  const page=await browser.newPage({offline:true,viewport:size});
+  t.after(()=>page.close());
+  page.setDefaultTimeout(3500);
+  await page.setContent(`<form style="display:flex;width:820px"><label for="item">항목</label>
+    <input id="item" style="width:600px"><button type="button">추가</button></form>`);
+  const source=await capturePage(page);
+  await page.setViewportSize({width:360,height:700});
+  await page.setContent(renderBoard(source,compileScreen(source)).html);
+  await page.locator('#reviewMode').click();
+  const stage=page.locator('.stage').first();
+  const picker=stage.getByRole('combobox',{name:/원본 위치 고정/});
+  await picker.selectOption({index:1});
+  const first=await stage.locator('output').innerText();
+  assert.match(first,/px/);
+  await picker.press('Escape');
+  assert.equal(await picker.inputValue(),'');
+  await stage.locator('.hit-area').first().click();
+  assert.equal(await picker.evaluate((s:HTMLSelectElement)=>s.selectedIndex),1);
+  assert.equal(await stage.locator('output').innerText(),first);
+  // Numbered options let keyboard users distinguish identical labels and sizes.
+  await picker.press('2');
+  assert.match(await stage.locator('output').innerText(),/^2\. .*input/);
+  assert.equal(await stage.locator('[data-pinned]').getAttribute('data-part'),'1');
 });
 
 test('캔버스 단독 화면도 남기되 외부 변형 문자열과 잘못된 수집 좌표는 거부한다',()=>{

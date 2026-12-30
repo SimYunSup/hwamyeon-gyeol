@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Snapshot } from '../screen/observe-screen.ts';
 import { combineScreens, compileScreen, renderBoard } from '../screen/screen-system.ts';
 import { createReview } from '../screen/screen-review.ts';
+import { brandReview } from './brand.ts';
 
 export function openReview(snapshot: Snapshot, output?: string) {
   const input = compileScreen(snapshot);
@@ -43,9 +44,9 @@ function launch(url: string) {
   child.unref();
 }
 
-function board(snapshot: Snapshot, output?: string) {
+function board(snapshot: Snapshot, output?: string, evidenceDir?:string) {
   const store = openReview(snapshot, output);
-  const { html } = renderBoard(snapshot, store.input, true);
+  const { html } = renderBoard(snapshot, store.input, true, evidenceDir);
   return { ...store, html };
 }
 function revision(raw: string) {
@@ -57,15 +58,16 @@ export function serveReview(
   output: string | undefined,
   port: number,
   autoOpen: boolean,
+  evidenceDir?: string,
 ) {
-  let session = snapshot ? board(snapshot, output) : undefined;
+  let session = snapshot ? board(snapshot, output, evidenceDir) : undefined;
   let origin = '';
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     );
     function send(code: number, body = '', type = 'text/plain') {
       res.writeHead(code, { 'Content-Type': type + '; charset=utf-8' });
@@ -76,9 +78,15 @@ export function serveReview(
       if (req.method === 'GET' && req.url === '/')
         return send(
           200,
-          session?.html ?? readFileSync(new URL('./review-open.html', import.meta.url), 'utf8'),
+          session?.html ?? brandReview(readFileSync(new URL('./review-open.html', import.meta.url), 'utf8'), true),
           'text/html',
         );
+      if (req.method === 'GET' && (req.url === '/fonts/Paperlogy-7Bold.woff2' || req.url === '/fonts/SUITE-Variable.woff2')) {
+        const font = readFileSync(new URL(`../../web/public${req.url}`, import.meta.url));
+        res.writeHead(200, { 'Content-Type':'font/woff2', 'Cache-Control':'private, max-age=86400' });
+        res.end(font);
+        return;
+      }
       if (req.method === 'GET' && req.url === '/review' && session) {
         const raw = session.read();
         res.setHeader('ETag', revision(raw));

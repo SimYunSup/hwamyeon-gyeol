@@ -1,21 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390" role="img" aria-labelledby="title desc">
-<title id="title">제품 전체에서 공통 컴포넌트를 찾는 과정</title>
-<desc id="desc">모든 경로와 상태를 목록화하고 미접근 사유를 재검토합니다. 전체 관찰에서 토큰과 변형을 도출하고 독립 사용처 최소 두 곳의 동작과 반례를 확인합니다. 사례집에는 대표 과업을 선별합니다.</desc>
-<defs>
- <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10" fill="#bc3e20"/></marker>
- <g id="window"><rect width="182" height="122" fill="#fff" stroke="#282820" stroke-width="1.5"/><path d="M0 21H182" stroke="#282820"/><circle cx="13" cy="11" r="3"/><circle cx="24" cy="11" r="3"/></g>
-</defs>
-<rect width="1200" height="390" fill="#f6f4ed"/>
-<g font-family="Pretendard,Apple SD Gothic Neo,Malgun Gothic,sans-serif" fill="#1c1c17">
-<g font-family="monospace" font-size="17" fill="#ad3115"><text x="36" y="40">01 / CAPTURE</text><text x="394" y="40">02 / INSPECT</text><text x="836" y="40">03 / DECIDE</text></g>
-<g font-size="26" font-weight="700"><text x="36" y="82">전체 화면·상태 목록</text><text x="394" y="82">동작과 반례 대조</text><text x="836" y="82">사람이 결정</text></g>
-<g font-size="17"><text x="36" y="115">라우터 · 사이트맵 · 메뉴 · 하위 링크</text><text x="36" y="368">미접근 사유 기록 · 재검토</text><text x="394" y="368">독립 사용처 최소 두 곳에서 검증</text><text x="836" y="368">사례집은 대표 과업만 선별</text></g>
-<g transform="translate(42 137)"><use href="#window"/><path d="M14 37h64v48H14zm86 0h64v48h-64z" fill="#d2d9da"/><path d="M14 96h46m40 0h46" stroke="#333" stroke-width="5"/><circle cx="69" cy="46" r="7" fill="#bc3e20"/></g>
-<g transform="translate(143 205)"><use href="#window"/><path fill="#d2d9da" d="M13 35h69v74H13z"/><path d="M95 41h44m-44 16h67m-67 12h58" stroke="#333" stroke-width="4"/><circle cx="161" cy="41" r="7" fill="#bc3e20"/><rect x="95" y="88" width="73" height="21" fill="#244439"/></g>
-<path d="M334 226H380M714 226h52V146h53M766 226h53M766 226v80h53" fill="none" stroke="#bc3e20" stroke-width="2.5" marker-end="url(#arrow)"/>
-<rect x="394" y="117" width="320" height="214" fill="#fff" stroke="#aaa99e"/>
-<g font-size="20"><text x="414" y="157">누르면 무엇이 바뀌나?</text><text x="414" y="218">닫은 뒤 초점은 어디로 가나?</text><text x="414" y="280">겉모양만 같은 반례는 없나?</text></g>
-<path d="M414 183h280M414 245h280" stroke="#d2d0c9"/>
-<path d="M837 114h327v65H837z" fill="#22483a"/><path d="M837 194h327v65H837zM837 274h327v65H837z" fill="#e6e3da"/>
-<g font-size="20" font-weight="600"><text x="855" y="154" fill="white">기존 구현 재사용 · 조합</text><text x="855" y="234">공통 부품 추출 · 개별 유지</text><text x="855" y="314">근거가 부족하면 보류</text></g>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="468" viewBox="0 0 900 468" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">화면결의 기본 검토와 선택 검수</title>
+  <desc id="desc">공개 URL에서 화면을 수집해 컴포넌트와 Props, 사용 코드, 실제 사용처와 판단 근거를 확인합니다. 사람이 승인한 스타일만 CSS로 내보냅니다. 필요하면 수집한 화면이나 별도 이미지에서 사실과 판단을 나눠 기록합니다. 확인한 사실만으로 독립 판정을 받고 누락과 이견은 원본에서 확인한 뒤 검토자가 반영합니다.</desc>
+  <style>
+    svg {
+      --paper: #fff; --ink: #1f1f1f; --text: #455263;
+      --blue: #2265ad; --wash: #eff6ff; --tint: #c6def8;
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      text-anchor: middle; fill: var(--ink);
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --paper: #0d1117; --ink: #f0f4fa; --text: #c0cddd;
+        --blue: #87befc; --wash: #142338; --tint: #214975;
+      }
+    }
+    .art { fill: var(--paper); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round }
+    .arrow, .branch { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round }
+    .branch { stroke: var(--blue) }
+    .step, .check { font-size: 29px; font-weight: 750; letter-spacing: -1px }
+    .check { fill: var(--blue); font-size: 25px }
+    .detail { font-size: 20px; fill: var(--text) }
+    .note { font-size: 19px; font-weight: 600; fill: var(--blue) }
+    .brief { display: none }
+    @media (max-width: 620px) {
+      .detail { display: none }
+      .step { font-size: 40px }
+      .brief { display: inline; font-size: 32px; fill: var(--text) }
+      .check { font-size: 34px }
+      .note { font-size: 30px }
+    }
+  </style>
+
+  <rect width="900" height="468" rx="12" fill="var(--paper)"/>
+  <path class="arrow" d="M246 79H353m-10-10 10 10-10 10M546 79H653m-10-10 10 10-10 10"/>
+
+  <!-- Browser windows and a selected region. -->
+  <g class="art" transform="translate(87 30)">
+    <rect width="104" height="77" rx="5" fill="var(--tint)"/>
+    <rect x="22" y="19" width="104" height="77" rx="5"/>
+    <path d="M22 38H126"/>
+    <path d="M32 29h5m5 0h5" stroke-width="4"/>
+    <path d="M35 51h39v32H35z" fill="var(--tint)" stroke="var(--blue)"/>
+    <path d="M84 55h29M84 67h29M84 79h19"/>
+  </g>
+  <!-- Matching positions in two uses. -->
+  <g class="art" transform="translate(384 31)">
+    <rect x="0" y="5" width="55" height="86" rx="4"/>
+    <rect x="77" y="5" width="55" height="86" rx="4"/>
+    <path d="M10 19h35M10 31h23M10 77h35M87 19h35M87 31h27M87 43h35"/>
+    <path d="M10 45h35v18H10zM87 57h35v18H87z" stroke="var(--blue)" fill="var(--tint)"/>
+    <path d="M45 54h21v12h21" fill="none" stroke="var(--blue)" stroke-dasharray="5 4"/>
+  </g>
+  <!-- Review record and the human approval mark. -->
+  <g class="art" transform="translate(701 29)">
+    <path d="M3 1h58l22 22v74H3z"/>
+    <path d="M61 1v22h22" fill="var(--tint)"/>
+    <path d="M17 24h28M17 39h49M17 54h33M17 69h19"/>
+    <circle cx="80" cy="74" r="27" fill="var(--blue)" stroke="var(--paper)" stroke-width="5"/>
+    <path d="m68 74 8 8 16-17" stroke="var(--paper)" stroke-width="5" fill="none"/>
+  </g>
+
+  <g class="step">
+    <text x="150" y="173">화면 수집</text>
+    <text x="450" y="173">컴포넌트</text>
+    <text x="750" y="173">사람이 승인</text>
+  </g>
+  <g class="detail">
+    <text x="150" y="208">공개 URL과 추가 경로</text>
+    <text x="150" y="236">미수집 사유 기록</text>
+    <text x="450" y="208">미리보기와 Props</text>
+    <text x="450" y="236">사용 코드와 판단 근거</text>
+    <text x="750" y="208">검토 기록 저장</text>
+    <text x="750" y="236">승인한 CSS 내보내기</text>
+  </g>
+  <g class="brief">
+    <text x="150" y="227">URL과 경로</text>
+    <text x="450" y="227">사용처·동작</text>
+    <text x="750" y="227">승인한 CSS</text>
+  </g>
+
+  <rect x="6" y="277" width="888" height="185" rx="10" fill="var(--wash)"/>
+  <path class="branch" d="M150 250v49m-8-9 8 9 8-9M450 299v-49m-8 9 8-9 8 9"/>
+  <g class="note" text-anchor="start">
+    <text x="168" y="273">선택</text>
+    <text x="468" y="273">근거 반영</text>
+  </g>
+  <path class="branch" d="M257 332h73m-9-8 9 8-9 8M570 332h73m-9-8 9 8-9 8"/>
+  <g class="check">
+    <text x="150" y="341">원본 검수</text>
+    <text x="450" y="341">관찰 기록</text>
+    <text x="750" y="341">독립 판정</text>
+  </g>
+  <g class="detail">
+    <text x="150" y="376">직접 넣은 이미지도 가능</text>
+    <text x="450" y="376">사실과 판단을 구분</text>
+    <text x="750" y="376">확인한 사실만 전달</text>
+  </g>
+  <g class="brief">
+    <text x="150" y="384">이미지 허용</text>
+    <text x="450" y="384">판단과 분리</text>
+    <text x="750" y="384">사실만 전달</text>
+  </g>
+  <path class="branch" d="M750 401v13q0 12-12 12H660M240 426h-78q-12 0-12-12v-13m-8 9 8-9 8 9"/>
+  <text class="note" x="450" y="434">누락과 이견은 원본에서 재확인</text>
+</svg>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>사전 검수 · 화면결</title>
+  <!-- brand-style -->
+  <style>
+    :root { --ink:#1f1f1f; --muted:#555; --line:#dedede; --accent:var(--gyol-page-accent); --paper:#f6f7f8 }
+    * { box-sizing:border-box }
+    [hidden] { display:none !important }
+    body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 var(--font-ui); letter-spacing:-.025em; word-break:keep-all; overflow-wrap:anywhere }
+    main,header>div { width:min(1350px,94%); margin:auto }
+    header { border-bottom:1px solid var(--line); background:white }
+    header>div { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; padding-block:18px }
+    h1,h2,p { margin:0 }
+    h1,h2 { font-family:var(--font-heading) }
+    h1 { font-size:22px;letter-spacing:-.05em }
+    h2 { font-size:18px; margin-bottom:12px }
+    small,header span,#coords { color:var(--muted);font-size:13px }
+    select,button { font:inherit; letter-spacing:inherit; color:inherit; background:white; border:1px solid var(--line); border-radius:9px; padding:9px 13px; cursor:pointer }
+    select { max-width:100%; margin-left:auto; font-weight:600 }
+    summary { cursor:pointer; color:var(--accent); font-weight:650 }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+    main>p { margin:18px 0; font-size:14px;color:var(--muted) }
+    #screens { display:flex; gap:10px; overflow:auto; padding:4px 4px 12px; margin:0 -4px 12px }
+    #screens button { min-width:136px; text-align:left; flex:none }
+    #screens button:has(img) { width:148px; display:flex;flex-direction:column;gap:3px }
+    #screens img { width:100%;height:54px;object-fit:contain;background:white;border-radius:4px;margin-bottom:4px }
+    #screens button:has(img) small { display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35 }
+    .stage-picker { display:flex;gap:4px;background:var(--paper);border-radius:10px;padding:4px;margin:0 0 10px }
+    .stage-picker button { flex:1; min-width:0; padding:6px 4px; font-size:14px; font-weight:650; color:var(--muted); background:none; border-color:transparent }
+    .stage-picker button[aria-pressed=true] { color:var(--accent); background:white; border-color:var(--line) }
+    #action { font-size:14px; margin-bottom:10px }
+    #chooseAfter { display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:650;font-size:14px }
+    #noteForm #afterScreen { width:auto; min-width:0; padding:6px 10px; font-size:14px }
+    #triggerField { display:grid;gap:4px;margin-top:10px;font-size:14px;font-weight:650 }
+    #screens small {display:block}
+    #screens bdi { display:block; max-width:20ch; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:14px }
+    #route,#structureFact { margin-bottom:10px; font-size:14px }
+    #route { color:var(--muted); overflow-wrap:anywhere }
+    #route:empty,#structureFact:empty { display:none }
+    #screens button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:white }
+    #screens button[aria-pressed=true] small { color:#dbd9ef }
+    .layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:26px; align-items:start; padding-bottom:60px }
+    #evidence,article { padding:18px; background:white; border:1px solid var(--line); border-radius:13px; min-width:0 }
+    #evidence { position:sticky; top:16px; scroll-margin-top:12px }
+    .evidence-title { display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px }
+    #selected { font-weight:680;flex:1 1 240px;color:inherit;text-underline-offset:4px;text-decoration-style:dotted;text-decoration-color:#8c8aa4 }
+    #selected[href]:hover { color:var(--accent);text-decoration-style:solid }
+    .evidence-title label { cursor:pointer;display:flex;align-items:center;gap:6px;min-height:32px;font-size:13px;color:var(--muted) }
+    #lines { accent-color:var(--accent);width:16px;height:16px;margin:0 }
+    #source { --cap:62dvh; --pad:16px; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:12px; max-height:var(--cap); overflow:auto; background:var(--paper); padding:var(--pad); border-radius:8px }
+    #source p { padding:30px 0; color:var(--muted) }
+    #source button,#full button { position:relative; border:0; padding:0; border-radius:0; min-width:0; max-width:100%; cursor:zoom-in }
+    #source button { width:min(100%,calc(2 * var(--original)),calc((var(--cap) - 2 * var(--pad) - var(--label,8px)) * var(--ratio))) }
+    #source button::after { content:""; position:absolute; inset:-4px }
+    .image-actions { display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 12px;margin-top:8px }
+    #enlarge,#addNote,#resetBox,#newNote { font-size:13px; font-weight:650; padding:5px 0; border:0; color:var(--accent) }
+    #addNote { background:#eaf2fc; padding-inline:9px }
+    #source:has(figure) { grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));align-items:center }
+    #source:has(figure:nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    #source:has(figure.row-crop) { grid-template-columns:minmax(0,1fr) }
+    #source figure.row-crop { grid-column:1/-1 }
+    #source figure { --label:46px; margin:0;width:100%;min-width:0;text-align:center }
+    #source figcaption { font-size:13px; color:var(--muted); text-align:center;margin-top:4px }
+    #source img,#full img { display:block; width:100% }
+    i { position:absolute; outline:2px solid var(--accent); outline-offset:1px; box-shadow:0 0 0 1px white; pointer-events:none }
+    i.peer { outline:2px dashed #a83d0b; outline-offset:3px; box-shadow:none }
+    .plain i,.plain #compareLocations,.plain #zoomPeer,#zoomPeer:empty { display:none }
+    #compareLocations { margin-top:10px; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px; font-size:13px; font-weight:600; color:#8a340e }
+    #peer { width:100%; padding:6px; font-size:13px; color:var(--ink); text-overflow:ellipsis }
+    #zoomPeer { display:block; margin-bottom:8px }
+    #coords { font-variant-numeric:tabular-nums; min-width:0; margin-right:auto }
+    #coords:empty {display:none}
+    #sharedFact { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; font-size:14px }
+    #commonObservation { margin-top:6px }
+    .gap-location { display:block; margin-top:8px; font-size:13px; color:var(--muted) }
+    .gap-location select { margin-right:6px; font-size:14px; color:var(--ink); padding:6px }
+    #findings { display:grid; gap:12px; min-width:0 }
+    .layout.original-only { grid-template-columns:minmax(0,1fr); max-width:1020px; margin:auto }
+    .original-only #evidence { position:static }
+    .rechecks { margin-top:12px; background:var(--paper); padding:10px 12px; border-radius:8px; font-size:14px }
+    .rechecks>div { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin-top:5px }
+    .rechecks>div>small:first-child { margin-right:auto }
+    article .rechecks em { margin:0 }
+    article { padding-top:14px }
+    article:has([aria-pressed=true]) { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
+    article button { width:100%; display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; border:0; border-radius:0; text-align:left; padding:0 0 8px }
+    article button:hover b,article button[aria-pressed=true] b { color:var(--accent) }
+    article button small { flex-basis:100% }
+    article button span { margin-left:auto; padding:3px 8px; background:#eaf2fc; color:#175696; font-size:13px; font-weight:650; border-radius:4px }
+    article b { font-size:17px }
+    article>p+p { margin-top:7px; color:var(--muted); font-size:14px }
+    article em { display:block; margin-bottom:6px; color:#91500e; font-size:13px; font-style:normal; font-weight:700 }
+    article details { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:14px }
+    article strong { display:block; margin-top:12px }
+    article details p { color:var(--muted) }
+    dialog { border:0; border-radius:12px; max-width:96vw; max-height:94dvh; padding:16px; color:var(--ink) }
+    dialog::backdrop { background:#121327a6 }
+    #zoom { width:min(96vw,1200px) }
+    .zoom-head { display:flex;align-items:center;gap:8px;margin-bottom:12px }
+    .zoom-head>button { flex:none;font-size:14px;padding:7px 10px }
+    #zoomStages { margin:0;flex:1;max-width:320px }
+    #zoomScale { display:block; margin:-4px 0 6px; font-variant-numeric:tabular-nums }
+    #close { margin-left:auto }
+    #full { max-height:calc(94dvh - 122px); overflow:auto; padding:4px; overscroll-behavior:contain }
+    #full button { display:block; margin:auto; width:min(100%,calc((94dvh - 134px) * var(--ratio)),calc(3 * var(--original))); max-width:none; cursor:default }
+    #full.actual button { width:max(var(--original),min(135vw,calc(4 * var(--original)))) }
+    @media(max-width:520px) {
+      #zoom { padding:9px }
+      .zoom-head { gap:4px }
+      .zoom-head>button,.zoom-head .stage-picker button { font-size:13px; padding:7px 6px }
+    }
+    #notes { background:white; border-radius:10px; border:1px solid var(--line); padding:12px 16px; margin-bottom:14px }
+    #notes ol { list-style:none; margin:0; padding:0 }
+    #notes li { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:4px 10px; padding:12px 0; border-top:1px solid var(--line); font-size:14px }
+    #notes li:first-child { margin-top:10px }
+    #notes li p { grid-area:2 / 1 / auto / -1; color:var(--muted) }
+    #notes li button { font-size:13px; padding:6px 10px }
+    #saveStatus { font-size:13px; color:var(--muted); margin-top:7px }
+    #saveStatus:empty { display:none }
+    #saveNotes,#keep { background:var(--accent); color:white; font-size:14px; font-weight:650; border-color:var(--accent) }
+    #editor { width:min(94vw,1010px); max-height:94dvh; padding:0; overflow:auto }
+    #editor h2 { margin:0 }
+    .editor-head,.editor-foot { display:flex; align-items:center; gap:10px; justify-content:space-between; padding:14px 22px; background:white }
+    .editor-head { border-bottom:1px solid var(--line) }
+    .editor-foot { position:sticky; bottom:0; border-top:1px solid var(--line); z-index:1 }
+    #keep { flex:none }
+    .editor-body { display:grid;grid-template-columns:1.15fr 1fr;align-items:start;gap:26px;padding:20px 22px }
+    .editor-body>div { min-width:0 }
+    .editor-body p,#noteForm small { color:var(--muted); font-size:13px }
+    #scopeWindow { max-height:50dvh; overflow:auto; padding:4px; overscroll-behavior:contain }
+    #scopePhoto { position:relative; width:min(100%,calc(48dvh * var(--ratio))); margin:auto; cursor:crosshair; touch-action:none; user-select:none; isolation:isolate }
+    #scopeWindow.expanded #scopePhoto { width:var(--original) }
+    #scopePhoto.panning { touch-action:auto }
+    #touchMode { margin:6px 0; align-items:center }
+    #touchMode small { padding:0 6px }
+    #resizeView { font-size:13px; padding:6px 10px; margin-block:8px; margin-right:8px }
+    #scopeImage { display:block; width:100%; aspect-ratio:var(--ratio); pointer-events:none }
+    #scopeBox { position:absolute; outline:2px solid var(--accent); box-shadow:0 0 0 1px white; pointer-events:none }
+    #otherBoxes { position:absolute; inset:0; pointer-events:none }
+    #boxHelp:not(:empty) { color:#874c00; margin:6px 0 }
+    #otherBoxes span { position:absolute; outline:2px dashed var(--accent); box-shadow:0 0 0 1px white; pointer-events:none }
+    #boxTools { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px }
+    #boxTools button,#boxTools select { margin:0; font-size:13px; padding:6px 9px }
+    #boxTools #removeBox { color:#a4311c }
+    #scopeSize { font-size:13px; font-variant-numeric:tabular-nums; margin-right:12px }
+    #noteParts { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+    #noteParts figure { min-width:0; flex:1 1 110px; background:var(--paper); border-radius:10px; margin:0; padding:10px; text-align:center }
+    #noteParts img { max-width:100%; max-height:35dvh }
+    #noteParts figcaption { font-size:13px; color:var(--muted) }
+    #noteParts p { flex-basis:100% }
+    #noteForm .fields { display:grid;gap:14px }
+    #noteForm .fields>label,#more>label { display:grid;gap:5px;font-weight:650;font-size:14px }
+    #noteForm small { font-weight:400 }
+    #noteForm :is(input[type=text],textarea,select) { display:block; padding:9px 10px; color:var(--ink); font:inherit; font-weight:400; font-size:16px; border:1px solid #b8bdd1; border-radius:8px; width:100%; min-width:0; resize:vertical }
+    #noteForm fieldset { margin:10px 0; display:grid; grid-template-columns:1fr 1fr; gap:5px; border:0; padding:0; min-width:0; font-size:14px }
+    #noteForm fieldset legend { padding:4px 0; font-weight:650 }
+    #noteForm fieldset label { display:flex; align-items:center; gap:6px; min-height:32px }
+    #noteForm fieldset input { width:17px; height:17px; margin:0; accent-color:var(--accent) }
+    #more summary { font-size:14px }
+    #more>label { margin-top:10px }
+    #noteError { color:#a4311c; font-size:14px; font-weight:650 }
+    .review-note:has([aria-pressed=true]) { border-color:#aab0c3;box-shadow:none }
+    .review-note button[aria-pressed=true] b { color:var(--ink) }
+    .review-note button span { background:transparent; color:var(--muted); font-weight:500; padding-inline:0 }
+    .paired #intro,.paired #heading,.paired #coords { display:none }
+    .paired header>div { padding-block:10px }
+    .paired #notes:not([open]) { background:transparent; border:0; padding:0; margin:10px 0 6px; font-size:14px }
+    .paired #screens { padding-bottom:6px; margin-bottom:10px }
+    .paired #screens button:has(img) { display:grid; grid-template-columns:52px 1fr; grid-template-rows:auto 1fr; align-items:center; gap:1px 10px; width:208px; padding:8px 10px }
+    .paired #screens img { height:44px; grid-row:span 2; margin:0 }
+    .paired #screens button:has(img) small { align-self:start }
+    .paired #source button { max-width:var(--original) }
+    .paired article strong { margin-top:5px }
+    @media(min-width:840px) {
+      .paired #source { --cap:clamp(140px,calc(100dvh - 400px),65dvh) }
+    }
+    @media(max-width:839px) {
+      .paired #screens button:has(img) { grid-template-columns:32px 1fr; width:160px; gap:2px 6px; padding:6px }
+      .paired #screens img { height:34px }
+      .paired #total { display:none }
+      .paired .evidence-title { margin-bottom:3px }
+      .paired #action { margin-bottom:6px }
+      .paired #evidence,.paired article { padding:10px 12px }
+      .paired #source { --cap:clamp(112px,calc(100dvh - 550px),36dvh) }
+    }
+    @media(max-width:760px) {
+      .editor-body { display:block; padding:14px }
+      .editor-body .fields { margin-top:16px }
+      .editor-head,.editor-foot { padding:10px 14px }
+      .editor-head>button { flex:none }
+      #scopePhoto { width:min(100%,calc(32dvh * var(--ratio))) }
+      #noteForm fieldset { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)) }
+      #saveNotes { padding:7px 10px }
+      #notes { padding:10px }
+    }
+    @media(max-width:839px) {
+      .layout { grid-template-columns:minmax(0,1fr); gap:20px }
+      #evidence { position:static;scroll-margin:10px 0 }
+      .evidence-title { gap:2px 8px; margin-bottom:6px }
+      .evidence-title label { margin-left:auto }
+      header span { order:3; flex:1 0 100% }
+      select { font-size:13px }
+      #selected { flex:1 1 90px }
+      #selected span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+      #source { --cap:32dvh; --pad:10px }
+      #coords { font-size:12px }
+      #evidence,article { padding:14px }
+      #screens button { min-width:112px; padding:7px 10px }
+      #screens button:has(img) { width:124px }
+      #screens img { height:40px }
+      #screens { scroll-snap-type:x proximity }
+      #screens button { scroll-snap-align:start }
+    }
+  </style>
+</head>
+<body>
+  <header><div><b class="wordmark"><!-- wordmark --></b><h1>사전 검수</h1><span id="total"></span>
+    <select id="filter" aria-label="검토할 화면"><option value="attention">먼저 확인</option><option value="all">모든 화면</option></select>
+    <button id="saveNotes" hidden>검수 파일 저장</button>
+  </div></header>
+  <main>
+    <p id="intro">판정 제목을 눌러 원본 위치를 대조하세요. 표 전체와 한 행처럼 범위만 다른 경우는 ‘모든 화면’에서 확인할 수 있습니다. 판정은 자동으로 승인되지 않습니다.</p>
+    <details id="notes" hidden><summary id="noteCount"></summary><ol id="noteList"></ol></details>
+    <nav id="screens" aria-label="원본 화면"></nav>
+    <div class="layout">
+      <aside id="evidence" aria-label="선택한 판정의 원본">
+        <div class="evidence-title"><a id="selected" aria-live="polite" title="이 파일에서 같은 검수 위치 열기"></a>
+          <label><input id="lines" type="checkbox" checked>영역선 표시</label>
+        </div>
+        <p id="route" dir="auto"></p>
+        <p id="structureFact"></p>
+        <div id="stages" hidden>
+          <p id="action"></p>
+          <div class="stage-picker" role="group" aria-label="조작 전후 원본">
+            <button id="before" aria-pressed="true">조작 전</button>
+            <button id="after" aria-pressed="false">조작 후</button>
+          </div>
+        </div>
+        <div id="source"></div>
+        <label id="compareLocations" hidden>점선으로 비교<select id="peer"></select></label>
+        <div class="image-actions">
+          <p id="coords"></p>
+          <button id="enlarge" aria-haspopup="dialog">원본 확대</button>
+          <button id="newNote" aria-haspopup="dialog" hidden>다른 영역 추가</button>
+          <button id="addNote" aria-haspopup="dialog">확인한 사실 적기</button>
+        </div>
+        <div id="sharedFact" hidden><strong>같은 관찰 근거</strong><p id="commonObservation"></p></div>
+        <p id="saveStatus" role="status"></p>
+      </aside>
+      <section aria-labelledby="heading"><h2 id="heading"></h2><div id="findings"></div></section>
+    </div>
+  </main>
+  <dialog id="zoom" aria-label="원본 확대">
+    <div class="zoom-head">
+      <div class="stage-picker" id="zoomStages" role="group" aria-label="확대 원본 전환" hidden>
+        <button id="zoomBefore">조작 전</button><button id="zoomAfter">조작 후</button>
+      </div>
+      <button id="magnify" aria-controls="full">더 크게</button>
+      <button id="close" autofocus>닫기</button>
+    </div>
+    <small id="zoomScale" aria-live="polite"></small>
+    <small id="zoomPeer"></small>
+    <div id="full" role="region" tabindex="0" aria-label="확대된 원본"></div>
+  </dialog>
+  <dialog id="editor" aria-labelledby="noteHeading">
+    <form method="dialog" id="noteForm">
+      <div class="editor-head">
+        <h2 id="noteHeading">확인한 사실 적기</h2>
+        <button id="cancelNote" type="button">취소</button>
+      </div>
+      <div class="editor-body">
+        <div>
+          <div id="imageEditor">
+            <div class="stage-picker" id="stagePicker" role="group" aria-label="전후 범위 편집" hidden>
+              <button type="button" id="editBefore"></button><button type="button" id="editAfter"></button>
+            </div>
+            <div id="touchMode" class="stage-picker" role="group" aria-label="확대 원본의 터치 동작" hidden>
+              <small>터치</small>
+              <button type="button" id="panScope">사진 이동</button>
+              <button type="button" id="drawScope">범위 지정</button>
+            </div>
+            <div id="scopeWindow">
+              <div id="scopePhoto" tabindex="0" role="group" aria-label="관찰 범위 선택" aria-describedby="dragHelp scopeSize boxHelp">
+                <img id="scopeImage" alt="검수할 원본" draggable="false">
+                <span id="otherBoxes" aria-hidden="true"></span>
+                <span id="scopeBox"></span>
+              </div>
+            </div>
+            <button type="button" id="resizeView">실제 크기</button>
+            <span id="scopeSize" aria-live="polite"></span><button id="resetBox" type="button">처음 범위로</button>
+            <div id="boxTools">
+              <select id="boxIndex" aria-label="수정할 위치" hidden></select>
+              <button id="addBox" type="button">연결 위치 추가</button>
+              <button id="removeBox" type="button" hidden>선택 위치 빼기</button>
+            </div>
+            <p id="boxHelp" role="status"></p>
+            <p id="dragHelp">원본에서 끌어 범위를 정하세요. 방향키로 이동하고 Shift와 방향키로 크기를 조절합니다.</p>
+            <label id="chooseAfter">조작 후 원본
+              <select id="afterScreen"><option value="">연결 안 함</option></select>
+            </label>
+            <label id="triggerField" hidden>확인한 조작
+              <input type="text" id="trigger" placeholder="예: 월에서 위쪽 방향키 누름">
+              <small>조작과 관찰문은 경계 질문에 포함됩니다.</small>
+            </label>
+          </div>
+          <div id="noteParts"></div>
+        </div>
+        <div class="fields">
+          <label>역할<input type="text" id="noteRole" required></label>
+          <label>원본에서 확인한 사실
+            <small>이 원본에서 보이는 값과 변화만 적으세요. 별도 조작은 메모로 분리하고 개인정보는 넣지 마세요.</small>
+            <textarea id="observed" required rows="3"></textarea>
+          </label>
+          <label>내 판단<select required id="decision"><option value="">선택하세요</option></select></label>
+          <details id="more">
+            <summary>판정 단위·다른 선택·메모</summary>
+            <label>같은 위치를 나눠 볼 때
+              <select id="unit"><option value="">따로 지정하지 않음</option></select>
+              <small>보이는 구성과 조작을 구별해야 할 때만 고르세요. 이 구분은 원본 관찰과 함께 전달됩니다.</small>
+            </label>
+            <fieldset id="alternatives"><legend>함께 허용할 판단</legend></fieldset>
+            <label>검수 메모 <small>판단 근거와 반례를 적으세요. 경계 질문에는 들어가지 않습니다.</small>
+              <textarea id="why" rows="3"></textarea>
+            </label>
+          </details>
+          <p id="noteError" role="alert"></p>
+        </div>
+      </div>
+      <div class="editor-foot">
+        <small>기록 후 ‘검수 파일 저장’을 눌러야 파일에 남습니다.</small>
+        <button id="keep" type="submit">기록하기</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- review -->
+</body>
+</html>

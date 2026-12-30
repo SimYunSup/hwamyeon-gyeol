@@ -10,6 +10,7 @@ import type { Snapshot, LinkEvidence } from '../src/screen/observe-screen.ts';
 import { observed } from './fixtures/screen-evidence.ts';
 import { chromium } from 'playwright';
 import { observeScreen } from '../src/screen/observe-screen.ts';
+import { componentInventory } from '../src/screen/screen-inventory.ts';
 
 test('같은 스타일의 링크, 분류 펼침, 묶음 카드와 조건 스위치를 동작 단위로 나눈다', async t => {
   const browser = await chromium.launch();
@@ -28,8 +29,9 @@ test('같은 스타일의 링크, 분류 펼침, 묶음 카드와 조건 스위�
   assert.equal(links.filter(v => v.pattern === 'CardLink').reduce((n,v)=>n+v.count,0), 2);
   assert.ok(links.some(v => !v.pattern));
   const compiled = compileScreen(data);
-  const names = new Set([...compiled.plans, ...compiled.branches.plans].map(p => p.name));
-  for (const name of ['LinkDropdown', 'Link', 'CardLink', 'Switch']) assert.ok(names.has(name), name);
+  const names = new Set(componentInventory(data).map(f=>f.kind));
+  for (const name of ['LinkDropdown', 'link', 'CardLink', 'toggle']) assert.ok(names.has(name), name);
+  assert.equal(compiled.branches.candidates.length,0);
   const passive: Snapshot = {...capture, variants: ['heading','text'].map(role => ({role,style:{color:'red'},count:3})),
     groups:[{parts:[0,1],count:3,align:'left',kind:'section'}]};
   assert.deepEqual(compileScreen(passive).candidates, []);
@@ -111,7 +113,7 @@ test('하위 Button 후보만 승인하면 상위 구성과 이동 링크 CSS는
   assert.equal(resumed.snapshot().decisions[row].members[0].child?.parent, 0);
   assert.deepEqual(
     resumed.candidates.filter((c) => c.child).map((c) => c.controlRole),
-    ['link', 'button'],
+    ['button'],
   );
 });
 test('프로젝트가 다른 기록은 합치거나 승인 기록을 교환할 수 없다', () => {

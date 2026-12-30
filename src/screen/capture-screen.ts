@@ -2,9 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
-import type { Page } from 'playwright';
+import { chromium, type JSHandle, type Page } from 'playwright';
+import { includeSliderEvidence, watchSliderInputs } from './slider-observation.ts';
+import type { InputProbe } from './input-checks.ts';
+import { probeInputs } from './probe-inputs.ts';
 import { observeScreen } from './observe-screen.ts';
+import { measureAction } from './action-scope.ts';
 import { transitionTargets } from './transition-targets.ts';
 import { withAdsHidden } from './capture-ads.ts';
 import type { Box, Snapshot } from './observe-screen.ts';
@@ -16,12 +19,21 @@ export const captureSettings = {
   reducedMotion: 'reduce',
 } as const;
 
+export function captureViewport(value?: string) {
+  if (value === undefined) return captureSettings.viewport;
+  const match = /^([1-9]\d{0,3})[x×]([1-9]\d{0,3})$/i.exec(value);
+  if (!match || Number(match[1]) > 8192 || Number(match[2]) > 8192)
+    throw Error('--viewport에는 390x844처럼 가로와 세로를 각각 1~8192 CSS 픽셀로 지정하세요.');
+  return { width:Number(match[1]), height:Number(match[2]) };
+}
+
 // Capture in a new, logged-out browser. The full page is never saved to disk.
-export async function captureScreen(url: string, channel?: string, labels = false, hideAds = false): Promise<Snapshot> {
+export async function captureScreen(url: string, channel?: string, labels = false, hideAds = false, viewport?: string): Promise<Snapshot> {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) throw Error('HTTP 또는 HTTPS 주소가 필요합니다.');
+  const size = captureViewport(viewport);
   const browser = await chromium.launch({ channel });
   try {
-    const page = await browser.newPage(captureSettings);
+    const page = await browser.newPage({ ...captureSettings, viewport:size });
     const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
     if (!response?.ok()) throw Error(`페이지 로드 실패: ${response?.status()}`);
     return await capturePage(page, labels, hideAds);
@@ -40,20 +52,49 @@ export async function capturePage(page: Page, labels = false, hideAds = false): 
   });
 }
 
-async function measureFrame(page: Page, labels: boolean) {
+// Survey pages with static contact details must not pass through the screenshot pipeline.
+export async function observePage(page: Page, labels = false): Promise<Snapshot> {
+  const snapshot = await page.evaluate<Snapshot>(`(${observeScreen})(${!!labels},true,${transitionTargets},${measureAction})`);
+  if (!snapshot.variants.length && !snapshot.pieces?.length && !snapshot.domainRegions?.length)
+    throw Error('화면에서 캡처할 영역을 찾지 못했습니다.');
+  return snapshot;
+}
+
+type SliderProbe = JSHandle<ReturnType<typeof watchSliderInputs>>;
+
+/** Opt-in, read-only observation. The caller performs one interaction per step
+ * and waits for its effects. Unconfirmed pairs do not augment the snapshot. */
+export async function captureSliderFlow(page: Page, exercise: (step: (act: () => Promise<unknown>) => Promise<void>) => Promise<void>) {
+  const probe=await page.evaluateHandle(watchSliderInputs);
+  try {
+    await exercise(async act=>{
+      await probe.evaluate(p=>p.begin());
+      try {
+        await act();
+      } finally {
+        await probe.evaluate(p=>p.stop());
+      }
+      await probe.evaluate(p=>p.sample());
+    });
+    return await collect(page,false,probe);
+  } finally {
+    await probe.dispose();
+  }
+}
+
+async function measureFrame(page: Page, labels: boolean, probe?: SliderProbe) {
   const dimensions = () => {
     const root = document.scrollingElement ?? document.documentElement;
     return [root.scrollWidth, root.scrollHeight];
   };
-  const observation = `(${observeScreen.toString()})(${!!labels},true)`;
   const measure = async () => {
     await page.evaluate(async () => {
       window.scrollTo(0, 0);
       await document.fonts.ready;
     });
     const [width, height] = await page.evaluate(dimensions);
-    const snapshot = await page.evaluate<Snapshot>(observation);
-    snapshot.transitionTargets = await page.evaluate(transitionTargets);
+    const snapshot = await observePage(page, labels);
+    if (probe) includeSliderEvidence(snapshot,await probe.evaluate(p=>p.pairs()));
     const shot = await page.screenshot({ fullPage: true, scale: 'css', type: 'png', animations: 'disabled' });
     const [afterWidth, afterHeight] = await page.evaluate(dimensions);
     if (width === afterWidth && height === afterHeight) return { snapshot, shot };
@@ -65,12 +106,22 @@ async function measureFrame(page: Page, labels: boolean) {
   return frame;
 }
 
-async function collect(page: Page, labels: boolean): Promise<Snapshot> {
-  const { snapshot, shot } = await measureFrame(page, labels);
+// The isolated URL reader owns the network lock and the disposable page.
+// The original pixels and geometry must precede any action, including failed ones.
+export async function captureProbedPage(page:Page, labels:boolean, sample:InputProbe['sample']):Promise<Snapshot> {
+  const frame=await measureFrame(page,labels);
+  await probeInputs(page,frame.snapshot,sample);
+  return cropFrame(page,frame);
+}
+
+async function collect(page: Page, labels: boolean, probe?: SliderProbe): Promise<Snapshot> {
+  return cropFrame(page,await measureFrame(page,labels,probe));
+}
+
+async function cropFrame(page:Page, {snapshot,shot}:Awaited<ReturnType<typeof measureFrame>>):Promise<Snapshot> {
   const entries = [...snapshot.groups, ...snapshot.variants, ...(snapshot.pieces ?? [])].filter(
     (v): v is typeof v & { box: Box } => !!v.box,
   );
-  if (!entries.length) throw Error('화면에서 캡처할 영역을 찾지 못했습니다.');
   // A semantic observation and its layout/leaf can share exactly the same crop.
   const regions = new Map<string, {box:Box; targets:typeof entries}>();
   for(const entry of entries){
@@ -79,6 +130,18 @@ async function collect(page: Page, labels: boolean): Promise<Snapshot> {
     if(region)region.targets.push(entry);
     else regions.set(key,{box:entry.box,targets:[entry]});
   }
+  // A distant label, output or help text needs its own crop, not all intervening content.
+  function includeRegion(box: Box) {
+    if (box[2] * box[3] > snapshot.viewport[0] * snapshot.viewport[1]) return;
+    const key = box.join(',');
+    if (!regions.has(key)) regions.set(key, { box, targets: [] });
+  }
+  for (const region of snapshot.domainRegions ?? []) {
+    includeRegion(region.box);
+    for (const box of region.targets ?? []) includeRegion(box);
+    if (region.dayCell) includeRegion(region.dayCell);
+  }
+  if (!regions.size) return snapshot;
   const unique=[...regions.values()];
   // Crop on a separate blank page; no image data is sent into the source document.
   const canvasPage = await (page.context().browser() ?? page.context()).newPage();
@@ -111,7 +174,10 @@ async function collect(page: Page, labels: boolean): Promise<Snapshot> {
       })) },
     );
     crops.forEach((image, index) => {
-      if (image) for(const target of unique[index].targets)target.image = image;
+      if (!image) return;
+      const { box, targets } = unique[index];
+      if (targets.length) for (const target of targets) target.image = image;
+      else (snapshot.domainCrops ??= []).push({ box, image });
     });
     return snapshot;
   } finally {
@@ -122,14 +188,14 @@ if (import.meta.main) {
   try {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
-      options: { channel: { type: 'string' }, labels: { type: 'boolean' }, project: { type: 'string' }, 'hide-ads': {type:'boolean'} },
+      options: { channel: { type: 'string' }, labels: { type: 'boolean' }, project: { type: 'string' }, 'hide-ads': {type:'boolean'}, viewport:{type:'string'} },
     });
     if (positionals.length !== 2)
       throw Error(
-        'node src/screen/capture-screen.ts URL SNAPSHOT.json [--channel chrome|msedge] [--labels] [--project NAME] [--hide-ads]',
+        'node src/screen/capture-screen.ts URL SNAPSHOT.json [--viewport 390x844] [--channel chrome|msedge] [--labels] [--project NAME] [--hide-ads]',
       );
     const [url, path] = positionals;
-    const data = await captureScreen(url, values.channel, values.labels, values['hide-ads']);
+    const data = await captureScreen(url, values.channel, values.labels, values['hide-ads'], values.viewport);
     if (data.adExclusions) console.log(`광고 영역 ${data.adExclusions[0]}개 제외`);
     if (values.project) data.project = values.project.trim();
     mkdirSync(dirname(path), { recursive: true });

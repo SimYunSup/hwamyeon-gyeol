@@ -3,8 +3,12 @@ import {
   button,
   buttonSizes,
   card,
+  cardCheckbox,
+  cardRadio,
   carousel,
   confirmDialog,
+  dimensionInput,
+  sliderInput,
   field,
   popover,
   rating,
@@ -15,6 +19,9 @@ import {
   stepper,
 } from './index.ts';
 import { createTheme } from './theme.ts';
+import { choiceCode, choiceContract, choiceExamples, contractHTML } from '../src/screen/component-contract.ts';
+import { mountChoicePreview } from '../src/screen/choice-preview.ts';
+import { numberContracts } from '../src/screen/number-contracts.ts';
 import { chipExample } from '../src/review/chip-example.ts';
 
 const root = document.body;
@@ -109,6 +116,33 @@ for (const [variant, label] of [
 }
 actionRow.append(button('비활성', { disabled: true, size: initialSize }));
 document.querySelector('#buttons')!.append(actionRow, feedback);
+
+for (const kind of ['dimensionInput','sliderInput'] as const) {
+  const panel = document.getElementById(kind)!;
+  panel.innerHTML = contractHTML(numberContracts[kind]);
+  const stage = panel.querySelector('.api-stage')!;
+  if (kind === 'dimensionInput') {
+    const guide = document.createElement('output');
+    guide.textContent = '비율을 잠근 상태와 풀었을 때를 비교해 보세요.';
+    const size = dimensionInput({label:'작업 영역',unit:'px',width:1200,height:800,
+      onChange: ({width,height,locked}) => {guide.value = `${width} × ${height} px · 비율 ${locked?'잠금':'해제'}`;}});
+    stage.append(size.element,guide);
+  } else {
+    const tile = document.createElement('div');
+    tile.className='position-sample';
+    const position = sliderInput({label:'가로 위치',unit:'px',min:-100,max:100,value:-18,
+      onChange:value=>tile.style.setProperty('--offset',`${value}px`)});
+    const opacity = sliderInput({label:'불투명도',min:0,max:1,step:0.01,value:0.38,
+      onChange:value=>tile.style.setProperty('--opacity',String(value))});
+    stage.append(tile,position.element,opacity.element);
+  }
+}
+for (const kind of ['cardCheckbox', 'cardRadio'] as const) {
+  const panel = document.getElementById(kind)!;
+  const example = choiceExamples[kind];
+  panel.innerHTML = contractHTML(choiceContract(kind,example));
+  mountChoicePreview(panel,kind,example,{cardCheckbox,cardRadio},choiceCode);
+}
 document.querySelector('#size')!.append(
   selection(
     '버튼 크기',

@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
-import type { ScreenSurvey, Snapshot } from './observe-screen.ts';
+import type { ScreenSurvey, Snapshot, SurfaceLimit } from './observe-screen.ts';
+import { captureViewport } from './capture-screen.ts';
 import { readLinkedScreen } from './read-linked-screen.ts';
 import { screenCollection } from './screen-system.ts';
 
@@ -12,7 +13,9 @@ type Options = {
   channel?: string;
   labels?: boolean;
   hideAds?: boolean;
-  report?: (visit: Visit) => void;
+  probeInputs?: boolean;
+  viewport?: string;
+  report?: (visit: Visit, limit?: SurfaceLimit | null) => void;
 };
 
 // Keep product views (?tab=..., #/...) distinct, but not scroll targets or attribution tags.
@@ -65,12 +68,15 @@ function exclusion(url: URL) {
 
 export async function surveyScreens(seeds: string[], options: Options = {}): Promise<Snapshot> {
   const scope = options.scope ?? 'site';
+  const viewport = captureViewport(options.viewport);
   const root = URL.parse(seeds[0]);
   if (!root || !['http:', 'https:'].includes(root.protocol)) throw Error('HTTP 또는 HTTPS 시작 주소가 필요합니다.');
   const { origin, href: base } = root;
-  for (const {name} of options.states ?? []) {
+  for (const {name,snapshot} of options.states ?? []) {
     if (!name.trim() || /[?@\x00-\x1f\x7f]|01[016789][- ]?\d{3,4}[- ]?\d{4}/.test(name))
       throw Error('수동 상태에는 URL이나 개인정보 대신 상태 이름을 지정하세요.');
+    if (snapshot.viewport?.[0] !== viewport.width || snapshot.viewport[1] !== viewport.height)
+      throw Error('수동 상태와 같은 뷰포트로 수집하세요. --viewport로 크기를 지정할 수 있습니다.');
   }
   const queue = new Map<string, number | undefined>();
   function enqueue(raw: string, from?: number, route = false) {
@@ -96,13 +102,15 @@ export async function surveyScreens(seeds: string[], options: Options = {}): Pro
   const collection = screenCollection();
   const project = options.states?.find(state => state.snapshot.project)?.snapshot.project;
   const pages: Visit[] = [];
-  function record(visit: Visit) {
+  const surfaces: (SurfaceLimit | null)[] = [];
+  function record(visit: Visit, snapshot?: Snapshot) {
     pages.push(visit);
-    options.report?.(visit);
+    if (visit.result === 'captured') surfaces.push(snapshot?.surfaceLimits?.[0] ?? null);
+    options.report?.(visit, visit.screen === undefined ? undefined : surfaces[visit.screen]);
   }
-  const resolved = new Map<string, number>();
+  const resolved = new Map<string, Pick<Visit, 'screen' | 'structureOnly'>>();
   const labels = new Map<string, number>();
-  const capture = { labels: !!options.labels, hideAds: !!options.hideAds, discover: scope === 'site' };
+  const capture = { labels: !!options.labels, hideAds: !!options.hideAds, probeInputs: options.probeInputs, discover: scope === 'site', viewport };
   const browser = await chromium.launch({channel: options.channel});
   let attempted = 0;
   try {
@@ -118,7 +126,7 @@ export async function surveyScreens(seeds: string[], options: Options = {}): Pro
       const reason = exclusion(url);
       const prior = resolved.get(href);
       if (reason) record({name, from, result: 'skipped', reason});
-      else if (prior !== undefined) record({name, from, result: 'duplicate', screen: prior});
+      else if (prior) record({name, from, result: 'duplicate', ...prior});
       else if (attempted >= limit) record({name, from, result: 'pending', reason: `방문 한도 ${limit}개`});
       else {
         attempted++;
@@ -128,8 +136,9 @@ export async function surveyScreens(seeds: string[], options: Options = {}): Pro
           const display = target.href === href ? name : `${name} → ${label(target)}`;
           if (project) page.snapshot.project = project;
           const {screen, duplicate} = collection.add({name: display, snapshot: page.snapshot});
-          resolved.set(target.href, screen);
-          record({name: display, from, screen, result: duplicate ? 'duplicate' : 'captured'});
+          const observation = page.structureOnly ? {screen, structureOnly: true as const} : {screen};
+          resolved.set(target.href, observation);
+          record({name: display, from, ...observation, result: duplicate ? 'duplicate' : 'captured'}, page.snapshot);
         } else {
           record({name, from, result: page.issue, reason: page.reason});
         }
@@ -142,7 +151,13 @@ export async function surveyScreens(seeds: string[], options: Options = {}): Pro
   }
   for (const state of options.states ?? []) {
     const {screen, duplicate} = collection.add(state);
-    record({name: state.name.trim(), screen, result: duplicate ? 'duplicate' : 'captured', manual: true});
+    record({name: state.name.trim(), screen, result: duplicate ? 'duplicate' : 'captured', manual: true}, state.snapshot);
+  }
+  if (!surfaces.length) {
+    const causes = new Map<string, number>();
+    for (const {reason} of pages) causes.set(reason!, (causes.get(reason!) ?? 0) + 1);
+    const summary = Array.from(causes, ([reason, count]) => `${reason} ${count}건`).join(' · ');
+    throw Error(`수집된 화면이 없습니다. 경로 ${pages.length}개 · ${summary}`);
   }
   return {...collection.finish(), survey: {scope, pages}};
 }

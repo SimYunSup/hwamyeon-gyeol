@@ -46,6 +46,14 @@ test('요일과 날짜 흐름으로 달력과 날짜 열이 있는 표를 구분
     'table:compact×1', 'table:plain×2']);
 });
 
+test('세로 목록으로 바뀐 주 단위 날짜도 달력으로 찾고 같은 배치의 숫자 순위는 제외한다', async () => {
+  const stacked = `<style>tr{display:flex;flex-direction:column}td{display:block;min-height:90px}</style>`;
+  const days = weeks.join('').replaceAll(/<button>(\d+)<\/button>/g,'<div>$1일</div> <span>소식</span>');
+  const ranking = days.replaceAll('일</div>','</div>');
+  const pieces = await observe(`${stacked}<table>${days}</table><table>${ranking}</table>`,true);
+  assert.deepEqual(inventory(pieces.filter(piece => piece.kind === 'calendar')), ['calendar:month×1']);
+});
+
 test('표와 설명 목록은 실제 배치와 번갈아 그린 행을 관찰한다', async () => {
   const pieces = await observe(`<style>
     .strip tr:nth-child(even) { background: #eee } .small td { font-size: 12px }
@@ -75,6 +83,28 @@ test('노선의 연결과 개별 역을 함께 확인하고, 안내도 이미지
   assert(pieces[0].box && pieces[0].box[2] >= 200);
 });
 
+test('긴 정차 목록은 선과 표식이 제목 위치에 대응할 때만 묶고, 환승 링크와 접힌 구간은 정차 수에서 뺀다',async()=>{
+  const stations=['처음','가운데','끝'].map((name,i)=>`<li>
+    <a href="/station/${i}"><h4>${name}</h4></a><a href="/bus/${i}">환승</a><button>도착 예정</button></li>`);
+  const rail=(dots:number[],title='Line diagram',ink='blue')=>`<div style="position:relative;width:440px">
+    <svg width="28" height="1400" style="position:absolute"><title>${title}</title>
+      <line x1="10" y1="12" x2="10" y2="1112" stroke="${ink}"/>
+      ${dots.map(y=>`<circle cx="10" cy="${y}" r="5"/>`).join('')}</svg>
+    <ol>${stations[0]}<div><button aria-expanded="false">3곳 더 보기</button><div hidden>${stations[2]}</div></div>
+      ${stations[1]}${stations[2]}</ol></div>`;
+  await page.setContent(`<style>ol,h4{margin:0}ol{list-style:none}li{height:540px}h4{line-height:24px}
+    ol>div{height:20px}</style>${rail([1112,12,572])}${rail([12,412,1112])}
+    ${rail([12,572,1112],'흐름')}${rail([12,572,1112],'Line diagram','none')}
+    <div class="route-map">${'<button><svg><path d="M0 0L2 2"/></svg>시설</button>'.repeat(3)}</div>`);
+  const shot=await page.evaluate<Snapshot>(`(${observeScreen.toString()})(false,true)`);
+  assert.deepEqual(inventory(shot.pieces?.filter(p=>p.kind==='routeMap')),['routeMap:stops×1']);
+  const leads=shot.domainRegions!.filter(r=>r.signals.includes('stopSequence'));
+  assert.deepEqual(leads.map(r=>[r.count,r.targets?.length]),[[3,2]]);
+  assert(leads[0].box[3]<40 && leads[0].targets![0][1]>1000);
+  assert(shot.variants.some(v=>v.role==='link'&&!v.contextOnly));
+  assert.doesNotMatch(JSON.stringify(leads),/처음|환승|도착|station/);
+});
+
 test('지역 선택은 이름·선택 상태·서로 다른 공간이 있는 조작 영역으로만 판단한다', async () => {
   const zones = `<polygon points="0,0 60,0 60,60" role="button" aria-pressed="true" aria-label="첫지역"/>
     <polygon points="70,0 130,0 70,60" role="button" aria-pressed="false" aria-label="둘째지역"/>`;
@@ -93,6 +123,37 @@ test('지역 선택은 이름·선택 상태·서로 다른 공간이 있는 조
   const parts = await observe(html,true);
   assert.deepEqual(parts.find(p=>p.kind==='regionMap')?.box?.slice(2),[130,60]);
   assert.doesNotMatch(JSON.stringify(parts),/첫지역|둘째지역/);
+});
+
+test('이름이 붙은 지도 위의 넓게 흩어진 지점만 묶고 일반 링크, 복귀와 한 줄 도구는 유지한다', async () => {
+  const points = (name:string, inline = false) => `<ul class="${name}" style="position:relative;width:320px;height:165px;padding:0;list-style:none;background:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22320%22 height=%22165%22/%3E')">
+    ${[0,1,2,3].map(i=>`<li style="position:absolute;left:${8+i*70}px;top:${inline?10:10+(i%2)*75}px"><a href="${i===3?'/guide':'#'}">지역명${i}</a></li>`).join('')}</ul>`;
+  await page.setContent(`<a href="/back">돌아가기</a>${points('map')}${points('map',true)}${points('toolbar')}`);
+  const shot = await page.evaluate<Snapshot>(`(${observeScreen.toString()})(false,true)`);
+  assert.deepEqual(inventory(shot.pieces?.filter(p=>p.kind==='regionMap')),['regionMap:points×1']);
+  assert.equal(shot.domainRegions?.find(r=>r.signals.includes('mapPoints'))?.count,4);
+  const links = shot.variants.filter(v=>v.role==='link');
+  assert.equal(links.filter(v=>v.contextOnly).reduce((n,v)=>n+v.count,0),3);
+  assert.equal(links.filter(v=>!v.contextOnly).reduce((n,v)=>n+v.count,0),10);
+  assert.doesNotMatch(JSON.stringify(shot),/지역명|돌아가기|\/guide/);
+});
+
+test('월 제목과 요약이 있는 칠 열 이력은 윤년 날짜만 세고 앞 칸·개별 탭·다른 표시는 구분한다', async () => {
+  const cells = Array.from({length:33},(_,i)=>`<svg width="16" height="16" tabindex="0" aria-labelledby="day">
+    <rect width="16" height="16" ${i<4?'style="display:none"':''} fill="green" /></svg>`).join('');
+  const month = `<section><header><h2>February 2024</h2><small>91.37%</small></header>
+    <div style="display:grid;grid-template-columns:repeat(7,16px);width:112px;gap:0">${cells}</div></section>`;
+  await page.setContent(`${month}${month.replace('2024','2025')}
+    ${month.replace('tabindex','role="tab" tabindex')}${month.replace('91.37%','판매량')}
+    ${month.replace('7,16px','6,16px')}`);
+  const shot = await page.evaluate<Snapshot>(`(${observeScreen.toString()})(false,true)`);
+  assert.deepEqual(inventory(shot.pieces?.filter(p=>p.kind==='calendar')),['calendar:history×1']);
+  const history = shot.domainRegions!.filter(r=>r.signals.includes('history'));
+  assert.deepEqual(history.map(r=>r.count),[29]);
+  assert.equal(history[0].targets?.length,1);
+  assert(!shot.variants.some(v=>v.role==='icon' && v.box && v.box[1] >= history[0].box[1] &&
+    v.box[1] < history[0].box[1]+history[0].box[3]));
+  assert.doesNotMatch(JSON.stringify(shot),/February|91\.37%/);
 });
 
 test('원본 이미지 맵은 실제 좌표와 이동 대상이 있는 지역만 세고 그림 자체는 보존한다', async () => {
@@ -173,6 +234,17 @@ test('자료 목록·카드·수치 묶음은 서로 다른 단위로 집계한�
   assert.deepEqual(inventory(pieces), ['cardGroup:bare×1', 'cardGroup:horizontal×1', 'cardGroup:surface×1',
     'itemList:check×1', 'itemList:numbered×1', 'itemList:plain×1', 'itemList:tagged×1',
     'metric:accent×1', 'metric:cards×1', 'metric:plain×1']);
+});
+
+test('별 한두 개도 척도 이름과 보이는 표식이 있으면 등급으로 읽고 즐겨찾기·장식은 제외한다', async () => {
+  const star = '<i class="icon-star-fill"></i>';
+  const pieces = await observe(`<style>.icon-star-fill::before {content:"★"}</style>
+    <span class="star">${star}</span><span class="star">${star.repeat(2)}</span>
+    <span class="star">${star.repeat(3)}</span><span aria-label="별점">★★</span>
+    <span>★</span><span class="star"><i class="icon-star-fill" hidden></i></span>
+    <button aria-label="즐겨찾기"><span class="star">${star}</span></button>
+    <span class="stars"><button>★</button></span>`);
+  assert.deepEqual(inventory(pieces), ['rating:stars×4']);
 });
 
 test('시간·평가·배지와 독립 도구의 표시 방식만 반환한다', async () => {

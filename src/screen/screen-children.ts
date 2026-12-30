@@ -19,12 +19,15 @@ const controls: Record<string, string> = {
   checkbox: 'Checkbox',
   radio: 'Radio',
   toggle: 'Switch',
+  slider: 'Slider',
+  spinbutton: 'SpinButton',
+  colorInput: 'ColorInput',
   tab: 'Tab',
   menuitem: 'MenuItem',
 };
 
-// A branch is available for review, not another top-level proposal. Keep the
-// exact occurrence so identical text styles in two regions show the right UI.
+// Layout alone is not a second review task. Leave ordinary occurrences in the
+// parent inspector; only an independently recorded action can have a branch.
 export function childCandidates(snapshot: Snapshot, candidates: Candidate[], plans: Plan[]) {
   const result: Candidate[] = [];
   for (const [parent, candidate] of candidates.entries()) {
@@ -32,8 +35,11 @@ export function childCandidates(snapshot: Snapshot, candidates: Candidate[], pla
     const plan = plans[parent];
     for (const group of candidate.groups) {
       const g = snapshot.groups[group];
+      if (!g.partBehavior) continue;
       const actions = new Map(g.links?.map((link) => [link.part, link.action]));
       for (const [part, variant] of g.parts.entries()) {
+        const evidence = g.partBehavior[part];
+        if (!evidence) continue;
         const { role: native, contextOnly } = snapshot.variants[variant];
         if (contextOnly || !Object.hasOwn(controls, native)) continue;
         const action = actions.get(part);
@@ -42,7 +48,6 @@ export function childCandidates(snapshot: Snapshot, candidates: Candidate[], pla
         const area =
           plan.groupKeys[group]?.[g.regions?.findIndex((r) => part >= r.start && part < r.end) ?? -1];
         const region = plan.regions.find((r) => r.key === area);
-        const evidence = g.partBehavior?.[part] ?? undefined;
         const rule = guardrail([evidence]);
         const generation = snapshot.variants[variant].generation;
         const boundary = generationBoundary(JSON.stringify(['child', pattern ?? role, area]), generation);

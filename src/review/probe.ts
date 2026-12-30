@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { surveyScreens } from '../screen/screen-survey.ts';
+import { compileScreen, renderBoard } from '../screen/screen-system.ts';
+import type { InputProbe } from '../screen/input-checks.ts';
+import { brandReview } from './brand.ts';
+
+const usage='npm run probe -- URL [URL ...] [--out DIR] [--viewport 390x844] [--hide-ads]';
+const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+type Result={host:string; path?:string; topic?:string; probe?:InputProbe; issue?:string; preview?:string};
+
+function index(results:Result[]) {
+  const totals=results.flatMap(r=>r.probe?.checks??[]).filter(c=>c.status==='verified');
+  const dimensions=totals.filter(c=>c.kind==='dimensionInput').length;
+  const rows=results.map(({host,path,topic,probe,issue,preview},i)=>{
+    const confirmed=probe?.checks.filter(c=>c.status==='verified')??[];
+    const count=confirmed.length;
+    const size=confirmed.filter(c=>c.kind==='dimensionInput').length;
+    const messages=[];
+    if (issue) messages.push(escape(issue));
+    if (probe?.skipped==='structureOnly') messages.push('개인정보 보호 · 구조만 수집');
+    if (probe?.skipped==='foreground') messages.push('다른 화면이 가려 조작하지 않음');
+    if (probe?.skipped==='interrupted') messages.push('조작 중 화면이 바뀌거나 중단됨');
+    if (probe?.sample==='unavailable') messages.push('오프라인 예제 열기 실패');
+    if (size) messages.push(`비율 잠금 ${size}곳`);
+    if (count>size) messages.push(`슬라이더와 숫자 ${count-size}쌍`);
+    const uncertain=probe?.checks.filter(c=>c.status!=='limit'&&c.status!=='verified').length??0;
+    if (uncertain) messages.push(`미확인 ${uncertain}건`);
+    if (probe?.checks.some(c=>c.status==='notRestored')) messages.push('원상복구 실패로 중단');
+    if (probe?.checks.some(c=>c.status==='limit')) messages.push('일부 한도 초과');
+    if (!messages.length) messages.push('조작할 수 있는 입력 조합을 찾지 못함');
+    return `<article><div><small>${i+1} / ${results.length}</small><h2>${escape(host)}</h2>
+      <p class="${count?'ok':''}">${messages.join(' · ')}</p>
+      ${probe?.structural!==undefined?`<small>조작 전 구조 추정 ${probe.structural}곳</small>`:''}</div>
+      ${preview?`<a class="preview" href="${path}${topic}"><img src="${preview}" alt="자동 검사 전 원본"></a>`:'<span></span>'}
+      ${path?`<a class="open" href="${path}${topic}">${count?'컴포넌트와 근거':'검사 내역'} 보기 ↗</a>`:''}</article>`;
+  }).join('');
+  return brandReview(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>화면결 · 입력 자동 검사</title><!-- brand-style -->
+    <style>*{box-sizing:border-box}body{margin:0;background:#f6f8fb;color:#1d2838;font:16px/1.5 var(--font-ui);word-break:keep-all;overflow-wrap:anywhere}header{background:white;border-bottom:1px solid #dae2ec}header>div,main{width:min(92vw,1050px);margin:auto}header>div{display:flex;align-items:center;gap:18px;padding:16px 0;color:#50637a}main{padding:32px 0}h1{font-size:clamp(22px,3vw,32px);line-height:1.35;margin:0;letter-spacing:-.04em}h2{font-size:19px;margin:3px 0}p{color:#465c74;margin:6px 0}main>p{margin:12px 0 24px}article{display:grid;grid-template-columns:minmax(0,1fr) 33% 180px;gap:18px;align-items:center;border:1px solid #dce5ee;background:white;border-radius:13px;padding:18px 22px;margin:12px 0}small{color:#536a85}a{color:#165798;text-underline-offset:4px}.open{justify-self:end;font-weight:700}.preview{display:grid;place-items:center;background:#f5f7f9;padding:10px;border-radius:9px}.preview img{max-width:100%;max-height:116px}.ok{color:#03604e;font-weight:700}@media(max-width:700px){article{grid-template-columns:100%;gap:10px;padding:16px}.open{justify-self:start}article>span{display:none}}</style></head>
+    <body><header><div><span class="wordmark"><!-- wordmark --></span>입력 자동 검사</div></header><main>
+    <h1>비율 잠금 ${dimensions}곳 · 슬라이더와 숫자 ${totals.length-dimensions}쌍 확인</h1>
+    <p>주소 ${results.length}개를 각각 새 브라우저에서 조사했습니다. 네트워크를 끊고 양쪽을 바꾼 뒤 원래 상태로 돌린 경우만 셉니다. 확인한 위치 수이며 전체 화면의 검출률은 아닙니다.</p>${rows}</main></body></html>`);
+}
+
+async function run() {
+  const {values,positionals}=parseArgs({allowPositionals:true,options:{out:{type:'string'},viewport:{type:'string'},'hide-ads':{type:'boolean'},help:{type:'boolean'}}});
+  if (values.help) {console.log(usage);return;}
+  const urls=positionals.map(s=>URL.parse(s));
+  if (!urls.length || urls.some(u=>!u || !['https:','http:'].includes(u.protocol) || u.username || u.password)) throw Error(usage);
+  if (new Set(urls.map(u=>u!.href)).size!==urls.length) throw Error('같은 URL은 한 번만 입력하세요.');
+  const root=values.out??'out/probe';
+  if (!root.trim()) throw Error('--out 저장 위치가 필요합니다.');
+  const results:Result[]=new Array(urls.length);
+  const queue=urls.entries();
+  async function next() {
+    for (const [i,url] of queue) {
+      const host=url!.host;
+      let data;
+      try {
+        // Never pool origins, decisions, authentication or browser state.
+        data=await surveyScreens([url!.href],{scope:'listed',probeInputs:true,viewport:values.viewport,hideAds:values['hide-ads']});
+      } catch (error) {
+        if (!(error instanceof Error)) throw error;
+        const issue=error.message.startsWith('지원하지 않는 스타일 값:') ? '지원하지 않는 스타일로 보드 생성 제외'
+          : error.message.startsWith('수집된 화면이 없습니다.') ? error.message : undefined;
+        if (!issue) throw error;
+        results[i]={host,issue};
+        console.log(`${host} · ${issue}`);
+        continue;
+      }
+      const probe=data.inputProbes![0]!;
+      const first=data.pieces?.find(p=>p.variant==='linked' && (p.kind==='sliderInput'||p.kind==='dimensionInput'));
+      const dir=join(root,String(i+1));
+      const board=renderBoard(data,compileScreen(data));
+      mkdirSync(dir,{recursive:true});
+      writeFileSync(join(dir,'screens.json'),JSON.stringify(data),{mode:0o600});
+      writeFileSync(join(dir,'index.html'),board.html,{mode:0o600});
+      results[i]={host,probe,path:`${i+1}/index.html`,topic:first?`#component-${first.kind}`:'#inputChecks',preview:first?.image};
+      const verified=probe.checks.filter(c=>c.status==='verified');
+      console.log(`${host} · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인`);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(3,urls.length)},next));
+  mkdirSync(root,{recursive:true});
+  const output=join(root,'index.html');
+  writeFileSync(output,index(results),{mode:0o600});
+  console.log('입력 자동 검사 · '+output);
+  if (!results.some(r=>r.path)) process.exitCode=2;
+}
+run().catch(error=>{console.error(error instanceof Error?error.message:String(error));process.exitCode=2;});

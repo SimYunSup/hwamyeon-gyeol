@@ -158,6 +158,27 @@ article {
   padding: 26px;
   border-radius: 16px;
 }
+.component-page {
+  grid-column: 1/-1;
+  min-width: 0;
+  --gyol-page-accent: var(--ds-accent-ink);
+}
+.position-sample {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  overflow: hidden;
+  background: var(--ds-surface);
+  border-radius: var(--ds-radius-sm);
+}
+.position-sample::after {
+  content: '';
+  height: 48px;
+  width: 66px;
+  border-radius: 12px;
+  background: var(--ds-brand);
+  box-shadow: var(--offset,-18px) 12px 10px rgb(0 0 0 / var(--opacity,.38));
+}
 .stage {
   display: grid;
   gap: 18px;

@@ -136,6 +136,7 @@ test('병합 전후에 선택한 구성 방식은 원본별로 저장되고 복�
   const review = createReview(input);
   const first = 'layered';
   review.choose(0, 0, first);
+  review.choose(2, 2, 'primitive');
   review.merge([0, 2], '목록');
   review.merge([0, 1], '전체');
   review.decide(0, 'approved');
@@ -181,16 +182,29 @@ test('병합 전후에 선택한 구성 방식은 원본별로 저장되고 복�
   restored.undo();
   assert.deepEqual(restored.snapshot(), saved);
 });
-test('구성 방식이 없던 검토 기록은 승인 상태를 유지하고 각 원본의 추천을 적용한다', () => {
+test('구성 방식을 고르지 않은 검토 기록은 승인 상태를 유지하고 API를 임의로 붙이지 않는다', () => {
   const review = createReview(input);
   review.merge([0, 2], '목록');
   review.decide(0, 'approved');
   const saved = review.snapshot();
   const decisions = saved.decisions.map(({ title, status, sources }) => ({ title, status, sources }));
+  assert.ok(saved.decisions.every(row=>row.members.every(m=>!m.strategy && !('contract' in m.plan))));
   const restored = createReview(input);
   restored.restore(JSON.stringify({ ...saved, decisions }));
   assert.deepEqual(restored.snapshot(), saved);
 });
+test('이전 자동 추천은 직접 선택으로 둔갑하지 않고 승인 기록과 명시한 다른 선택은 유지한다',()=>{
+  const review=createReview(input);
+  review.decide(0,'approved');
+  const stored=review.snapshot();
+  const choices=['hybrid','managed','primitive'];
+  const decisions=stored.decisions.map((row,i)=>({...row,strategies:[choices[i]],
+    members:[{...row.members[0],plan:{...row.members[0].plan,recommended:i===1?'composite':choices[i]}}]}));
+  review.restore(JSON.stringify({...stored,decisions}));
+  assert.deepEqual(review.rows.map(row=>row.strategies),[[null],['managed'],[null]]);
+  assert.equal(review.rows[0].status,'approved');
+});
+
 test('다른 행의 원본이나 지원하지 않는 구성 방식은 선택하거나 불러올 수 없다', () => {
   const review = createReview(input);
   review.merge([0, 2], '목록');

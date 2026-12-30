@@ -18,7 +18,7 @@ test('다른 화면의 표와 입력을 계산기로 단정하지 않고, 연구
   await page.setContent('<form><input value="4"><button>계산</button></form><table><tr><th>기간</th><td>4일</td></tr></table>');
   const estimate=await capturePage(page);
   const snapshot=combineScreens([{name:'편집',snapshot:edit},{name:'열람',snapshot:table},{name:'계산',snapshot:estimate}]);
-  const report=researchFor(componentInventory(snapshot),3);
+  const report=researchFor(componentInventory(snapshot),snapshot);
   const topics=report.cases.map(c=>c.questions.map(q=>q.topic));
   assert(topics[0].includes('workspace'));
   assert(topics[0].includes('editor')&&!topics[0].includes('match'));
@@ -43,6 +43,57 @@ test('다른 화면의 표와 입력을 계산기로 단정하지 않고, 연구
   assert(await page.locator('#export').isDisabled());
 });
 
+test('한 화면에 검색·표·여러 선택지가 있어도 계산 명령과 별개인 연구는 붙이지 않는다',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true});
+  const read=async (html:string)=>{
+    await page.setContent(html);
+    const s=await capturePage(page);
+    return researchFor(componentInventory(s),s).cases[0].questions.map(q=>q.topic);
+  };
+  const table='<table><tr><th>월</th><th>시각</th></tr><tr><td>3월</td><td>08:00</td></tr></table>';
+  const browse=await read(`<form role="search"><input><button>검색</button></form>
+    <fieldset><label><input type="checkbox">가</label><label><input type="checkbox">나</label></fieldset>
+    <details><summary>설명</summary></details>${table}`);
+  assert.deepEqual(browse.filter(topic=>['iterate','context','payPeriod','fields','formStudy','workspace'].includes(topic)),[]);
+  const split=await read('<form><input><input></form><form><input><button>검색</button></form>');
+  assert(split.includes('fields')&&!split.includes('formStudy'));
+  const calc=await read(`<form><input><input><input type="submit" value="Calculate"></form>${table}`);
+  assert(calc.includes('iterate')&&calc.includes('context')&&!calc.includes('payPeriod'));
+  const contrast=await read('<form><input type="color"><input type="color"></form><output>4.47:1</output>');
+  assert(contrast.includes('iterate')&&!contrast.includes('payPeriod'));
+});
+
+test('정렬이 있는 원본에만 열과 행의 순서를 대조할 자료를 연결한다',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true});
+  const read=async(header:string)=>{
+    await page.setContent(`<table><tr><th>분류</th>${header}</tr><tr><td>가</td><td>8</td></tr><tr><td>나</td><td>12</td></tr></table>`);
+    return capturePage(page);
+  };
+  const snapshot=combineScreens([
+    {name:'가격',snapshot:await read('<th>금액</th>')},
+    {name:'기록',snapshot:await read('<th aria-sort="ascending"><button>시간</button></th>')},
+  ]);
+  const report=researchFor(componentInventory(snapshot),snapshot);
+  assert.deepEqual(report.cases.map(c=>c.questions.map(q=>q.topic)),[[],['sorting']]);
+  await page.setContent(renderBoard(snapshot,compileScreen(snapshot)).html);
+  await page.locator('#researchMode').click();
+  await page.locator('#researchSource').selectOption({label:'기록'});
+  await page.getByRole('link',{name:'열 정렬과 행 순서 위치 보기'}).press('Enter');
+  const region=page.locator('#discovery li:visible');
+  await region.locator('img').first().waitFor({timeout:3500});
+  assert.equal(await page.locator('#inventorySource option:checked').innerText(),'기록');
+  assert.equal(await region.locator('img').count(),3);
+  assert(await region.locator('a').evaluate(a=>a===document.activeElement && a.getAttribute('href')===location.hash));
+  await page.locator('#researchMode').click();
+  await page.locator('#researchList').getByRole('button',{name:/표 .*보기/}).click();
+  assert.equal(await page.locator('#inventorySource option:checked').innerText(),'기록');
+  assert.equal(await page.locator('.inventory-card[data-kind=table]').count(),1);
+});
+
 test('정보를 확인할 작업 영역과 사례가 바뀌면 해당 화면의 반례만 노출한다',async t=>{
   const browser=await chromium.launch();t.after(()=>browser.close());
   const page=await browser.newPage({offline:true});
@@ -53,7 +104,7 @@ test('정보를 확인할 작업 영역과 사례가 바뀌면 해당 화면의 
     <button>첫째</button><button>둘째</button><button>셋째</button></div></div>`);
   const route=await capturePage(page);
   const snapshot=combineScreens([{name:'조건',snapshot:edit},{name:'노선',snapshot:route}]);
-  const evidence=researchFor(componentInventory(snapshot),2);
+  const evidence=researchFor(componentInventory(snapshot),snapshot);
   const [a,b]=evidence.cases.map(screen=>screen.questions.map(q=>q.topic));
   assert(a.includes('match')&&!a.includes('route'));
   assert(b.includes('route')&&!b.includes('match'));

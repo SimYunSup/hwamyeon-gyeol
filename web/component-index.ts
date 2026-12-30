@@ -45,13 +45,13 @@ export const partNames = {
   StepList:'단계 목록', Timeline:'타임라인',
   DatePicker:'날짜 선택기', TimePicker:'시간 선택기', DurationPicker:'기간 선택기',
   ColorPicker:'색상 선택기', RadioGroup:'라디오 그룹',
-  CardCheckbox:'체크 카드', RegionMap:'지역 선택 지도', SizeComparison:'크기 비교',
+  CardCheckbox:'카드형 체크박스', CardRadio:'카드형 라디오', RegionMap:'지역 선택 지도', SizeComparison:'크기 비교',
   ImageGallery:'이미지 갤러리',
   VideoThumbnail:'동영상 썸네일', ZoomableImage:'확대 이미지',
   TitleBanner:'제목 배너', Callout:'강조 문구', Legend:'범례',
   TimeList:'시각 목록', Clock:'시계', CodeBlock:'코드 블록', CircularGauge:'원형 게이지',
   ScorePanel:'점수 패널', LineChart:'선 그래프', ComparisonTable:'비교표',
-  StatusHistoryBar:'상태 이력 막대', DistributionChart:'분포 차트',
+  StatusBanner:'상태 안내 배너', StatusHistoryBar:'상태 이력 막대', DistributionChart:'분포 차트',
   ScoreMeter:'점수 막대', ProgressBar:'진행 막대', ColorSwatch:'색상 견본',
   RouteMap:'노선도', MapMarker:'지도 마커', ScheduleItem:'일정 항목',
   ContentRating:'관람 등급', Metric:'지표', ReactionCounts:'반응 수', Headword:'표제어',
@@ -75,8 +75,9 @@ export const componentCode=(id:string)=>publicCodes[id]??id[0].toUpperCase()+id.
 export const componentId=(code:Role)=>code==='ToggleGroup'?'selection':code[0].toLowerCase()+code.slice(1);
 
 const groups:Partial<Record<keyof typeof partNames,string>>={
+  StatusBanner:'안내와 대화상자',
   Navigation:'탐색',InPageNavigation:'탐색',Breadcrumb:'탐색',LanguageMenu:'탐색',DateNavigator:'탐색',ShortcutSlot:'탐색',
-  CardCheckbox:'입력과 선택',RegionMap:'입력과 선택',SizeComparison:'데이터 시각화',
+  CardCheckbox:'입력과 선택',CardRadio:'입력과 선택',RegionMap:'입력과 선택',SizeComparison:'데이터 시각화',
   Autocomplete:'입력과 선택',RadioGroup:'입력과 선택',DatePicker:'입력과 선택',TimePicker:'입력과 선택',
   DurationPicker:'입력과 선택',ColorPicker:'입력과 선택',Resize:'동작',
   LineChart:'데이터 시각화',BarChart:'데이터 시각화',GroupedBarChart:'데이터 시각화',DistributionChart:'데이터 시각화',

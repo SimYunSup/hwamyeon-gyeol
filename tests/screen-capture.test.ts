@@ -150,10 +150,14 @@ test('화면 상대 좌표를 조각 상대 좌표로 잘못 사용하거나 요
 test('인코딩이 손상된 따옴표 안 글꼴 이름은 보존하고 선언 경계는 허용하지 않는다', () => {
   const snapshot = structuredClone(base);
   const style = snapshot.variants[0].style;
-  style['font-family'] = '"맑�?? 고딕", sans-serif';
-  assert.ok(compileScreen(snapshot).tokens.some((t) => t.value === style['font-family']));
-  style['font-family'] = '"글꼴; color: red"';
-  assert.throws(() => compileScreen(snapshot), /스타일/);
+  for (const family of ['"맑�?? 고딕", sans-serif', 'NanumGothicBold, "ë‚˜ëˆ”ê³ ë”•", ng, sans-serif']) {
+    style['font-family'] = family;
+    assert.ok(compileScreen(snapshot).tokens.some((t) => t.value === family));
+  }
+  for (const invalid of ['"글꼴; color: red"', '"문자•</style>"', '"이름\u2028줄바꿈"', '글꼴•']) {
+    style['font-family'] = invalid;
+    assert.throws(() => compileScreen(snapshot), /스타일/);
+  }
 });
 
 test('외부 이미지 URL을 검토 HTML에서 자동으로 불러오지 않는다', () => {

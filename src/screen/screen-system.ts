@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { observeScreen } from './observe-screen.ts';
+import { parseArgs } from 'node:util';
+import { isSurfaceLimit, observeScreen } from './observe-screen.ts';
+import { measureAction } from './action-scope.ts';
 import { createHash } from 'node:crypto';
 import { candidatesFor, createReview } from './screen-review.ts';
 import type { ReviewInput } from './screen-review.ts';
@@ -9,16 +11,21 @@ import { buildScales } from './screen-scales.ts';
 import { radiusReports } from './screen-radii.ts';
 import { currentSystem } from './screen-baseline.ts';
 import { mountBoard } from './screen-board.ts';
+import { brandReview } from '../review/brand.ts';
 import { componentInventory, pieceLabel } from './screen-inventory.ts';
 import { mountInventory } from './inventory-board.ts';
-import { researchFor } from './ux-research.ts';
+import { componentLibrary } from './component-library.ts';
+import { mountTransitionProof, transitionImages } from './transition-proof.ts';
+import { research as studies, researchFor } from './ux-research.ts';
 import { surveyPanel } from './survey-panel.ts';
+import { inputCheckPanel } from './input-check-panel.ts';
+import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
 import { styleKeys } from './screen-matches.ts';
 import { generationIndex, generationPanel, validateGeneration } from './screen-generations.ts';
 import { childCandidates } from './screen-children.ts';
-import { guardrail, validateEvidence } from './screen-evidence.ts';
+import { guardrail, observationIssue, pointerLabels, retentionFor, validateEvidence } from './screen-evidence.ts';
 import type { ExtractionEvidence } from './screen-evidence.ts';
 
 import type { Box, Snapshot } from './observe-screen.ts';
@@ -32,6 +39,9 @@ const labels = new Map(
     checkbox: '체크박스',
     radio: '라디오',
     toggle: '스위치',
+    slider: '슬라이더',
+    spinbutton: '숫자 조절',
+    colorInput: '색상 선택',
     select: '선택 목록',
     textarea: '여러 줄 입력',
     label: '레이블',
@@ -95,6 +105,7 @@ function validateSurvey({survey, screens}: Snapshot) {
   for (const [i, page] of survey.pages.entries()) {
     if (!page || typeof page.name !== 'string' || !page.name.trim() ||
         (page.manual !== undefined && (page.manual !== true || page.from !== undefined)) ||
+        (page.structureOnly !== undefined && (page.structureOnly !== true || page.screen === undefined)) ||
         (page.from !== undefined && (!Number.isSafeInteger(page.from) || page.from < 0 || page.from >= i)))
       throw invalid();
     if (page.result === 'captured') {
@@ -111,7 +122,7 @@ function validate(s: Snapshot) {
   if (
     s?.schema !== 'screen-styles/1' ||
     !Array.isArray(s.variants) ||
-    (!s.variants.length && !s.pieces?.length) ||
+    (!s.variants.length && !s.pieces?.length && !s.domainRegions?.length) ||
     !Array.isArray(s.groups) ||
     !Array.isArray(s.viewport) ||
     s.viewport.length !== 2 ||
@@ -134,6 +145,38 @@ function validate(s: Snapshot) {
   )
     throw Error('서로 다른 화면 이름이 필요합니다.');
   validateSurvey(s);
+  if (s.surfaceLimits !== undefined && (!Array.isArray(s.surfaceLimits) ||
+      s.surfaceLimits.length !== (s.screens?.length ?? 1) ||
+      s.surfaceLimits.some(limit => limit!==null && !isSurfaceLimit(limit))))
+    throw Error('관찰한 전경 상태·양식 단계와 화면이 일치하지 않습니다.');
+  const restricted = new Set(s.survey?.pages.filter(p => p.structureOnly).map(p => p.screen));
+  if (s.inputProbes!==undefined) {
+    const invalid=()=>Error('입력 자동 검사와 수집 화면이 일치하지 않습니다.');
+    if (!Array.isArray(s.inputProbes) || s.inputProbes.length!==(s.screens?.length??1)) throw invalid();
+    for (const [screen,probe] of s.inputProbes.entries()) {
+      if (probe===null) continue;
+      if (!probe || !Array.isArray(probe.checks) ||
+          (probe.structural!==undefined && (!Number.isSafeInteger(probe.structural)||probe.structural<0)) ||
+          (probe.sample!==undefined && !['loaded','unavailable'].includes(probe.sample)) ||
+          (probe.skipped!==undefined && !['structureOnly','foreground','interrupted'].includes(probe.skipped)) ||
+          (restricted.has(screen) && probe.skipped!=='structureOnly') ||
+          (probe.skipped==='structureOnly' && probe.sample!==undefined) ||
+          (probe.skipped && probe.skipped!=='interrupted' && probe.checks.length)) throw invalid();
+      for (const check of probe.checks) {
+        if (!check || !['sliderInput','dimensionInput'].includes(check.kind) ||
+            !['verified','oneWay','independent','ambiguous','unavailable','notRestored','limit'].includes(check.status) ||
+            !Array.isArray(check.boxes) || check.boxes.some(b=>!validBox(b)) ||
+            check.boxes.length>(check.kind==='sliderInput'?2:3) ||
+            (check.locked!==undefined && (check.kind!=='dimensionInput' || typeof check.locked!=='boolean')) ||
+            (check.status==='verified' && check.boxes.length!==(check.kind==='sliderInput'?2:3)) ||
+            (check.status==='notRestored' && check!==probe.checks.at(-1))) throw invalid();
+      }
+    }
+  }
+  if (restricted.size && (s.variants.some(v => restricted.has(v.screen ?? 0) && (v.image || v.sample?.runs?.length)) ||
+      s.groups.some(g => restricted.has(g.screen ?? 0) && g.image) ||
+      s.pieces?.some(p => restricted.has(p.screen ?? 0) && p.image)))
+    throw Error('구조만 관찰한 화면의 수집 범위에 이미지나 문구가 들어 있습니다.');
   if (s.captures !== undefined && (
     !Array.isArray(s.captures) ||
     s.captures.length !== (s.screens?.length ?? 1) ||
@@ -147,9 +190,17 @@ function validate(s: Snapshot) {
       !Number.isFinite(t.minHeight) || t.minHeight < 0 || !Number.isFinite(t.fontSize) || t.fontSize < 0 ||
       (s.screens ? !Number.isSafeInteger(t.screen) || !s.screens[t.screen!] : t.screen !== undefined))))
     throw Error('잘못된 전환 검토 영역');
+  const protectedSources = new Set<string>();
+  for (const screen of restricted) {
+    const capture = s.captures?.[screen!];
+    if (capture) protectedSources.add(capture.source);
+  }
   function checkBehavior(entry: ExtractionEvidence | undefined, screen?: number) {
     validateEvidence(entry);
     if (!entry) return;
+    if (restricted.has(screen ?? 0) || protectedSources.has(entry.source) ||
+        (entry.extraction && protectedSources.has(entry.extraction.counterexample.source)))
+      throw Error('구조만 관찰한 화면에는 동작 원본을 연결할 수 없습니다.');
     const capture = s.captures?.[screen ?? 0];
     if (capture?.run !== entry.run || capture.source !== entry.source)
       throw Error('동작 근거와 화면의 수집 회차·출처가 일치하지 않습니다.');
@@ -157,6 +208,58 @@ function validate(s: Snapshot) {
   function checkSource(index?: number) {
     if (s.screens ? !Number.isSafeInteger(index) || !s.screens[index!] : index !== undefined)
       throw Error('관찰 화면 번호가 잘못되었습니다.');
+  }
+  if (s.domainRegions !== undefined) {
+    if (!Array.isArray(s.domainRegions)) throw Error('서비스 조사 영역 목록이 잘못되었습니다.');
+    for (const region of s.domainRegions) {
+      if (!region || !validBox(region.box) || !Number.isSafeInteger(region.count) || region.count < 1 ||
+          (region.targets !== undefined && (!Array.isArray(region.targets) || !region.targets.length ||
+            region.targets.some(box => !validBox(box)))) ||
+          !Array.isArray(region.signals) || !region.signals.length ||
+          region.signals.some(signal => typeof signal !== 'string' || !Object.hasOwn(questions, signal)) ||
+          new Set(region.signals).size !== region.signals.length)
+        throw Error('서비스 조사 영역의 위치·단서가 잘못되었습니다.');
+      const {basis,signals,targets}=region;
+      const action = signals.includes('actionLimit') || signals.includes('actionScope');
+      if (basis !== undefined || action) {
+        if (typeof basis!=='string' || !Object.hasOwn(structures,basis) ||
+            signals.length!==1 || signals[0]!==structures[basis].signal ||
+            (action ? region.count!==1 : region.count<2) ||
+            (basis==='comparisonRows' || signals[0]==='actionLimit' ? targets!==undefined : targets?.length!==1) ||
+            (signals[0]==='actionScope' && String(targets![0])===String(region.box)))
+          throw Error('관찰한 구성과 조사 영역의 단서가 일치하지 않습니다.');
+      }
+      if (region.swatchRGB !== undefined && (!region.signals.includes('colorDifference') ||
+          !Number.isInteger(region.swatchRGB) || region.swatchRGB<0 || region.swatchRGB>0xffffff))
+        throw Error('색상 표본의 계산색을 확인하세요.');
+      if (region.dayCell !== undefined) {
+        if (!validBox(region.dayCell) || !region.signals.some(s => s === 'graphicValue' || s === 'clockTimes' || s === 'paired'))
+          throw Error('검토용 날짜 칸의 단서와 위치를 확인하세요.');
+        const [x,y,w,h] = region.dayCell;
+        const contains = ([left,top,width,height]: Box) =>
+          x <= left && y <= top && x+w >= left+width && y+h >= top+height;
+        if (w > s.viewport[0] || h > s.viewport[1] || !contains(region.box) || (region.targets && !region.targets.every(contains)))
+          throw Error('검토용 날짜 칸이 관찰 위치 또는 수집 범위와 다릅니다.');
+      }
+      checkSource(region.screen);
+    }
+  }
+  if (s.domainCrops !== undefined) {
+    if (!Array.isArray(s.domainCrops)) throw Error('서비스 조사 원본 목록이 잘못되었습니다.');
+    const areas = new Set<string>();
+    for (const { screen = 0, box, targets, dayCell } of s.domainRegions ?? []) {
+      areas.add(`${screen}:${box}`);
+      if (dayCell) areas.add(`${screen}:${dayCell}`);
+      for (const target of targets ?? []) areas.add(`${screen}:${target}`);
+    }
+    for (const crop of s.domainCrops) {
+      if (!crop || !crop.image || !validBox(crop.box)) throw Error('서비스 조사 원본이 필요합니다.');
+      checkSource(crop.screen);
+      validateCapture(crop);
+      const screen = crop.screen ?? 0;
+      if (restricted.has(screen) || !areas.delete(`${screen}:${crop.box}`))
+        throw Error('서비스 조사 원본의 화면·위치 또는 수집 범위가 잘못되었습니다.');
+    }
   }
   if(s.adExclusions!==undefined&&(!Array.isArray(s.adExclusions)||s.adExclusions.length!==(s.screens?.length??1)||
       s.adExclusions.some(n=>n!==null&&(!Number.isSafeInteger(n)||n<0))))throw Error('광고 제외 기록이 잘못되었습니다.');
@@ -177,8 +280,12 @@ function validate(s: Snapshot) {
     if (v.contextOnly !== undefined &&
       (v.contextOnly !== true || !['link', 'image', 'icon', 'heading', 'text', 'checkbox', 'radio', 'button'].includes(v.role)))
       throw Error('화면 맥락에서만 표시할 수 없는 요소입니다.');
-    if (v.pattern !== undefined && (v.role !== 'link' || !['LinkDropdown', 'CardLink'].includes(v.pattern)))
-      throw Error('잘못된 링크 조작 유형');
+    if (v.pattern !== undefined) {
+      const supported = v.pattern==='CardCheckbox' ? v.role==='checkbox' && v.contextOnly :
+        v.pattern==='CardRadio' ? v.role==='radio' && v.contextOnly :
+        v.role==='link' && (v.pattern==='LinkDropdown' || v.pattern==='CardLink');
+      if (!supported) throw Error('요소 역할과 표시 유형이 일치하지 않습니다.');
+    }
     if (v.radiusRole !== undefined && !['button','field','badge','group'].includes(v.radiusRole))
       throw Error('잘못된 모서리 역할');
     if (v.radiusSizes !== undefined && (!Array.isArray(v.radiusSizes) ||
@@ -217,9 +324,10 @@ function validate(s: Snapshot) {
       if (!kinds.has(key) && !['text-align', 'border-style', 'width', 'height', 'display'].includes(key))
         throw Error(`지원하지 않는 속성: ${key}`);
       if (typeof value !== 'string' || !value) throw Error(`지원하지 않는 스타일 값: ${key}`);
-      // Legacy encodings can leave replacement characters inside quoted font names.
+      // Legacy font fallbacks may contain modifier letters or typographic punctuation.
+      // Accept these only inside quotes; CSS delimiters, escapes and line breaks remain forbidden.
       const literal = key === 'font-family'
-        ? value.replace(/"[-\p{L}\p{N} .,'?%\uFFFD]+"/gu, 'font')
+        ? value.replace(/"[-\p{L}\p{M}\p{N} .,'?%\u02B0-\u02FF\u2010-\u2027\uFFFD]+"/gu, 'font')
         : value.replace(/(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([-\w.,% /]+\)/g, 'color');
       if (!/^[-\p{L}\p{N} .,'%"]+$/u.test(literal)) throw Error(`지원하지 않는 스타일 값: ${key}`);
     }
@@ -294,6 +402,8 @@ function validate(s: Snapshot) {
         )
       )
         throw Error('링크 관찰 기록이 잘못되었습니다.');
+      if (restricted.has(g.screen ?? 0) && g.links.some(l=>l.label))
+        throw Error('구조만 관찰한 화면에 링크 문구가 들어 있습니다.');
     }
     if (g.regions !== undefined) {
       const regions = g.regions;
@@ -376,12 +486,24 @@ function mergeScreens(sources: Source[]): Snapshot {
   for (const [screen, { name, snapshot }] of sources.entries()) {
     screens.push(name);
     captures.push(snapshot.captures?.[0] ?? null);
+    for (const region of snapshot.domainRegions ?? [])
+      (combined.domainRegions ??= []).push({ ...region, screen });
+    for (const crop of snapshot.domainCrops ?? [])
+      (combined.domainCrops ??= []).push({ ...crop, screen });
     for (const target of snapshot.transitionTargets ?? [])
       (combined.transitionTargets ??= []).push({ ...target, screen });
     for(const piece of snapshot.pieces??[])(combined.pieces??=[]).push({...piece,screen});
     if(snapshot.adExclusions){
       combined.adExclusions??=Array(sources.length).fill(null);
       combined.adExclusions![screen]=snapshot.adExclusions[0];
+    }
+    if (snapshot.surfaceLimits) {
+      combined.surfaceLimits ??= Array<null>(sources.length).fill(null);
+      combined.surfaceLimits[screen] = snapshot.surfaceLimits[0];
+    }
+    if (snapshot.inputProbes) {
+      combined.inputProbes ??= Array<null>(sources.length).fill(null);
+      combined.inputProbes[screen] = snapshot.inputProbes[0];
     }
     const offset = combined.variants.length;
     for (const variant of snapshot.variants) combined.variants.push({ ...variant, screen });
@@ -447,7 +569,9 @@ export function compileScreen(snapshot: Snapshot) {
   const plans = buildPlans(snapshot, candidates);
   const children = childCandidates(snapshot, candidates, plans);
   const branches = { candidates: children, plans: buildPlans(snapshot, children) };
-  const fingerprint = createHash('sha256').update(JSON.stringify({ snapshot, candidates })).digest('hex');
+  // Saved branch IDs must not be reassigned to a different occurrence.
+  const childSources = children.length ? children.map(c=>c.child) : undefined;
+  const fingerprint = createHash('sha256').update(JSON.stringify({ snapshot, candidates, childSources })).digest('hex');
   for (const [index, group] of groups.entries()) {
     rules.push(`.ui-composition-${index + 1} { display: grid; gap: 12px; text-align: ${group.align}; }`);
   }
@@ -458,8 +582,9 @@ export function compileScreen(snapshot: Snapshot) {
     plans,
     branches,
     generations: generationIndex(snapshot),
+    captureSources: snapshot.captures?.map(c=>c?.source ?? null),
     ...(snapshot.screens
-      ? { screens: snapshot.screens, variantScreens: variants.map((v) => v.screen!), styleIds }
+      ? { screens: snapshot.screens, variantScreens: variants.map(v=>v.screen!), variantCounts:variants.map(v=>v.count), styleIds }
       : {}),
     groups,
     rules,
@@ -469,7 +594,8 @@ export function compileScreen(snapshot: Snapshot) {
   };
 }
 
-export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = false) {
+export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = false, evidenceDir?:string,
+  choices?:Parameters<typeof componentLibrary>[1]) {
   const { variants, groups, viewport } = snapshot;
   const { rules, classes, tokens, scales } = compiled;
   const variables = createReview(compiled).tokenCSS();
@@ -486,7 +612,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     const image = variants[i].image;
     if (image)
       return `<img class="captured" data-width="${variants[i].box![2]}" data-height="${variants[i].box![3]}" src="${image}" alt="${labels.get(role)} 원본">`;
-    if (role === 'meter' || role === 'progress' || role === 'statusHistoryBar')
+    if (['meter','progress','statusHistoryBar','slider','spinbutton','colorInput'].includes(role))
       return `<span class="unpainted">${labels.get(role)} · 원본 이미지 미수집</span>`;
     const cls = classes[i];
     if (sample?.runs.length) {
@@ -569,24 +695,34 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
       (!background || background === 'rgba(0, 0, 0, 0)') &&
       rgb &&
       Number(rgb[1]) * 0.21 + Number(rgb[2]) * 0.72 + Number(rgb[3]) * 0.07 > 150;
-    return `<template id="variant-${i}"><div class="example"><div><b>${labels.get(v.role)} · ${v.count}회</b><small>${classes[i]}</small></div><div class="sample${dark ? ' dark' : ''}" inert>${render(i)}</div></div></template>`;
+    const choice=v.pattern==='CardCheckbox' || v.pattern==='CardRadio' ? v.pattern : undefined;
+    return `<template id="variant-${i}"${choice?` data-choice="${choice}"`:''}><div class="example"><div><b>${choice ?? labels.get(v.role)} · ${v.count}회</b><small>${classes[i]}</small></div><div class="sample${dark ? ' dark' : ''}" inert>${render(i)}</div></div></template>`;
   });
   const { generations, ...review } = compiled;
   const input = JSON.stringify(review).replaceAll('<', '\\u003c');
   const components = componentInventory(snapshot);
+  const library = componentLibrary(components,choices);
   const families = JSON.stringify(components).replaceAll('<', '\\u003c');
-  const research = JSON.stringify(researchFor(components, snapshot.screens?.length ?? 1)).replaceAll('<', '\\u003c');
+  const research = JSON.stringify(researchFor(components, snapshot)).replaceAll('<', '\\u003c');
+  const pictures = JSON.stringify(transitionImages(compiled,evidenceDir)).replaceAll('<','\\u003c');
+  const methods=JSON.stringify({pointerLabels,ClickWise:studies.reachability.url,
+    'GUI-TELL':studies.recipient.url,WebsiteBench:studies.retention.url});
   const pieces = (snapshot.pieces??[]).map((piece,id)=>
     `<template id="piece-${id}">${piece.image?`<img class="captured" src="${piece.image}" alt="">`:''}</template>`).join('');
+  const crops = (snapshot.domainCrops ?? []).map((crop, id) =>
+    `<template id="domain-${id}"><img class="captured" src="${crop.image}" alt=""></template>`).join('');
   const ads = snapshot.adExclusions?.map((n,i)=>n===null?'':`화면 ${i+1} · 광고 영역 ${n}개 제외`).filter(Boolean).join(' / ');
-  const template = readFileSync(new URL('./screen-board.html', import.meta.url), 'utf8');
+  const template = brandReview(readFileSync(new URL('./screen-board.html', import.meta.url), 'utf8'), hosted);
   const html = template
     .replace(
       '<!-- workspace -->',
-      () => `<style>${readFileSync(new URL('./screen-board.css', import.meta.url), 'utf8')}\n${readFileSync(new URL('./inventory-board.css',import.meta.url),'utf8')}</style>`,
+      () => `<style>${readFileSync(new URL('./screen-board.css', import.meta.url), 'utf8')}\n${library.styles}\n${readFileSync(new URL('./inventory-board.css',import.meta.url),'utf8')}</style>`,
     )
     .replace('</head>', () => `<style>${css}</style></head>`)
-    .replace('<!-- survey -->', () => surveyPanel(snapshot.survey))
+    .replace('<!-- survey -->', () => surveyPanel(snapshot.survey, snapshot.surfaceLimits))
+    .replace('<!-- input-checks -->', () => inputCheckPanel(snapshot))
+    .replace('<!-- implementations -->', () => library.templates)
+    .replace('<!-- discovery -->', () => discoveryPanel(snapshot))
     .replace('<!-- capture-mode -->', () => ads ? `<p class="capture-mode">${ads}</p>` : '')
     .replace('<!-- generations -->', () => generationPanel(snapshot, generations ?? generationIndex(snapshot)))
     .replace(
@@ -601,11 +737,16 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
       '<!-- evidence -->',
       () => `
     <small>원본 ${viewport.join(' × ')} · 스타일 ${variants.length}종</small>
-    ${blocks.join('')}${examples.join('')}${pieces}`,
+    ${blocks.join('')}${examples.join('')}${pieces}${crops}`,
     )
     .replace(
       '<!-- board-script -->',
-      () => `<script>(${mountBoard.toString()})(${input},(input) => (${createReview.toString()})(input,${guardrail.toString()}),${hosted},${inspectImage.toString()},${mountInventory.toString()},${families},${research})</script>`,
+      () => `<script>{
+        const retention = ${retentionFor};
+        const issue = entry => (${observationIssue})(entry,retention);
+        const review = (input) => (${createReview})(input, entries => (${guardrail})(entries,issue));
+        (${mountBoard})(${input},review,${hosted},${inspectImage},${mountInventory},${families},${research},(${mountTransitionProof})(${pictures},retention,issue,${methods}),${library.runtime})
+      }</script>`,
     );
   return { html, css };
 }
@@ -634,13 +775,16 @@ function inventory(snapshot: Snapshot, fingerprint: string) {
     }
   });
   const components = componentInventory(snapshot);
+  const regions = discoveryRegions(snapshot);
   return { schema: 'screen-inventory/1', project: snapshot.project, fingerprint, screens, survey: snapshot.survey,
-    components, research:researchFor(components,screens.length), adExclusions:snapshot.adExclusions, transitionTargets:snapshot.transitionTargets ?? [] };
+    surfaceLimits:snapshot.surfaceLimits, inputProbes:snapshot.inputProbes,
+    components, discovery: { regions, questions:questionsFor(regions) },
+    research:researchFor(components,snapshot), adExclusions:snapshot.adExclusions, transitionTargets:snapshot.transitionTargets ?? [] };
 }
 
-function generate(snapshot: Snapshot, dir: string) {
+function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
   const compiled = compileScreen(snapshot);
-  const { html, css } = renderBoard(snapshot, compiled);
+  const { html, css } = renderBoard(snapshot, compiled, false, evidenceDir);
   const { fingerprint, candidates, classes, tokens: all } = compiled;
   const { viewport, variants, groups } = snapshot;
   mkdirSync(dir, { recursive: true });
@@ -649,7 +793,7 @@ function generate(snapshot: Snapshot, dir: string) {
   writeFileSync(join(dir, 'current.json'), JSON.stringify({fingerprint,...currentSystem(snapshot,radii,labels)}));
   writeFileSync(join(dir, 'inventory.json'), JSON.stringify(index, null, 2));
   writeFileSync(join(dir, 'system.css'), css);
-  writeFileSync(join(dir, 'index.html'), html);
+  writeFileSync(join(dir, 'index.html'), html, {mode:0o600});
   writeFileSync(
     join(dir, 'system.json'),
     JSON.stringify(
@@ -669,6 +813,8 @@ function generate(snapshot: Snapshot, dir: string) {
         variants: variants.map((v, i) => ({ ...v, className: classes[i] })),
         pieces:snapshot.pieces,
         adExclusions:snapshot.adExclusions,
+        surfaceLimits:snapshot.surfaceLimits,
+        inputProbes:snapshot.inputProbes,
         groups,
       },
       null,
@@ -678,19 +824,21 @@ function generate(snapshot: Snapshot, dir: string) {
 }
 if (import.meta.main) {
   try {
-    const [path, dir, ...extra] = process.argv.slice(2);
-    if (path === '--combine' && dir) {
-      const combined = readScreens(extra);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, 'screens.json'), JSON.stringify(combined));
-      generate(combined, dir);
-    } else if (path === '--snippet' && (!dir || dir === '--labels') && !extra.length)
-      console.log(`copy(JSON.stringify((${observeScreen.toString()})(${dir === '--labels'})))`);
-    else if (path && path !== '--snippet' && dir && !extra.length)
-      generate(JSON.parse(readFileSync(path, 'utf8')), dir);
+    const {positionals,values}=parseArgs({allowPositionals:true,options:{
+      combine:{type:'string'},snippet:{type:'boolean'},labels:{type:'boolean'},'evidence-dir':{type:'string'},
+    }});
+    const evidenceDir=values['evidence-dir'];
+    if (values.combine && !values.snippet && !values.labels) {
+      const combined=readScreens(positionals);
+      generate(combined,values.combine,evidenceDir);
+      writeFileSync(join(values.combine,'screens.json'),JSON.stringify(combined));
+    } else if (values.snippet && !values.combine && !positionals.length && evidenceDir===undefined)
+      console.log(`copy(JSON.stringify((${observeScreen})(${!!values.labels},false,undefined,${measureAction})))`);
+    else if (!values.snippet && !values.combine && !values.labels && positionals.length===2)
+      generate(JSON.parse(readFileSync(positionals[0],'utf8')),positionals[1],evidenceDir);
     else
       throw Error(
-        'usage: node src/screen/screen-system.ts --snippet [--labels] | SNAPSHOT.json OUTPUT_DIR | --combine OUTPUT_DIR NAME=FILE NAME=FILE ...',
+        'usage: node src/screen/screen-system.ts --snippet [--labels] | SNAPSHOT.json OUTPUT_DIR [--evidence-dir DIR] | --combine OUTPUT_DIR NAME=FILE NAME=FILE ... [--evidence-dir DIR]',
       );
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

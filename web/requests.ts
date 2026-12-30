@@ -1,5 +1,6 @@
 import { esc } from './escape.ts';
 import type { Study } from './generate.ts';
+import { isSurfaceLimit, surfaceLabel } from '../src/screen/observe-screen.ts';
 import { pieceLabel, roleBasis } from '../src/screen/screen-inventory.ts';
 import { reportScales } from '../src/screen/screen-scales.ts';
 import {colorsFor,rankColors} from './color-usage.ts';
@@ -7,7 +8,8 @@ import {colorsFor,rankColors} from './color-usage.ts';
 const labels: Record<string, string> = {
   tab: '탭', menuitem: '메뉴 항목', icon: '아이콘', toggle: '토글', select: '선택 상자', button: '버튼',
   link: '링크', heading: '제목', checkbox: '체크 상자', radio: '라디오 버튼', textarea: '여러 줄 입력란',
-  input: '입력란', label: '레이블', summary: '요약', progress: '진행 막대', meter: '측정 막대',
+  input: '입력란', slider: '슬라이더', label: '레이블', summary: '요약', progress: '진행 막대', meter: '측정 막대',
+  spinbutton:'숫자 조절', colorInput:'색상 선택',
   statusHistoryBar: '상태 이력 막대', table: '표', cell: '표의 칸',
   navigation: '탐색 영역', dialog: '대화 상자', card: '카드', group: '그룹', text: '텍스트', image: '그림 자료', notice: '안내',
   comparison: '비교', terms: '약관', period: '기간 선택', carousel: '슬라이드', steps: '단계', 'image-strip': '이미지 목록',
@@ -30,7 +32,7 @@ function swatch(value:string,usage?:string) {
 }
 
 
-export function reportView({ roles, colors, scales, targets, viewport, pieces, navigation }: Study): string {
+export function reportView({ roles, colors, scales, targets, viewport, pieces, navigation, limit }: Study): string {
   const ramps=reportScales(colors,scales);
   const reasons=new Map<string,string>();
   if(navigation){
@@ -52,6 +54,7 @@ export function reportView({ roles, colors, scales, targets, viewport, pieces, n
     if(role==='image')reasons.set('그림 자료','표지·포스터 등은 원래 화면의 자료로 남깁니다. 그림 자체를 별도 컴포넌트로 세지 않습니다.');
   }
   return `<div class="study">
+    ${isSurfaceLimit(limit) ? `<p><strong>${esc(surfaceLabel(limit))}</strong> · 본문 전체를 확인한 결과가 아닙니다.</p>` : ''}
     <p>분석 화면 ${esc(viewport[0])} × ${esc(viewport[1])} px · 관찰한 요소와 상위 16개 색상을 사용 횟수가 많은 순으로 표시합니다.</p>
     ${observed?`<table><caption>화면에서 찾은 구성과 변형</caption><thead><tr><th>구성</th><th>변형</th><th>개수</th></tr></thead><tbody>${observed}</tbody></table>`:''}
     ${reasons.size?`<h3>분류 근거</h3>${[...reasons].map(([name,text])=>`<p><strong>${name}</strong> ${text}</p>`).join('')}`:''}

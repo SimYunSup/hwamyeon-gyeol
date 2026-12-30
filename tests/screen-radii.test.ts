@@ -44,6 +44,18 @@ function inspect(variants: Item[], sources = ['home', 'list', 'detail']) {
   return { reports, current, theme };
 }
 
+test('브라우저가 지수로 표기하는 큰 원형 끝 반지름도 안전한 길이 토큰으로 분류한다', async t=>{
+  const browser=await chromium.launch();t.after(()=>browser.close());
+  const p=await browser.newPage({offline:true});
+  await p.setContent('<button style="width:132px;height:48px;border-radius:calc(infinity * 1px)">열기</button>');
+  const data=await p.evaluate<Snapshot>(`(${observeScreen})(false,true)`);
+  const result=radiusReports(data,compileScreen(data).scales);
+  assert.equal(result.find(r=>r.component==='button')?.choices[0].shape,'pill');
+  const button=data.variants.find(v=>v.role==='button')!;
+  button.style['border-radius']='1px; color: red';
+  assert.throws(()=>compileScreen(data),/지원하지 않는 스타일 값/);
+});
+
 test('같은 부품의 모던 출처 두 곳이 단일 화면의 대량 반복보다 우선한다', () => {
   const { reports, theme, current } = inspect([
     sample(0, '8px', 1, 'modern'),

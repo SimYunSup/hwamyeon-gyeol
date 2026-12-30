@@ -26,7 +26,7 @@ export type Status = 'pending' | 'approved' | 'rejected';
 interface Decision {
   title: string;
   sources: number[];
-  strategies: Strategy[];
+  strategies: (Strategy | null)[];
   status: Status;
   disposition: Disposition;
   story?: DecisionStory;
@@ -37,6 +37,8 @@ export interface ReviewInput {
   project?: string;
   screens?: string[];
   variantScreens?: number[];
+  variantCounts?: number[];
+  captureSources?: (string|null)[];
   styleIds?: number[];
   candidates: Candidate[];
   plans: Plan[];
@@ -109,6 +111,9 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
     'checkbox',
     'radio',
     'toggle',
+    'slider',
+    'spinbutton',
+    'colorInput',
     'select',
     'textarea',
     'summary',
@@ -119,9 +124,10 @@ export function candidatesFor(snapshot: Snapshot, labels: ReadonlyMap<string, st
     if (v.contextOnly || (!indicators.has(v.role) && (covered.has(id) || !standalone.includes(v.role)))) continue;
     const rule = guardrail([v.behavior]);
     const boundary = generationBoundary(JSON.stringify(['control', v.pattern ?? v.role]), v.generation);
-    // Different readings of the same display are samples, not separate decisions.
-    // Keep distinct measurements, and never infer a shared behavior across screens.
-    const sample = indicators.has(v.role) && !v.behavior ? v.style : id;
+    // Display readings and selection states can have different crops with the
+    // same style. Keep the samples, not a separate decision per current value.
+    const byStyle = indicators.has(v.role) || ['checkbox', 'radio', 'toggle', 'slider','spinbutton','colorInput'].includes(v.role);
+    const sample = byStyle && !v.behavior ? v.style : id;
     const key = JSON.stringify([v.screen ?? 0, boundary, rule.key ?? sample]);
     let c = families.get(key);
     if (!c) {
@@ -184,11 +190,15 @@ export function createReview(input: ReviewInput, assess = guardrail) {
     })) throw Error('구현 세대·경계·회차·역할·동작·결과가 확인된 동일 후보만 합칠 수 있습니다.');
     return assess(sources.flatMap((id) => candidates[id].guardrail!.evidence));
   }
-  function original(id: number, strategy: Strategy): Decision {
+  function original(id: number, strategy: Strategy | null = null): Decision {
     return {
       title: candidates[id].title, sources: [id], strategies: [strategy], status: 'pending',
       disposition: policy([id]).allowed[0],
     };
+  }
+  function strategyFor(row: Decision, position: number) {
+    return row.strategies[position] ??
+      (row.disposition === 'extract' ? plans[row.sources[position]].recommended : undefined);
   }
   function approvalIssue(row: Decision, rule = policy(row.sources)) {
     if (!rule.contract || !rule.allowed.includes(row.disposition)) return rule.reason;
@@ -227,7 +237,7 @@ export function createReview(input: ReviewInput, assess = guardrail) {
     }
     return story;
   }
-  let rows = input.candidates.map((_, i) => original(i, plans[i].recommended));
+  let rows = input.candidates.map((_, i) => original(i));
   const history: Decision[][] = [];
   function commit(next: Decision[]) {
     history.push(rows);
@@ -242,7 +252,7 @@ export function createReview(input: ReviewInput, assess = guardrail) {
     )
       throw Error('다른 화면의 검토 기록입니다.');
     const seen = new Set<number>();
-    const next: Decision[] = data.decisions.map((row: Decision) => {
+    const next: Decision[] = data.decisions.map((row: Decision & {members?: {plan?:Plan}[]}) => {
       if (
         typeof row?.title !== 'string' ||
         !row.title.trim() ||
@@ -254,18 +264,23 @@ export function createReview(input: ReviewInput, assess = guardrail) {
       const { sources, strategies } = row;
       if (strategies !== undefined && (!Array.isArray(strategies) || strategies.length !== sources.length))
         throw Error('후보별 구성 방식이 일치하지 않습니다.');
-      for (const [position, id] of sources.entries()) {
+      const choices = sources.map((id,position)=>{
         if (!Number.isInteger(id) || !candidates[id] || seen.has(id))
           throw Error('중복되거나 잘못된 후보입니다.');
-        if (strategies !== undefined) validateStrategy(id, strategies[position]);
         seen.add(id);
-      }
+        const strategy = strategies?.[position] ?? null;
+        // A saved automatic default is not a reviewer decision.
+        if (strategy && !plans[id].recommended && row.members?.[position]?.plan?.recommended===strategy)
+          return null;
+        if (strategy!==null) validateStrategy(id,strategy);
+        return strategy;
+      });
       const rule = policy(sources);
       const requested = row.disposition ?? rule.allowed[0];
       const disposition = rule.allowed.includes(requested) ? requested : 'hold';
       const decision: Decision = {
         title: row.title, status: row.status, sources, disposition,
-        strategies: strategies ?? sources.map((id) => plans[id].recommended),
+        strategies: choices,
       };
       if (row.story !== undefined) decision.story = checkedStory(row.story);
       if (decision.status === 'approved' && approvalIssue(decision, rule)) decision.status = 'pending';
@@ -293,13 +308,14 @@ export function createReview(input: ReviewInput, assess = guardrail) {
   return {
     candidates,
     plans,
+    strategyFor,
     promote(id: number) {
       const child = candidates[id]?.child;
       if (!child) throw Error('하위 후보를 선택하세요.');
       const existing = rows.findIndex((r) => r.sources.includes(id));
       if (existing !== -1) return existing;
       const index = rows.findIndex((r) => r.sources.includes(child.parent)) + 1;
-      commit(rows.toSpliced(index, 0, original(id, plans[id].recommended)));
+      commit(rows.toSpliced(index, 0, original(id)));
       return index;
     },
     get rows() {
@@ -344,11 +360,11 @@ export function createReview(input: ReviewInput, assess = guardrail) {
       if (![...selected].some((i) => rows[i] && rows[i].status !== status)) return;
       commit(rows.map((r, i) => (selected.has(i) ? { ...r, status } : r)));
     },
-    choose(index: number, source: number, strategy: Strategy) {
+    choose(index: number, source: number, strategy: Strategy | null) {
       const row = rows[index];
       const position = row?.sources.indexOf(source) ?? -1;
       if (position < 0) throw Error('해당 결정에 포함되지 않은 후보입니다.');
-      validateStrategy(source, strategy);
+      if (strategy !== null) validateStrategy(source, strategy);
       if (row.strategies[position] === strategy) return;
       const strategies = row.strategies.with(position, strategy);
       commit(rows.with(index, { ...row, strategies, status: 'pending' }));
@@ -392,8 +408,9 @@ export function createReview(input: ReviewInput, assess = guardrail) {
           return {
             ...row,
             members: row.sources.map((id, i) => {
-              const strategy = row.strategies[i];
-              const { options, ...design } = plans[id];
+              const strategy = strategyFor(row, i);
+              const { options, recommended, reason, ...structure } = plans[id];
+              const design = row.disposition==='extract' && recommended ? {...structure,recommended,reason} : structure;
               const guardrail = candidates[id].guardrail;
               return {
                 source: id,
@@ -412,7 +429,7 @@ export function createReview(input: ReviewInput, assess = guardrail) {
                 })),
                 strategy,
                 guardrail,
-                plan: options[strategy] ? { ...design, contract: options[strategy] } : design,
+                plan: strategy ? { ...design, contract: options[strategy] } : design,
                 classes: candidates[id].variants.map((i) => classes[i]),
                 compositions: candidates[id].groups.map((i) => `ui-composition-${i + 1}`),
               };
