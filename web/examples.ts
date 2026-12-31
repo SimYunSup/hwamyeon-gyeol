@@ -150,6 +150,9 @@ const examples = {
     const slider = ds.sliderInput({label:'품질',value:75,unit:'%'});
     return slider.element;
   },
+  hexColorInput() {
+    return ds.hexColorInput({label:'색상',value:'#2265AD'}).element;
+  },
   ratingInput() { return ds.ratingInput(`${noun}에 별점 주기`,0,undefined,service==='boardlife'?{count:10,max:10}:{}); },
   link() {
     if(service==='indie')return html`<nav class="row"><a href=${offlineUrl} target="_blank" rel="noopener noreferrer">오프라인 책방</a></nav>`;

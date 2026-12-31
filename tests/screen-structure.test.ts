@@ -243,7 +243,7 @@ test('검증된 슬라이더는 단독·내부 상태·교체형 제안 모두 �
     const proposal = plan.options[mode]!;
     assert.match(proposal.api, /min: number; max: number; step\?: number/);
     assert.match(proposal.api, mode === 'primitive' ? /onChange: \(value: number\)/ : /slider: number;/);
-    assert.match(proposal.composition, /type="range" aria-label=.*min=.*max=.*step=.*value=/);
+    assert.match(proposal.composition, /<label[^>]*>\s*\{[\w.]+\.label\}\s*<input type="range" min=.*max=.*step=.*value=/);
     assert.match(proposal.composition, /e\.currentTarget\.valueAsNumber/);
     assert.doesNotMatch(proposal.composition, /<a |onPress|checked=/);
   }
@@ -254,7 +254,8 @@ test('숫자 칸과 색상 선택기는 문자열 상태를 유지하고 숫자 
     const [plan]=compileScreen({...capture,groups:[],variants:[{role,count:1,style:{color:'red'}}]}).plans;
     for(const mode of ['primitive','managed','layered'] as const) {
       const {composition,api}=plan.options[mode]!;
-      assert.match(composition,new RegExp(`type="${type}" aria-label=`));
+      assert.match(composition, /<label[^>]*>\s*\{[\w.]+\.label\}\s*<input/);
+      assert.match(composition,new RegExp(`type="${type}"`));
       assert.match(composition,/e\.currentTarget\.value\b/);
       assert.doesNotMatch(composition,/valueAsNumber|parseInt|Number\(/);
       assert.match(api,mode==='primitive' ? /value: string/ : new RegExp(`${role}: string;`));

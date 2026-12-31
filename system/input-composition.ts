@@ -90,6 +90,10 @@ export function inputComposition(
   }
   if (!hasEdge) throw new TypeError('A composition needs at least one directed relationship.');
 
+  function guidance(field: InputComposition['fields'][number]): string {
+    return `허용 범위 ${field.min ?? 0}~${field.max ?? 100}, 간격 ${field.step ?? 1}에 맞는 숫자를 입력하세요.`;
+  }
+
   function valid(field: InputComposition['fields'][number], value: number): boolean {
     const min = field.min ?? 0;
     const max = field.max ?? 100;
@@ -140,10 +144,18 @@ export function inputComposition(
     const controls = new Map<string, { inputs: HTMLInputElement[]; update(value: number): void }>();
     const resultNodes = new Map<string, HTMLElement>();
     let invalidSource: string | undefined;
+    let invalidPair: string | undefined;
 
+    function clearPairedError(except?: string) {
+      if (invalidPair !== undefined && invalidPair !== except) {
+        controls.get(invalidPair)?.update(current[invalidPair]);
+        invalidPair = undefined;
+      }
+    }
     function clearError() {
       if (invalidSource !== undefined) {
         for (const input of controls.get(invalidSource)?.inputs ?? []) {
+          if (input.getAttribute('aria-describedby') !== error.id) continue;
           input.removeAttribute('aria-invalid');
           input.removeAttribute('aria-describedby');
         }
@@ -152,14 +164,15 @@ export function inputComposition(
       error.textContent = '';
     }
     function showError(source: string, message: string) {
+      clearPairedError(source);
       const previous = invalidSource;
       clearError();
       if (previous !== undefined && previous !== source) controls.get(previous)?.update(current[previous]);
       invalidSource = source;
-      for (const input of controls.get(source)?.inputs ?? []) {
-        input.setAttribute('aria-invalid', 'true');
-        input.setAttribute('aria-describedby', error.id);
-      }
+      const inputs = controls.get(source)?.inputs ?? [];
+      const active = inputs.find(input => input.matches(':focus')) ?? inputs.find(input => input.type === 'number') ?? inputs[0];
+      active?.setAttribute('aria-invalid', 'true');
+      active?.setAttribute('aria-describedby', error.id);
       error.textContent = message;
     }
     function renderResults(values: Readonly<Record<string, number>>, targets: Iterable<string>) {
@@ -183,10 +196,11 @@ export function inputComposition(
     function commit(source: string, value: number) {
       const field = fields.get(source)!;
       if (!valid(field, value)) {
-        showError(source, '허용 범위와 간격에 맞는 숫자를 입력하세요.');
+        showError(source, guidance(field));
         return;
       }
       if (value === current[source]) {
+        clearPairedError(source);
         if (invalidSource !== undefined) {
           const previous = invalidSource;
           clearError();
@@ -218,6 +232,7 @@ export function inputComposition(
       }
       const previous = invalidSource;
       current = next;
+      clearPairedError(source);
       clearError();
       if (previous !== undefined && previous !== source) controls.get(previous)?.update(current[previous]);
       for (const target of field.targets) {
@@ -244,10 +259,25 @@ export function inputComposition(
           disabled,
           onChange: (value) => commit(field.id, value),
           onInvalid: (invalid) => {
-            if (invalid) showError(field.id, '허용 범위와 간격에 맞는 숫자를 입력하세요.');
-            else if (invalidSource === field.id) clearError();
+            // The paired numeric field already owns its live error; do not announce it twice.
+            if (invalid) {
+              clearPairedError(field.id);
+              invalidPair = field.id;
+              if (invalidSource !== undefined) {
+                const previous = invalidSource;
+                clearError();
+                if (previous !== field.id) controls.get(previous)?.update(current[previous]);
+              }
+            } else if (invalidPair === field.id) {
+              invalidPair = undefined;
+            }
           },
         });
+        // Even an edit back to the last committed value clears a derivation
+        // error. Let the paired field install its own validation message next.
+        paired.element.addEventListener('input', () => {
+          if (invalidSource === field.id) clearError();
+        }, true);
         wrapper.append(paired.element);
         controls.set(field.id, {
           inputs: Array.from(paired.element.querySelectorAll('input')),
@@ -264,8 +294,10 @@ export function inputComposition(
         input.step = String(step);
         input.value = String(current[field.id]);
         input.disabled = disabled;
-        if (field.kind === 'number')
+        if (field.kind === 'number') {
+          input.required = !disabled;
           input.inputMode = Number.isInteger(step) && Number.isInteger(min) ? 'numeric' : 'decimal';
+        }
         input.addEventListener('input', () => {
           if (input.disabled) return;
           if (
@@ -273,9 +305,10 @@ export function inputComposition(
             input.validity.badInput ||
             input.validity.rangeOverflow ||
             input.validity.rangeUnderflow ||
-            input.validity.stepMismatch
+            input.validity.stepMismatch ||
+            !Number.isFinite(input.valueAsNumber)
           ) {
-            showError(field.id, '허용 범위와 간격에 맞는 숫자를 입력하세요.');
+            showError(field.id, guidance(field));
             return;
           }
           commit(field.id, input.valueAsNumber);
@@ -314,6 +347,7 @@ export function inputComposition(
         current = initial;
         clearError();
         for (const [id, control] of controls) control.update(current[id]);
+        invalidPair = undefined;
         displayResults(rendered);
       },
     };

@@ -8,7 +8,7 @@ import { probeUnits } from './unit-probe.ts';
 type ResponseTarget = {id:number; properties?:PreviewProperty[]};
 type EffectField = {
   el:Element; box:Box; kind:InputEffects['nodes'][number]['kind'];
-  initial:string; index:number; generated?:GeneratedOutput;
+  initial:string; index:number; generated?:GeneratedOutput; live?:boolean;
 };
 
 // Runs in the offline page. Keep the original nodes and values here: a rerender
@@ -25,6 +25,12 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
   const read = (el:Element) => el instanceof HTMLInputElement ? el.value :
     el.matches('[role=slider]') ? el.getAttribute('aria-valuenow')??'' :
     el instanceof HTMLMeterElement || el instanceof HTMLProgressElement ? String(el.value) : el.textContent?.trim() ?? '';
+  function readLive(el:Element) {
+    if (!(el instanceof HTMLElement)) return read(el);
+    for (const child of el.querySelectorAll('*'))
+      if (!visible(child) && /\S/.test(child.textContent??'')) return '';
+    return el.innerText.trim();
+  }
   const fields:EffectField[]=[];
   const guards=new Map<Element,string>();
   function hitThumb(el:HTMLInputElement) {
@@ -87,17 +93,26 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
   }
   // A live reading need not use <output>. Only consider a short, visible
   // number with an optional unit near the controls, never whole paragraphs.
+  const displays=/^[+-]?(?:\d+(?:[.,]\d+)?|\.\d+)(?:\s*:\s*1|\s*(?:%|°?[\p{L}]{1,10}))?$/u;
   const inputs=fields.filter(f=>f.kind==='number'||f.kind==='slider');
   if (inputs.length && !limited) {
-    const displays=/^[+-]?(?:\d+(?:[.,]\d+)?|\.\d+)\s*(?:%|°?[\p{L}]{1,10})?$/u;
     const roots=new Set(inputs.map(f=>f.el.getRootNode()));
+    const seen=new Set<Element>();
     scan: for (const root of roots) {
       const text=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       for (let node=text.nextNode();node;node=text.nextNode()) {
-        const el=node.parentElement;
-        if (!el || !/\d/.test(node.nodeValue??'') || el.childElementCount>1 ||
-            el.closest('label,output,meter,progress,[role=status],[role=slider],pre,code,button,[role=button],a,select,nav,table,script,style,noscript')) continue;
-        const initial=read(el);
+        const parent=node.parentElement;
+        if (!parent || !/\d/.test(node.nodeValue??'') || !visible(parent)) continue;
+        // The live region is the identity of a result whose numeric children
+        // can be replaced. Never mistake a number inside live prose for one.
+        const el=parent.closest('[aria-live]:not([aria-live=off])')??parent;
+        if (seen.has(el) || el===parent && el.childElementCount>1 ||
+            el.closest('label,output,meter,progress,[role=status],[role=slider],pre,code,button,[role=button],a,select,nav,table,script,style,noscript') ||
+            el.querySelector('input,output,meter,progress,[role=slider],button,a,select')) continue;
+        seen.add(el);
+        if ((el.textContent?.length??0)>32) continue;
+        const live=el.matches('[aria-live]:not([aria-live=off])');
+        const initial=live?readLive(el):read(el);
         if (initial.length>32 || !displays.test(initial) || !visible(el)) continue;
         const r=el.getBoundingClientRect(),x=Math.floor(scrollX+r.left),y=Math.floor(scrollY+r.top);
         if (!r.width || !r.height || x<0 || y<0 || !inputs.some(f=>Math.abs(f.box[1]-y)<=innerHeight)) continue;
@@ -105,7 +120,7 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
         if (occupied.has(String(box))) continue;
         if (fields.length===limit) { limited=true; break scan; }
         occupied.add(String(box));
-        fields.push({el,box,kind:'output',initial,index:-1});
+        fields.push({el,box,kind:'output',initial,index:-1,live});
       }
     }
   }
@@ -137,7 +152,7 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
       increase:horizontal?(rtl?'ArrowLeft':'ArrowRight'):'ArrowUp',
       decrease:horizontal?(rtl?'ArrowRight':'ArrowLeft'):'ArrowDown'});
   }
-  const reading=(f:EffectField)=>f.generated?f.generated.read():read(f.el);
+  const reading=(f:EffectField)=>f.generated?f.generated.read():f.live?readLive(f.el):read(f.el);
   function baseline() {
     for (const [el,value] of guards) if (!visible(el) || read(el)!==value) return false;
     return fields.every(f=>visible(f.el) && reading(f)===f.initial);
@@ -205,7 +220,7 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
       } else if (f.kind==='code') {
         if (!f.generated?.valid?.(value)) continue;
       } else if (f.kind==='output') {
-        if (!/\d/.test(value)) continue;
+        if (f.index===-1 && !f.generated ? !displays.test(value) : !/\d/.test(value)) continue;
       } else if (!numeric.test(value) || f.initial && Number(value)===Number(f.initial) ||
           trial===1 && Number(value)===Number(first.get(i))) continue;
       if (trial===0) first.set(i,value);

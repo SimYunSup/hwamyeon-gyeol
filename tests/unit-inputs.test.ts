@@ -63,13 +63,14 @@ test('three temperature directions preserve source spelling, decimal precision, 
   const k = page.getByRole('spinbutton', {name: 'Kelvin'});
   assert.equal(await page.getByRole('group', {name: 'Temperature'}).count(), 1);
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['', '', '']);
-  assert.deepEqual(await Promise.all([c.getAttribute('min'), f.getAttribute('min'), k.getAttribute('min')]),
-    ['-273.15', '-459.66999999999996', '0']);
+  assert.deepEqual(await Promise.all([c.getAttribute('min'), k.getAttribute('min')]), ['-273.15', '0']);
   assert.equal(await c.getAttribute('max'), null);
-  assert.equal(await c.getAttribute('step'), null);
+  assert.equal(await c.getAttribute('step'), 'any');
 
   await c.fill('25');
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['25', '77.00', '298.15']);
+  const announcement = page.locator('.ds-unit-result[aria-live="polite"]');
+  assert.equal(await announcement.textContent(), 'Fahrenheit 77.00, Kelvin 298.15');
   assert.equal(await c.evaluate(el => document.activeElement === el), true);
   await f.fill('32');
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['0.00', '32', '273.15']);
@@ -84,6 +85,7 @@ test('three temperature directions preserve source spelling, decimal precision, 
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['500', '932.00', '773.15']);
   await k.fill('');
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['', '', '']);
+  assert.equal(await announcement.textContent(), '모든 입력을 비웠습니다.');
   const events = await page.evaluate(() => (window as typeof window & {events: [string, Record<string, number | null>][]}).events);
   assert.deepEqual(events.map(([source]) => source), ['c', 'f', 'k', 'c', 'c', 'c', 'k']);
   const expected = [
@@ -98,6 +100,13 @@ test('three temperature directions preserve source spelling, decimal precision, 
   assert.deepEqual(events[6][1], {c: null, f: null, k: null});
   await c.fill('-273.15');
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['-273.15', '-459.67', '0.00']);
+  assert(await f.evaluate((el: HTMLInputElement) => el.validity.valid));
+  await f.fill('-459.68');
+  assert.equal(await f.getAttribute('aria-invalid'), 'true');
+  assert.match(await page.getByRole('status').innerText(), /Fahrenheit.*-459\.67/);
+  await f.fill('-459.67');
+  assert(await f.evaluate((el: HTMLInputElement) => el.validity.valid));
+  assert.equal(await f.getAttribute('aria-invalid'), null);
   const count = await page.evaluate(() => (window as typeof window & {events: unknown[]}).events.length);
   await page.evaluate(() => (window as typeof window & {control: {reset(): void}}).control.reset());
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['', '', '']);
@@ -122,7 +131,8 @@ test('native min/max errors leave committed peers intact, and invalid derived ta
   await k.fill('-1');
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['25', '77.00', '-1']);
   assert.equal(await k.getAttribute('aria-invalid'), 'true');
-  assert.equal(await page.getByRole('status').textContent(), '허용 범위에 맞는 숫자를 입력하세요.');
+  assert.match((await page.getByRole('status').textContent())!, /허용 범위에 맞는 숫자/);
+  assert.equal(await k.getAttribute('aria-describedby'), await page.locator('.ds-composition-error').first().getAttribute('id'));
   assert.equal(await page.evaluate(() => (window as typeof window & {events: unknown[]}).events.length), 1);
   await k.fill('0');
   assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['-273.15', '-459.67', '0']);
@@ -191,6 +201,49 @@ test('bidirectional metre/kilometre conversion accepts zero, negatives, fraction
   await km.fill('');
   assert.deepEqual(await Promise.all([m.inputValue(), km.inputValue()]), ['', '']);
   assert.equal(await page.getByRole('group', {name: 'Distance 2'}).getByRole('spinbutton', {name: 'Kilometres'}).inputValue(), '0.5');
+});
+
+test('conversion respects rendered target bounds and steps, restores prior invalid editors, and isolates errors', async t => {
+  const page = await setup(t);
+  await page.evaluate(async () => {
+    // Import in the offline browser realm, not the Node test runner.
+    const {unitInputs} = await import('../system/unit-inputs.ts');
+    const create = unitInputs({
+      fields: [
+        {id: 'm', label: 'Metres', scale: 1, offset: 0, min: 0, max: 10, step: 'any'},
+        {id: 'cm', label: 'Centimetres', scale: 100, offset: 0, min: 0, max: 1000, step: 0.5},
+      ],
+      rules: [
+        {source: 'm', target: 'cm', format: {digits: 1}},
+        {source: 'cm', target: 'm', format: {digits: 3, trim: true}},
+      ],
+    });
+    document.body.append(create({label: 'Lengths'}).element, create({label: 'Lengths'}).element);
+  });
+  const groups = page.getByRole('group', {name: 'Lengths'});
+  const first = groups.nth(0);
+  const m = first.getByRole('spinbutton', {name: 'Metres', exact: true});
+  const cm = first.getByRole('spinbutton', {name: 'Centimetres'});
+  await m.fill('0.001');
+  assert.equal(await m.getAttribute('aria-invalid'), 'true');
+  assert.equal(await m.getAttribute('aria-describedby'), await first.locator('.ds-composition-error').getAttribute('id'));
+  assert.match((await first.locator('.ds-composition-error').textContent())!, /Centimetres/);
+  assert.equal(await m.evaluate((el: HTMLInputElement) => el.validity.valid), false);
+  assert.equal(await cm.inputValue(), '');
+  await m.fill('0.005');
+  assert.equal(await m.evaluate((el: HTMLInputElement) => el.validity.valid), true);
+  assert.equal(await cm.inputValue(), '0.5');
+  assert.equal(await m.getAttribute('aria-describedby'), null);
+  await cm.fill('0.3');
+  assert.equal(await cm.getAttribute('aria-invalid'), 'true');
+  await m.fill('0.01');
+  assert.equal(await cm.inputValue(), '1.0');
+  assert.equal(await cm.getAttribute('aria-invalid'), null);
+  await m.fill('10.001');
+  assert.equal(await m.getAttribute('aria-invalid'), 'true');
+  assert.equal(await groups.nth(1).locator('.ds-composition-error').textContent(), '');
+  const ids = await page.locator('[id]').evaluateAll(elements => elements.map(element => element.id));
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 test('configuration is complete and safe, and the same function can be serialized into an offline board', async t => {

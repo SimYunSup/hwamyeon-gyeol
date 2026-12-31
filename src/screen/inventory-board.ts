@@ -413,12 +413,21 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
         drawEvidence();
       }
     }
+    const skip=document.createElement('a');
+    skip.href='#componentSheet';
+    skip.textContent='선택한 컴포넌트로 건너뛰기';
+    menu.append(skip);
     items.forEach(t=>{
       const id=t.dataset.component!, label=t.dataset.title!;
       const b=document.createElement('button');
+      b.setAttribute('aria-controls',sheet.id);
       b.value=id;b.textContent=label;
       if(t.dataset.screen!==undefined)b.append(text('small','자동 설계'));
-      b.onclick=()=>{select(t);panel.scrollIntoView({block:'start'})};
+      b.onclick=event=>{
+        select(t);
+        if(event.detail===0)sheet.focus({preventScroll:true});
+        panel.scrollIntoView({block:'start'});
+      };
       menu.append(b);choices.add(new Option(t.dataset.screen!==undefined?`${label} · 자동 설계`:label,id));
     });
     choices.onchange=()=>select(items[choices.selectedIndex]);
@@ -444,7 +453,7 @@ export function mountInventory(families:ComponentFamily[],input:ReviewInput,
     }
     const total=samples.reduce((n,s)=>n+s.count,0);
     area.replaceChildren(text('h3',`사용 근거 · ${uses.size}곳에서 ${total}회 관찰`));
-    if(inputChecks && (family.kind==='sliderInput'||family.kind==='dimensionInput')){
+    if(inputChecks && samples.some(sample=>sample.variant==='linked')){
       const related=Array.from(inputChecks.querySelectorAll<HTMLElement>(`[data-input-kind="${family.kind}"]`))
         .filter(item=>item.dataset.inputStatus!=='limit' &&
           samples.some(sample=>sample.screen===Number(item.closest<HTMLElement>('[data-input-screen]')?.dataset.inputScreen)));

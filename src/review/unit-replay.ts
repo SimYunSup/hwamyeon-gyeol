@@ -8,6 +8,11 @@ export async function replayUnits(page: Page, design: InputDesign, study: Confir
   const {fields, trials} = study;
   const functional: FunctionalReplay = {status:'match', passed:0, total:trials.length};
   const steps: ReplayStep[] = [];
+  function sameBound(rendered: string, observed: number | undefined) {
+    if (observed === undefined) return rendered === '';
+    // Allow only floating-point roundoff, not a missing or relaxed bound.
+    return rendered !== '' && Math.abs(Number(rendered) - observed) <= 8 * Number.EPSILON * Math.abs(observed);
+  }
   const fail = (issue: string) => {
     functional.status = 'mismatch';
     functional.issue ??= issue;
@@ -37,8 +42,9 @@ export async function replayUnits(page: Page, design: InputDesign, study: Confir
     }
     for (const [i, field] of fields.entries()) {
       const input = metadata[i];
-      if (input.type !== 'number' || input.label !== unitLabel(field.unit) || input.min !== String(field.min ?? '') ||
-          input.max !== String(field.max ?? '') || input.step !== String(field.step ?? '')) {
+      // An omitted HTML step imposes a grid of 1, even on decimal conversions.
+      if (input.type !== 'number' || input.label !== unitLabel(field.unit) || !sameBound(input.min, field.min) ||
+          !sameBound(input.max, field.max) || input.step !== String(field.step ?? 'any')) {
         fail(`${field.node+1}번의 단위·범위·간격이 원본 기록과 다릅니다.`);
       }
       if (input.value !== '') fail(`${field.node+1}번이 빈 상태로 시작하지 않았습니다.`);
@@ -64,7 +70,7 @@ export async function replayUnits(page: Page, design: InputDesign, study: Confir
         const {values, focused, invalid} = await inputs.evaluateAll((els, {i, reset}) => ({
           values: els.map(el => (el as HTMLInputElement).value),
           focused: document.activeElement === (reset ? document.getElementById('reset') : els[i]),
-          invalid: els.some(el => el.getAttribute('aria-invalid') === 'true'),
+          invalid: els.some(el => !(el as HTMLInputElement).validity.valid || el.getAttribute('aria-invalid') === 'true'),
         }), {i, reset:phase === 'reset'});
         step.changed = fields.filter((f,k) => f.node !== node && values[k] !== previous[k]).map(f => f.node);
         const wrong = outputs.findIndex((want, k) => values[k] !== want);

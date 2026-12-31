@@ -43,6 +43,26 @@ test('기본색이 흰색이나 검정이어도 서로 다른 12단계와 입력
   }
 });
 
+test('밝은 입력색도 버튼의 경계와 모든 상태 글자, 보조 구분선을 보장하고 단계는 보존한다', () => {
+  for (const color of ['#FFFFFF', '#FFFF00', '#00FF00', '#777777', '#767676', '#888888', '#FF0080']) {
+    const { tokens, steps } = createTheme(color);
+    const ratio = (a: string, b: string) => {
+      const value = light(a) / light(b);
+      return Math.max(value, 1 / value);
+    };
+    assert.equal(steps.filter((step) => step.background === color).length, 1);
+    assert.equal(tokens['--ds-brand'], color);
+    for (const state of ['brand', 'hover', 'pressed']) {
+      if (state !== 'brand') assert.ok(ratio(tokens[`--ds-${state}`], '#FFFFFF') >= 3, `${color}: ${state} edge`);
+      assert.ok(ratio(tokens[`--ds-on-${state}`], tokens[`--ds-${state}`]) >= 4.5, `${color}: ${state} text`);
+    }
+    assert.ok(ratio(tokens['--ds-accent-line'], '#FFFFFF') >= 3, `${color}: edge`);
+    assert.ok(ratio(tokens['--ds-accent-line'], tokens['--ds-subtle']) >= 3, `${color}: subtle edge`);
+    assert.ok(ratio(tokens['--ds-accent-ink'], '#FFFFFF') >= 4.5, `${color}: link`);
+    assert.ok(ratio(tokens['--ds-accent-ink'], tokens['--ds-subtle']) >= 4.5, `${color}: soft`);
+  }
+});
+
 test('불완전한 HEX나 임의 CSS는 내보내지 않는다', () => {
   for (const value of ['#fff', '#ffffff00', 'yellow', '#abcdef; color:red']) {
     assert.throws(() => createTheme(value), TypeError);

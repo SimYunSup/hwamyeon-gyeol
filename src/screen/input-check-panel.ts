@@ -1,14 +1,15 @@
 import type { Box, Snapshot } from './observe-screen.ts';
-import { effectCount, generatedFact, generatedTogether, restoreSummary, type InputCheck, type InputProbe } from './input-checks.ts';
+import { effectCount, generatedFact, generatedTogether, inputControls, restoreSummary, type InputCheck, type InputProbe } from './input-checks.ts';
 import { regionImages } from './domain-discovery.ts';
 import { inputDesigns, type InputDesign } from './input-design.ts';
 import { unitLabel } from './unit-rules.ts';
 
-const names = { sliderInput: '슬라이더·숫자 입력', dimensionInput: '너비·높이 입력' } as const;
-const controls = {
-  sliderInput: ['슬라이더', '숫자 칸'],
-  dimensionInput: ['너비', '높이', '비율 잠금'],
-} as const;
+const names = { sliderInput: '슬라이더·숫자 입력', dimensionInput: '너비·높이 입력', hexColorInput: '색상 선택·HEX 입력' } as const;
+const verifiedAction: Record<InputCheck['kind'], string> = {
+  sliderInput: '슬라이더→숫자 칸, 숫자 칸→슬라이더를 각각 변경하고 양쪽 값의 반응을 확인했습니다. 시작값을 복원했습니다.',
+  dimensionInput: '비율 잠금·해제 상태에서 너비와 높이를 각각 변경해 반대쪽 반응을 확인했습니다. 시작값과 잠금 상태를 복원했습니다.',
+  hexColorInput: '브라우저의 색상 입력과 HEX 코드를 각각 바꿔 같은 색을 가리키는지 확인한 뒤 시작값을 복원했습니다. 운영체제의 색상 선택 창이나 대비 산식을 검사한 것은 아닙니다.',
+};
 const results: Record<Exclude<InputCheck['status'], 'verified'>, string> = {
   oneWay: '한쪽 조작에서만 연동이 확인돼 양방향 동작은 미확인입니다.',
   independent: '한쪽을 바꿨을 때 함께 바뀌는 입력이 없었습니다.',
@@ -33,7 +34,7 @@ function checkCaptures(images: Images, check: InputCheck, screen: number) {
     const ref=images.get(`${screen+1}:${box}`)?.ref;
     if (!ref || found.has(ref)) return [];
     found.add(ref);
-    return [{ref, label: `조작 전 원본 · ${controls[check.kind][index]}`}];
+    return [{ref, label: `조작 전 원본 · ${inputControls[check.kind][index]}`}];
   });
 }
 
@@ -128,10 +129,7 @@ export function inputCheckPanel(snapshot: Snapshot, designs = inputDesigns(snaps
       return `<li id="${id}" data-input-kind="${check.kind}" data-input-status="${check.status}" tabindex="-1">
         <div class="input-check-result"><b>${check.status === 'limit' ? '추가 대상' : `${index+1}. ${names[check.kind]}`}</b>
           <span class="input-check-badge${check.status === 'verified' ? ' verified' : ''}">${badges[check.status]}</span>${demo}</div>
-        ${repeat?'':`<p>${check.status === 'verified' ? check.kind === 'sliderInput'
-          ? '슬라이더→숫자 칸, 숫자 칸→슬라이더를 각각 변경하고 양쪽 값의 반응을 확인했습니다. 시작값을 복원했습니다.'
-          : '비율 잠금·해제 상태에서 너비와 높이를 각각 변경해 반대쪽 반응을 확인했습니다. 시작값과 잠금 상태를 복원했습니다.'
-          : results[check.status]}</p>`}
+        ${repeat?'':`<p>${check.status === 'verified' ? verifiedAction[check.kind] : results[check.status]}</p>`}
         ${check.status === 'verified' ? `<div class="input-check-images" aria-label="조작 전 원본 이미지">${figures || '<small>조작 전 원본 이미지 미수집</small>'}</div>` : ''}
       </li>`;
     }).join('');

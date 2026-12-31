@@ -30,20 +30,13 @@
           <p>기본색을 바꾸면 아래의 모든 컴포넌트에 적용됩니다.</p>
         </div>
         <div class="controls">
-          <label for="color">기본색</label><input type="color" id="color" /><input
-            class="ds-input"
-            id="hex"
-            maxlength="7"
-            aria-label="기본색 HEX"
-            aria-describedby="contrast"
-            spellcheck="false"
-          /><button class="ds-button" id="export">CSS 저장</button>
+          <button class="ds-button" id="export">CSS 저장</button>
         </div>
       </section>
       <div class="palette" id="palette"></div>
       <div id="brand-scale" role="group" aria-label="기본색 12단계"></div>
       <div class="meta">
-        <output id="contrast" for="hex color"></output
+        <output id="contrast"></output
         ><button class="ds-button" data-variant="ghost" data-size="sm" id="reset">초기화</button>
       </div>
       <section id="components">

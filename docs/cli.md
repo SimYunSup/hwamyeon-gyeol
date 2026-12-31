@@ -54,6 +54,7 @@ npm run gyol -- probe https://example.org/editor https://example.org/convert --o
 
 - **DimensionInput**: 잠금 상태에서 너비와 높이를 각각 바꾸고, 해제하면 서로 독립적인지 확인합니다.
 - **SliderInput**: 슬라이더와 숫자 칸을 각각 조작해 한 값이 양방향으로 바뀌는지 확인합니다.
+- **HexColorInput**: 브라우저의 색상 입력을 바꾼 뒤 따라 바뀐 HEX 입력만 반대로 시험합니다. `#` 유무와 대소문자를 구분하지 않고 RGB를 비교합니다. 한 화면에서 최대 4쌍을 시도합니다. 시작값이 같은 것만으로 묶지 않으며, 운영체제 선택 창과 서비스의 계산 규칙은 검증 범위가 아닙니다.
 - **입력 반응**: 서로 다른 두 시험값에 두 번 모두 다르게 반응하고 매번 원상복구된 방향만 기록합니다. 숫자·결과·CSS 코드 외에 미리보기의 스타일, SVG 경로, 정지 캔버스도 대조합니다. 생성한 CSS 자체를 실행해 일치 여부를 판정하지는 않습니다.
 
 한 화면에서 비율 조합 최대 3곳, 슬라이더 최대 32곳을 검사합니다. 추가 반응 탐색은 최대 32곳을 관찰하고 8곳을 조작합니다. 복원에 실패한 조작은 제외하고 중단합니다. 미시도는 실패나 독립 동작의 증거가 아닙니다.
@@ -123,6 +124,17 @@ document.body.append(converter.element);
 | `partial` 부분 일치 | 기록한 범위는 맞지만 원본에서 한도에 걸렸거나 복원 실패로 중단한 조작이 있습니다. |
 | `mismatch` 불일치 | 확인한 동작과 다르거나 설계안에서 필수 조작이 되지 않습니다. |
 | `invalid` 실행 무효 | 브라우저나 모듈을 준비하지 못했습니다. |
+
+<a id="standards"></a>
+## 컴포넌트 접근성
+
+[KWCAG 2.2](https://www.rra.go.kr/ko/reference/kcsList_view.do?nb_seq=5247&nb_type=6)와 [WCAG 2.2 A·AA](https://www.w3.org/TR/WCAG22/)는 제안한 컴포넌트와 사용 화면 양쪽에 적용합니다. 원본에서 관찰한 색상은 기록에 보존하되, 그대로 쓰면 읽거나 조작하기 어려운 경우 제안에 사용할 색을 따로 정합니다.
+
+- 실제 배경 위에서 일반 글자 4.5:1, 큰 글자와 조작에 필요한 비텍스트 표시 3:1 이상인지 확인합니다. 선택·오류 상태는 색만으로 구별하지 않습니다.
+- Tab과 Shift+Tab으로 이동하고, 키보드로 선택·취소·복귀합니다. 초점 표시가 가려지지 않는지, 좁은 화면이나 확대 상태에서 조작이 가능한지 확인합니다.
+- 표시된 이름과 단위, 선택 상태, 오류 원인과 정정 방법이 해당 입력에 연결되는지 확인합니다. 잘못된 값에서 유효한 값으로 돌아오면 이전 오류는 없어져야 합니다.
+
+로컬 HTML은 `audit render FILE [SELECTOR] --standard both|kwcag|wcag`로 검사합니다. 기본값 `both`에서는 WCAG 2.2 A/AA 자동 검사와 `kwcag`의 국내 검사항목 33개를 구분합니다. `review-evidence`는 관련 자동 검사에서 단서가 발견된 항목, `manual`은 그 밖에 사람이 검토할 항목입니다. 적용 여부와 예외는 직접 판단합니다. **자동 검사 통과는 KWCAG 통과나 인증이 아닙니다.** 종료 코드 1은 WCAG 자동 위반, 2는 실행 오류, 3은 KWCAG 단독 검사에서 검토할 자동 단서가 있는 경우입니다. 0이어도 수동 확인은 남습니다.
 
 <a id="review"></a>
 ## 저장과 검토
@@ -195,7 +207,7 @@ npm run -s gyol -- review --image out/examples/copy-before.png --image out/examp
 | `capture URL --out FILE` / `capture --snippet` | 단일 화면 직접 캡처 / 개발자 도구에서 사용할 관찰 코드. 민감한 화면은 제외하세요. |
 | `audit field META CASES` | Figma의 전체 `canvas` 메타데이터와 [필드 사례](../tests/fixtures/field-cases.json)로 기본·오류 화면의 레이블과 오류 문구 비교 |
 | `audit dialog TRACE` | [실습 화면](../src/audit/dialog-audit.html)에서 키보드로 열기, 양방향 Tab 순환, 닫기, 초점 복귀를 기록한 JSON 판정. 종료 0 관찰, 1 불일치, 2 입력 오류, 3 근거 부족 |
-| `audit render FILE [SELECTOR]` | 로컬 HTML의 접근성 자동 검사. 미판정과 실제 낭독·키보드 사용은 별도 확인 |
+| `audit render FILE [SELECTOR] [--standard 기준]` | 로컬 HTML의 [KWCAG · WCAG 검토](#standards). 실제 낭독·키보드 사용은 별도 확인 |
 | `figma compare BASE [TARGET]` / `figma capture DIR URL --plan` | 메타데이터 비교 / 저장한 `metadata.txt`와 `index.json`의 누락 확인. 지정한 노드만 캡처하려면 `--plan` 대신 노드 ID 사용 |
 | `svg INPUT OUTPUT` | 검토 근거와 PNG를 [비교용 SVG](../tests/review-board.test.ts)로 내보내기 |
 | `inspect BASE`, `search BASE QUERY`, `spec BASE --format md` | 기준 커밋의 변경 계약, 기존 부품과 명세 조회 |

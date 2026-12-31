@@ -317,6 +317,9 @@ export function evaluateDiscovery(evidence: Evidence, reports: unknown[], feedba
       ...(evidence.regions.some(r=>r.signals.includes('statusBanner')) ? [
         '상태 안내는 제목·가능한 일·후속 행동을 함께 읽으세요. 모집 마감이나 결제 제한 같은 정책은 화면이 정하고, 이동 링크와 실행 버튼의 역할은 유지합니다.',
       ] : []),
+      ...(evidence.regions.some(r=>r.signals.includes('hexColorInput')) ? [
+        '색상과 HEX 입력의 양방향 연결은 대비 산식의 근거가 아닙니다. 잘못된 값을 넣을 때 어떤 결과만 보류하고 어떤 비교는 유지해야 하는지 확인하세요.',
+      ] : []),
       ...(evidence.regions.some(r=>r.signals.some(s=>['imageComparison','sliderInput','dimensionInput','exportResult'].includes(s))) ? [
         '화면의 목적을 컴포넌트 이름으로 쓰지 마세요. 한 값을 두 방식으로 입력하는지, 두 값이 비율 잠금 상태에서만 함께 변하는지 대조하세요. 인코딩·단위·파일 제한 등 사용하는 화면의 규칙과 구분하세요.',
         '같은 화면에서 별도로 편집하는 두 결과를 한 설정으로 합치지 마세요. 입력·미리보기·실제 저장 결과를 구별하세요.',

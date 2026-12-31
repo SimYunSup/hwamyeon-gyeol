@@ -6,7 +6,7 @@ import { exampleResult } from '../screen/composition-example.ts';
 // No web server and no filesystem paths from the page. Serve only our own kit
 // and the module produced by the exporter, never scripts from an observed site.
 const origin = 'http://localhost';
-const files = ['index.ts', 'card-choice.ts', 'input-composition.ts', 'number-inputs.ts', 'tab-target.ts', 'unit-inputs.ts'];
+const files = ['index.ts', 'card-choice.ts', 'hex-color-input.ts', 'input-composition.ts', 'number-inputs.ts', 'tab-target.ts', 'unit-inputs.ts'];
 const modules = new Map<string, string>();
 const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><title>동작 대조</title>
 <script type="importmap">{"imports":{"hwamyeon-gyeol":"/system/index.ts","hwamyeon-gyeol/styles.css":"/style.js"}}</script>

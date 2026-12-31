@@ -36,17 +36,15 @@ export function migration(service: string, scenes: Scene[], scales: Scale[], the
     .migration .m-pair>div{min-width:0}.migration .m-name{padding:0 0 9px;font-weight:700;font-size:16px}
     .migration .m-view{display:flex;align-items:center;justify-content:center;min-width:0;box-shadow:0 0 0 1px #dee3e8;background:white;position:relative}
     .migration .m-view>div{flex:none;max-width:none;box-sizing:border-box}.migration .m-view>div>img.m-original{display:block;max-width:none;width:100%}
-    .migration .m-after .ds-button{border-radius:var(--ds-button-radius,var(--ds-radius-sm));border:1px solid transparent;min-height:var(--ds-md);font:600 14px/1.3 var(--ds-font);padding:6px 16px}
+    .migration .m-after .ds-button{border-radius:var(--ds-button-radius,var(--ds-radius-sm));min-height:var(--ds-md);font:600 14px/1.3 var(--ds-font);padding:6px 16px}
     .migration .m-after .ds-badge{border-radius:var(--ds-badge-radius,var(--ds-pill))}
     .migration .m-after .ds-button[data-size=xs]{min-height:var(--ds-xs);padding:2px var(--ds-space-2);font-size:12px}
     .migration .m-after .ds-button[data-size=sm]{min-height:var(--ds-sm);padding:4px 10px}
     .migration .m-after .ds-button[data-size=lg]{min-height:var(--ds-lg);font-size:16px}
     .migration .m-after .ds-button[data-size=xl]{min-height:var(--ds-xl);font-size:17px}
     .migration .m-after .ds-button[data-icon-only]{padding:0}
-    .migration .m-after .ds-button[data-variant=primary]{background:var(--ds-brand);color:var(--ds-on-brand)}
     .migration .m-after .ds-button[data-variant=outline]{color:var(--ds-neutral-ink);background:var(--ds-neutral-surface);border-color:var(--ds-line)}
     .migration .m-after .ds-button[data-variant=soft]{background:var(--ds-subtle);color:var(--ds-accent-ink)}
-    .migration .m-after .ds-button:enabled:hover{filter:brightness(.94)}
     .migration .m-after .ds-button:disabled{background:#edeff3;color:#7d8590;opacity:1}
     .migration .m-after .ds-button[data-icon-only],.migration .m-after .ds-stepper .ds-button{padding:0}
     @media(max-width:800px){.migration{padding:20px 12px}.migration .m-pair{grid-template-columns:1fr}.migration .m-pair .m-target{grid-row:3;margin-top:20px}.migration .m-head small{margin-left:0}}

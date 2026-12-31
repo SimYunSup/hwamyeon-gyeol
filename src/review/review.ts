@@ -6,7 +6,7 @@ import type { Status } from '../screen/screen-review.ts';
 import { retentionFor, type Disposition } from '../screen/screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
-import { effectCount, generatedTogether } from '../screen/input-checks.ts';
+import { effectCount, generatedTogether, verifiedInputs } from '../screen/input-checks.ts';
 import { replaySummary } from '../screen/input-design.ts';
 import { generate, readScreen, readScreens } from '../screen/screen-system.ts';
 import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eval.ts';
@@ -160,11 +160,11 @@ export async function reviewCommand(argv: string[]) {
       console.log(`경로·상태 ${pages.length}개 · 고유 화면 ${data.screens?.length ?? 1}개 · 미확인·제한 ${gaps}개`);
       if (values['probe-inputs']) {
         const checks=data.inputProbes?.flatMap(p=>p?.checks??[])??[];
-        const verified=checks.filter(c=>c.status==='verified');
+        const verified=verifiedInputs(checks);
         const directions=data.inputProbes?.reduce((sum,p)=>sum+effectCount(p),0)??0;
         const joint=data.inputProbes?.reduce((sum,p)=>sum+generatedTogether(p),0)??0;
-        const stopped=data.inputProbes?.some(p=>p?.effects?.notRestored);
-        console.log(`입력 자동 검사 · 비율 잠금 ${verified.filter(c=>c.kind==='dimensionInput').length}곳 · 슬라이더 ${verified.filter(c=>c.kind==='sliderInput').length}쌍 확인 · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건 · 입력 반응 ${directions}개 방향 · 코드와 미리보기 함께 변경 ${joint}곳${stopped?' · 복원 실패로 중단':''}`);
+        const stopped=data.inputProbes?.some(p=>p?.effects?.notRestored || p?.checks.some(c=>c.status==='notRestored'));
+        console.log(`입력 자동 검사 · ${verified||'검증한 입력 조합 없음'} · 미확인 ${checks.filter(c=>c.status!=='verified' && c.status!=='limit').length}건 · 입력 반응 ${directions}개 방향 · 코드와 미리보기 함께 변경 ${joint}곳${stopped?' · 복원 실패로 중단':''}`);
       }
     }
     if (values.static) {

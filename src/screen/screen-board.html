@@ -65,14 +65,14 @@
         <!-- implementations -->
         <div id="componentPanel" hidden>
           <nav id="componentList" aria-label="구현된 컴포넌트"></nav>
-          <select id="componentSelect" aria-label="컴포넌트 선택"></select>
+          <select id="componentSelect" aria-label="컴포넌트 선택" aria-controls="componentSheet"></select>
           <article aria-labelledby="componentTitle">
             <header class="component-heading">
               <h2 id="componentTitle"></h2><span id="componentCaption"></span>
               <button id="componentSamples" aria-haspopup="dialog"></button>
             </header>
-            <div id="componentSheet"></div>
-            <div id="componentEvidence"></div>
+            <div id="componentSheet" tabindex="-1" role="group" aria-labelledby="componentTitle"></div>
+            <div id="componentEvidence" tabindex="-1"></div>
           </article>
         </div>
         <!-- input-checks -->

@@ -47,6 +47,8 @@ export function mountComposition(
   const stage = root.querySelector<HTMLElement>('.api-stage');
   if (!stage) return;
   const status = stage.querySelector('output')!;
+  // UnitInputs announces the formatted peer values, not just the edited field.
+  if (example.conversion) status.setAttribute('aria-live', 'off');
   const component = example.conversion ? convert!(example.conversion)({
     label,
     onChange(source, next) {

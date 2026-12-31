@@ -39,6 +39,7 @@
 .component-api .api-stage,.component-api pre {min-width:0;margin:0;border:1px solid var(--api-line);border-radius:10px;flex:1}
 .component-api .api-stage {display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:12px;padding:clamp(14px,2.2cqi,24px);background:var(--api-field)}
 .component-api .api-stage>* {min-width:0}
+.component-api :is(pre, .choice-settings button, .choice-edit input, .choice-flags input):focus-visible {outline:3px solid var(--api-accent);outline-offset:2px}
 .component-api pre {background:#132338;color:#eff6ff;padding:16px 18px;max-height:380px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;overflow:auto;tab-size:2;scrollbar-color:#8195af transparent}
 .component-api pre code,.component-api .api-title code,.component-api .api-props code {font:var(--api-mono);letter-spacing:0;color:inherit;background:none;border:0;padding:0;white-space:inherit}
 .component-api pre code {font-size:13px;display:block;line-height:1.65}
@@ -47,10 +48,10 @@
 .component-api .api-props {width:100%;border-collapse:collapse;text-align:left;table-layout:fixed;font-size:14px;line-height:1.55;color:inherit;white-space:normal}
 .component-api .api-props :is(td,th) {border:0;border-bottom:1px solid var(--api-line);text-align:left;padding:9px 10px;vertical-align:middle;background:none;color:inherit;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 .component-api .api-props thead th {font-size:13px;font-weight:700;color:var(--api-quiet);border-top:2px solid #34465b;background:var(--api-field)}
-.component-api .api-props th:first-child {width:17%}
-.component-api .api-props th:nth-child(2) {width:26%}
-.component-api .api-props th:nth-child(3) {width:72px}
-.component-api .api-props th:nth-child(4) {width:14%}
+.component-api .api-props thead th:first-child {width:17%}
+.component-api .api-props thead th:nth-child(2) {width:26%}
+.component-api .api-props thead th:nth-child(3) {width:72px}
+.component-api .api-props thead th:nth-child(4) {width:14%}
 .component-api .api-props tbody th code,.component-api .api-props strong {font-weight:750;color:var(--api-accent)}
 .component-api .api-props td:nth-child(3) {font-size:13px;color:var(--api-quiet)}
 .component-api .api-reason {max-width:65em}
@@ -68,7 +69,7 @@
 .component-api .choice-settings button:hover {text-decoration:underline}
 .component-api .choice-edit {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .component-api .choice-edit label,.component-api .choice-flags label {font:var(--api-mono);color:#2b415c;letter-spacing:0}
-.component-api .choice-edit input {display:block;box-sizing:border-box;width:100%;min-width:0;background:white;color:#142034;margin-top:3px;padding:6px 9px;min-height:36px;border-radius:5px;border:1px solid #aab9c9;letter-spacing:0;font:500 15px/1.4 var(--ds-font)}
+.component-api .choice-edit input {display:block;box-sizing:border-box;width:100%;min-width:0;background:white;color:#142034;margin-top:3px;padding:6px 9px;min-height:36px;border-radius:5px;border:1px solid var(--ds-control-line);letter-spacing:0;font:500 15px/1.4 var(--ds-font)}
 .component-api .choice-flags {display:flex;align-items:center;gap:2px 16px;flex-wrap:wrap}
 .component-api .choice-flags label {display:inline-flex;gap:5px;align-items:center;min-height:28px;cursor:pointer}
 .component-api .choice-flags input {margin:0;accent-color:var(--api-accent);width:16px;height:16px}

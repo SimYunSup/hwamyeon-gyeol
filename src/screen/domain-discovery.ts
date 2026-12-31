@@ -38,6 +38,7 @@ export const questions = {
   imageComparison: '경계 양쪽에서 같은 위치를 대조할 수 있나요? 경계 이동과 확대·이동을 따로 실행해 보고 키보드로 같은 지점을 다시 찾으세요.',
   dimensionInput: '비율을 잠그고 너비를 바꾼 뒤, 잠금을 풀고 다시 바꿔 보세요. 높이가 따라 바뀌는 경우와 한 칸을 자동으로 계산해 잠그는 경우를 구별하세요.',
   sliderInput: '숫자 칸과 슬라이더를 번갈아 바꾸면 양쪽이 같은 값을 가리키나요? 입력 범위와 간격, 잘못된 값을 고쳤을 때의 결과를 확인하세요.',
+  hexColorInput: '색 선택과 HEX 입력으로 같은 색을 바꿀 수 있습니다. 투명도를 편집할 수 있는지, 잘못된 코드를 입력해도 이전 판정이 남는지는 따로 확인하세요.',
   exportResult: '용량과 증감률이 어느 파일을 가리키나요? 설정을 연달아 바꾼 뒤 마지막으로 저장한 파일을 다시 열어 대조하세요.',
   checkbox: '두 번째 선택 후에도 첫 값이 남나요? 제목과 선택값만 다르면 기본 체크박스를 조합하고, 전체 선택·배타적 예외가 있는지 확인하세요.',
   choiceResult: '선택·해제 후 어떤 안내가 바뀌나요? 결과 계산을 화면에 두고 기본 선택지와 텍스트로 충분한지, 키보드로도 조작되는지 확인하세요.',
@@ -100,6 +101,7 @@ export const titles = {
   cardCheckbox: 'CardCheckbox · 카드형 체크박스', cardRadio: 'CardRadio · 카드형 라디오',
   statusBanner:'StatusBanner · 상태 안내 배너', imageComparison:'ImageComparison · 이미지 분할 비교',
   dimensionInput:'DimensionInput · 너비·높이와 비율 잠금', sliderInput:'SliderInput · 슬라이더와 숫자 입력',
+  hexColorInput:'HexColorInput · 색상 선택과 HEX 입력',
   exportResult:'ExportResult · 파일 내보내기 결과',
   actionScope: '누를 수 있는 곳', actionLimit: '조작 제약',
 } satisfies Record<keyof typeof questions, string>;
@@ -123,6 +125,7 @@ const locationLabels:Partial<Record<keyof typeof questions, string[]>> = {
   statusBanner:['상태 안내 전체','현재 상태','다음 행동'],
   imageComparison:['비교 영역','비교 경계'], dimensionInput:['너비','높이','비율 제어'],
   sliderInput:['슬라이더','숫자 입력'], exportResult:['저장 결과','다운로드'],
+  hexColorInput:['색상 선택','HEX 입력'],
   countedList:['표시한 총수','첫 항목','마지막 항목'],
   liveResult:['입력 조건','결과 표시'],
   calculate:['계산 실행','첫 입력','마지막 입력'],

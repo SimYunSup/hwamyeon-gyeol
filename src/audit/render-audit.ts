@@ -2,11 +2,29 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type axe from 'axe-core';
+import { koreanCriteria } from './kwcag.ts';
 
 const script = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
+interface RenderFinding {
+  rule: string;
+  criterion: string[];
+  help: string;
+  nodes: {target: axe.NodeResult['target']; reason?: string}[];
+}
+
+export interface RenderReport {
+  scope: string;
+  engine: axe.TestEngine;
+  standard: string;
+  passes: string[];
+  violations: RenderFinding[];
+  incomplete: RenderFinding[];
+  manual: string[];
+}
+
 // Inspect the actual local render. Never count unresolved results as passes.
-export async function auditRender(page: Page, selector: string) {
+export async function auditRender(page: Page, selector: string): Promise<RenderReport> {
   const scope = page.locator(selector);
   if (!(await scope.count()) || !(await scope.first().isVisible()))
     throw Error(`검사 영역이 없습니다: ${selector}`);
@@ -45,9 +63,28 @@ export async function auditRender(page: Page, selector: string) {
   }, selector);
 }
 
+export function renderAssessment(report: RenderReport, standard: 'both' | 'kwcag' | 'wcag') {
+  if (standard === 'wcag') return report;
+  const findings = new Map<string, RenderFinding & {source: 'violation' | 'incomplete'}>([
+    ...report.violations.map(issue => [issue.rule, {...issue, source: 'violation'}] as const),
+    ...report.incomplete.map(issue => [issue.rule, {...issue, source: 'incomplete'}] as const),
+  ]);
+  const criteria = koreanCriteria.map(([id, title, rules]) => {
+    const evidence = rules?.flatMap(rule => findings.get(rule) ?? []) ?? [];
+    return {id, title, status: evidence.length ? 'review-evidence' : 'manual', evidence};
+  });
+  const kwcag = {
+    standard: 'KWCAG 2.2',
+    reference: 'https://www.rra.go.kr/ko/reference/kcsList_view.do?nb_seq=5247&nb_type=6',
+    note: 'KS X OT0003:2022 · WCAG 자동 검사에서 관련 단서만 연결했습니다. 적용 여부와 예외를 포함해 사람이 판단해야 하며, 단서가 없어도 통과가 아닙니다.',
+    criteria,
+  };
+  return standard === 'kwcag' ? {scope: report.scope, engine: report.engine, ...kwcag} : {...report, kwcag};
+}
+
 export async function checkRender(page: Page, selector: string, output: string) {
   const report = await auditRender(page, selector);
-  writeFileSync(output, JSON.stringify(report, null, 2));
+  writeFileSync(output, JSON.stringify(renderAssessment(report, 'both'), null, 2));
   if (report.violations.length) throw Error(`WCAG 자동 검사 실패: ${JSON.stringify(report.violations)}`);
   return report;
 }

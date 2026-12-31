@@ -3,6 +3,7 @@ export { cardCheckbox, cardRadio } from './card-choice.ts';
 export type { CardCheckboxProps, CardRadioProps } from './card-choice-props.ts';
 export { dimensionInput, sliderInput } from './number-inputs.ts';
 export type { DimensionInputProps, SliderInputProps } from './number-inputs.ts';
+export { hexColorInput, type HexColorInputProps } from './hex-color-input.ts';
 export { inputComposition } from './input-composition.ts';
 export type { InputComposition, InputCompositionProps } from './input-composition.ts';
 export { unitInputs } from './unit-inputs.ts';
@@ -49,11 +50,12 @@ export interface ButtonOptions {
   onClick?: (event: MouseEvent) => void;
 }
 export function button(label: string, options: ButtonOptions = {}) {
-  const el = document.createElement('button');
-  el.className = 'ds-button';
-  if (options.iconOnly && (!options.icon || !label.trim())) {
+  if (!label.trim()) throw new Error('버튼에는 접근 가능한 이름이 필요합니다.');
+  if (options.iconOnly && !options.icon) {
     throw new Error('아이콘 전용 버튼에는 아이콘과 접근 가능한 이름이 필요합니다.');
   }
+  const el = document.createElement('button');
+  el.className = 'ds-button';
   if (options.icon) {
     options.icon.setAttribute('aria-hidden', 'true');
     el.append(options.icon);
@@ -120,30 +122,62 @@ export function pagination(label: string, pages: number, initial: number, change
   return root;
 }
 
+// Hover can open a disclosure while keyboard focus is elsewhere, even in a
+// shadow tree. Listen only while open, and never move unrelated focus.
+function watchDisclosure(root: HTMLElement, dismiss: (returnFocus: boolean) => void, outsideClick = false) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const doc = root.ownerDocument;
+  doc.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    dismiss(root.matches(':focus-within'));
+  }, { capture: true, signal });
+  if (outsideClick) doc.addEventListener('pointerdown', event => {
+    if (!event.composedPath().includes(root)) dismiss(false);
+  }, { signal });
+  const removal = new MutationObserver(() => {
+    if (!root.isConnected) dismiss(false);
+  });
+  // Only removal of the control or one of its ancestors matters.
+  for (let node = root.parentNode; node; node = node instanceof ShadowRoot ? node.host : node.parentNode) {
+    removal.observe(node, { childList: true });
+  }
+  return () => {
+    controller.abort();
+    removal.disconnect();
+  };
+}
+
 export function tooltip(trigger: HTMLButtonElement, description: string) {
   const root = document.createElement('span');
   root.className = 'ds-tooltip';
   const tip = document.createElement('span');
-  tip.id = `tip-${crypto.randomUUID()}`;
+  tip.id = `tip-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
   tip.role = 'tooltip';
   tip.textContent = description;
   tip.hidden = true;
   const previous = trigger.getAttribute('aria-describedby');
   trigger.setAttribute('aria-describedby', previous ? `${previous} ${tip.id}` : tip.id);
-  root.onmouseenter = trigger.onfocus = () => {
+  let stop: (() => void) | undefined;
+  function show() {
+    if (!tip.hidden) return;
     tip.hidden = false;
-  };
-  root.onmouseleave = () => {
-    if (!trigger.matches(':focus')) tip.hidden = true;
-  };
-  trigger.onblur = () => {
-    if (!root.matches(':hover')) tip.hidden = true;
-  };
-  root.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !tip.hidden) {
-      tip.hidden = true;
-      e.stopPropagation();
-    }
+    stop = watchDisclosure(root, hide);
+  }
+  function hide() {
+    tip.hidden = true;
+    stop?.();
+    stop = undefined;
+  }
+  root.addEventListener('mouseenter', show);
+  trigger.addEventListener('focus', show);
+  root.addEventListener('mouseleave', () => {
+    if (!trigger.matches(':focus')) hide();
+  });
+  trigger.addEventListener('blur', () => {
+    if (!root.matches(':hover')) hide();
   });
   root.append(trigger, tip);
   return root;
@@ -183,26 +217,40 @@ export function notification() {
   status.role = 'status';
   root.append(status);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let returnFocus: HTMLElement | null = null;
   function clear() {
     clearTimeout(timer);
+    const action = status.nextElementSibling;
+    const restore = action?.matches(':focus-within');
+    const trigger = returnFocus;
+    returnFocus = null;
     status.textContent = '';
-    status.nextElementSibling?.remove();
+    action?.remove();
+    if (!restore) return;
+    if (trigger && !trigger.matches('[aria-disabled="true"]')) trigger.focus();
+    if (!trigger?.matches(':focus-within')) {
+      status.textContent = '알림이 닫혔습니다.';
+      root.tabIndex = -1;
+      root.focus();
+    }
   }
   function show(text: string, action?: { label: string; run: () => void }) {
     clear();
     status.textContent = text;
-    if (action)
-      root.append(
-        button(action.label, {
-          variant: 'ghost',
-          size: 'sm',
-          onClick() {
-            clear();
-            action.run();
-          },
-        }),
-      );
-    else timer = setTimeout(clear, 5000);
+    if (action) {
+      let opener = document.activeElement;
+      while (opener?.shadowRoot?.activeElement) opener = opener.shadowRoot.activeElement;
+      if (opener instanceof HTMLElement && opener !== document.body && !root.contains(opener)) returnFocus = opener;
+      const control = button(action.label, {
+        variant: 'ghost',
+        size: 'sm',
+        onClick() {
+          action.run();
+          if (status.nextElementSibling === control) clear();
+        },
+      });
+      root.append(control);
+    } else timer = setTimeout(clear, 5000);
   }
   return { root, show, clear };
 }
@@ -251,14 +299,20 @@ export function linkDropdown(
     if (option.href === current) link.setAttribute('aria-current', 'true');
     panel.append(link);
   }
-  function dismiss(event: PointerEvent) {
-    if (!event.composedPath().includes(root)) setOpen(false);
-  }
+  let stop: (() => void) | undefined;
   function setOpen(open: boolean) {
+    if (open === !panel.hidden) return;
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
-    if (open) document.addEventListener('pointerdown', dismiss);
-    else document.removeEventListener('pointerdown', dismiss);
+    if (open) {
+      stop = watchDisclosure(root, returnFocus => {
+        setOpen(false);
+        if (returnFocus) trigger.focus();
+      }, true);
+    } else {
+      stop?.();
+      stop = undefined;
+    }
   }
   trigger.onclick = () => setOpen(panel.hidden);
   destination.onpointerenter = (event) => {
@@ -271,11 +325,6 @@ export function linkDropdown(
     if (!root.contains(event.relatedTarget as Node | null)) setOpen(false);
   });
   root.onkeydown = (event) => {
-    if (event.key === 'Escape' && !panel.hidden) {
-      event.stopPropagation();
-      setOpen(false);
-      trigger.focus();
-    }
     if (event.key === 'ArrowDown' && event.target === trigger) {
       event.preventDefault();
       setOpen(true);
@@ -349,7 +398,7 @@ export function field(options: FieldOptions) {
   root.className = 'ds-field';
   const label = document.createElement('label');
   label.htmlFor = options.id;
-  label.textContent = options.label;
+  label.textContent = options.required ? `${options.label} (필수)` : options.label;
   const input =
     options.type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
   if (input instanceof HTMLInputElement) input.type = options.type ?? 'text';
@@ -544,34 +593,41 @@ export function carousel(label: string, items: readonly HTMLElement[], perPage =
   const prev = arrow(-1, '이전 묶음');
   const next = arrow(1, '다음 묶음');
   const dots = Array.from({ length: count }, (_, i) => {
-    const dot = button('', { variant: 'ghost', onClick: () => show(i) });
-    dot.classList.add('ds-carousel-dot');
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'ds-button ds-carousel-dot';
+    dot.dataset.variant = 'ghost';
     dot.ariaLabel = `총 ${count}개 중 ${i + 1}번째 묶음`;
+    dot.addEventListener('click', () => show(i));
     return dot;
   });
+  const announcement = document.createElement('span');
+  announcement.className = 'ds-carousel-status';
+  announcement.setAttribute('role', 'status');
+  announcement.setAttribute('aria-live', 'polite');
+  announcement.setAttribute('aria-atomic', 'true');
   function show(index: number) {
-    current = Math.min(count - 1, Math.max(0, index));
+    const nextIndex = Math.min(count - 1, Math.max(0, index));
+    if (nextIndex === current && announcement.textContent) return;
+    current = nextIndex;
     items.forEach((item, i) => {
       item.hidden = Math.floor(i / perPage) !== current;
     });
-    const moveFocus = (current === 0 && prev.matches(':focus')) ||
-      (current === count - 1 && next.matches(':focus'));
-    prev.disabled = current === 0;
-    next.disabled = current === count - 1;
+    prev.setAttribute('aria-disabled', String(current === 0));
+    next.setAttribute('aria-disabled', String(current === count - 1));
     dots.forEach((dot, i) => {
       if (current === i) dot.setAttribute('aria-current', 'page');
       else dot.removeAttribute('aria-current');
     });
-    if (moveFocus) dots[current].focus();
+    announcement.textContent = `${count}개 중 ${current + 1}번째 묶음`;
   }
   controls.onkeydown = (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     show(current + (event.key === 'ArrowRight' ? 1 : -1));
-    dots[current].focus();
   };
   controls.append(prev, ...dots, next);
-  root.append(controls);
+  root.append(controls, announcement);
   show(0);
   return root;
 }
@@ -637,34 +693,70 @@ export function stepper({
   field.type = 'number';
   field.min = String(min);
   field.max = String(max);
+  field.step = '1';
+  field.required = true;
   field.ariaLabel = label;
+  const feedback = document.createElement('span');
+  feedback.id = `ds-stepper-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
+  feedback.className = 'ds-stepper-feedback';
+  feedback.setAttribute('aria-live', 'polite');
+  field.setAttribute('aria-describedby', feedback.id);
   const minus = button('−', {
     variant: 'ghost',
-    onClick: () => update(value - 1),
+    onClick: () => {
+      if (feedback.textContent) field.focus();
+      else update(value - 1);
+    },
   });
   const plus = button('+', {
     variant: 'ghost',
-    onClick: () => update(value + 1),
+    onClick: () => {
+      if (feedback.textContent) field.focus();
+      else update(value + 1);
+    },
   });
   minus.ariaLabel = `${label} 줄이기`;
   plus.ariaLabel = `${label} 늘리기`;
   function update(next: number) {
-    const previous = value;
-    if (Number.isInteger(next)) value = Math.max(min, Math.min(max, next));
+    if (next < min || next > max || next === value) return;
+    value = next;
     field.value = String(value);
-    minus.disabled = value === min;
-    plus.disabled = value === max;
-    if (previous !== value) onChange?.(value);
+    minus.setAttribute('aria-disabled', String(value === min));
+    plus.setAttribute('aria-disabled', String(value === max));
+    onChange?.(value);
   }
-  field.onchange = () => update(field.valueAsNumber);
-  field.onkeydown = (event) => {
+  function commit() {
+    const next = field.valueAsNumber;
+    if (!field.validity.valid || !Number.isSafeInteger(next) || next < min || next > max) {
+      feedback.textContent = `${min}부터 ${max}까지의 정수를 입력하세요.`;
+      field.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    feedback.textContent = '';
+    field.removeAttribute('aria-invalid');
+    update(next);
+  }
+  field.addEventListener('change', commit);
+  field.addEventListener('input', () => {
+    if (feedback.textContent && field.validity.valid && Number.isSafeInteger(field.valueAsNumber)) {
+      feedback.textContent = '';
+      field.removeAttribute('aria-invalid');
+    }
+  });
+  field.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      update(field.valueAsNumber);
-    } else if (event.key === 'Escape') update(value);
-  };
-  update(value);
-  root.append(minus, field, plus);
+      commit();
+    } else if (event.key === 'Escape') {
+      field.value = String(value);
+      feedback.textContent = '';
+      field.removeAttribute('aria-invalid');
+    }
+  });
+  field.value = String(value);
+  minus.setAttribute('aria-disabled', String(value === min));
+  plus.setAttribute('aria-disabled', String(value === max));
+  root.append(minus, field, plus, feedback);
   return root;
 }
 
@@ -801,7 +893,11 @@ export function ratingInput(label: string, value = 0, onChange?: (score: number)
   const result = document.createElement('output');
   function sync(score: number) {
     result.textContent = score ? `${score}점` : '미선택';
-    root.querySelectorAll('label').forEach((el, i) => el.classList.toggle('is-filled', i * max / count < score));
+    root.querySelectorAll('label').forEach((el, i) => {
+      const filled = i * max / count < score;
+      el.classList.toggle('is-filled', filled);
+      el.firstChild!.textContent = filled ? '★' : '☆';
+    });
   }
   for (let i = 1; i <= count; i++) {
     const score = i * max / count;

@@ -30,6 +30,9 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
   const title = document.createElement('strong');
   const unit = document.createElement('span');
   heading.append(title, unit);
+  title.id = `ds-dimension-title-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-labelledby', title.id);
   const row = document.createElement('div');
   row.className = 'ds-dimension-row';
   const inputs = [document.createElement('input'), document.createElement('input')];
@@ -41,6 +44,7 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
     input.type = 'number';
     input.min = '1';
     input.step = '1';
+    input.required = true;
     input.inputMode = 'numeric';
     const label = document.createElement('label');
     label.append(index === 0 ? '너비' : '높이', input);
@@ -51,15 +55,35 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
   error.className = 'ds-number-error';
   error.setAttribute('role', 'status');
   error.setAttribute('aria-live', 'polite');
+  error.id = `${title.id}-error`;
   root.append(heading, row, error);
 
   let current = {...props, unit: props.unit ?? '', locked: props.locked ?? true, disabled: props.disabled ?? false};
   let ratio = current.width / current.height;
   let invalid = false;
-  const setInvalid = (next: boolean) => {
-    if (invalid === next) return;
+  let invalidInput: HTMLInputElement | undefined;
+  const setInvalid = (next: boolean, source?: HTMLInputElement, message = '') => {
+    const previous = invalid;
+    if (!previous && !next) return;
+    if (invalidInput && invalidInput !== source) {
+      invalidInput.value = String(invalidInput === inputs[0] ? current.width : current.height);
+    }
     invalid = next;
-    current.onInvalid?.(next);
+    invalidInput = next ? source : undefined;
+    inputs.forEach(input => {
+      input.setCustomValidity('');
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    });
+    if (next && source) {
+      message = `${source.ariaLabel}: ${message}`;
+      source.setCustomValidity(message);
+      source.setAttribute('aria-invalid', 'true');
+      source.setAttribute('aria-describedby', error.id);
+    }
+    error.textContent = message;
+    lock.disabled = current.disabled || next;
+    if (previous !== next) current.onInvalid?.(next);
   };
   const draw = () => {
     title.textContent = current.label;
@@ -70,25 +94,27 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
       input.disabled = current.disabled;
       input.max = current.max === undefined ? '' : String(current.max);
       input.setAttribute('aria-label', `${index === 0 ? '너비' : '높이'}${current.unit ? ` (${current.unit})` : ''}`);
+      input.setCustomValidity('');
       input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
     });
     lock.disabled = current.disabled;
     lock.setAttribute('aria-pressed', String(current.locked));
-    lock.setAttribute('aria-label', current.locked ? '가로세로 비율 고정 해제' : '가로세로 비율 고정');
+    lock.setAttribute('aria-label', '가로세로 비율 고정');
     error.textContent = '';
     invalid = false;
+    invalidInput = undefined;
   };
   inputs.forEach((input, index) => input.addEventListener('input', () => {
     if (current.disabled) return;
     const value = Number(input.value);
-    const valid = input.value !== '' && Number.isSafeInteger(value) && value > 0 &&
+    const valid = input.value !== '' && !input.validity.badInput &&
+      Number.isSafeInteger(value) && value > 0 && !input.validity.rangeOverflow &&
       (current.max === undefined || value <= current.max);
     if (!valid) {
-      input.setAttribute('aria-invalid', 'true');
-      error.textContent = current.max === undefined
-        ? '1 이상의 정수를 입력하세요.' : `1~${current.max} 사이의 정수를 입력하세요.`;
-      lock.disabled = true;
-      setInvalid(true);
+      setInvalid(true, input, current.max === undefined
+        ? '1 이상의 정수를 입력하세요.'
+        : `1~${current.max} 사이의 정수를 입력하세요.`);
       return;
     }
     const next = {width: index === 0 ? value : current.width,
@@ -98,10 +124,7 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
       else next.width = Math.max(1, Math.round(value * ratio));
       if (!Number.isSafeInteger(next.width) || !Number.isSafeInteger(next.height) ||
         (current.max !== undefined && (next.width > current.max || next.height > current.max))) {
-        input.setAttribute('aria-invalid', 'true');
-        error.textContent = '비율을 유지하면 허용 범위를 넘습니다. 더 작은 값을 입력하세요.';
-        lock.disabled = true;
-        setInvalid(true);
+        setInvalid(true, input, '비율을 유지하면 허용 범위를 넘습니다. 더 작은 값을 입력하세요.');
         return;
       }
     }
@@ -109,9 +132,6 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
     if (!current.locked) ratio = next.width / next.height;
     current = {...current, ...next};
     inputs[1 - index].value = String(index === 0 ? next.height : next.width);
-    inputs.forEach(field => field.removeAttribute('aria-invalid'));
-    error.textContent = '';
-    lock.disabled = false;
     setInvalid(false);
     if (changed) current.onChange?.(next);
   }));
@@ -120,7 +140,6 @@ export function dimensionInput(props: DimensionInputProps): {element: HTMLDivEle
     current.locked = !current.locked;
     ratio = current.width / current.height;
     lock.setAttribute('aria-pressed', String(current.locked));
-    lock.setAttribute('aria-label', current.locked ? '가로세로 비율 고정 해제' : '가로세로 비율 고정');
     current.onChange?.({width: current.width, height: current.height, locked: current.locked});
   });
   draw();
@@ -140,6 +159,9 @@ export function sliderInput(props: SliderInputProps): {element: HTMLDivElement; 
   heading.className = 'ds-number-heading';
   const title = document.createElement('strong');
   heading.append(title);
+  title.id = `ds-slider-title-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-labelledby', title.id);
   const row = document.createElement('div');
   row.className = 'ds-slider-row';
   const range = document.createElement('input');
@@ -147,6 +169,7 @@ export function sliderInput(props: SliderInputProps): {element: HTMLDivElement; 
   const numberLabel = document.createElement('label');
   const number = document.createElement('input');
   number.type = 'number';
+  number.required = true;
   number.inputMode = 'decimal';
   const unit = document.createElement('span');
   numberLabel.append(number, unit);
@@ -155,15 +178,24 @@ export function sliderInput(props: SliderInputProps): {element: HTMLDivElement; 
   error.className = 'ds-number-error';
   error.setAttribute('role', 'status');
   error.setAttribute('aria-live', 'polite');
+  error.id = `${title.id}-error`;
   root.append(heading, row, error);
 
   let current = {...props, min: props.min ?? 0, max: props.max ?? 100,
     step: props.step ?? 1, unit: props.unit ?? '', disabled: props.disabled ?? false};
   let invalid = false;
-  const setInvalid = (next: boolean) => {
-    if (invalid === next) return;
+  const setInvalid = (next: boolean, message = '') => {
+    const previous = invalid;
     invalid = next;
-    current.onInvalid?.(next);
+    if (next) {
+      number.setAttribute('aria-invalid', 'true');
+      number.setAttribute('aria-describedby', error.id);
+    } else {
+      number.removeAttribute('aria-invalid');
+      number.removeAttribute('aria-describedby');
+    }
+    error.textContent = message;
+    if (previous !== next) current.onInvalid?.(next);
   };
   const draw = () => {
     title.textContent = current.label;
@@ -177,9 +209,10 @@ export function sliderInput(props: SliderInputProps): {element: HTMLDivElement; 
     current.value = range.valueAsNumber;
     number.value = range.value;
     range.disabled = number.disabled = current.disabled;
-    range.setAttribute('aria-label', `${current.label} 슬라이더`);
-    number.setAttribute('aria-label', `${current.label} 수치`);
+    range.setAttribute('aria-label', `${current.label} 슬라이더${current.unit ? ` (${current.unit})` : ''}`);
+    number.setAttribute('aria-label', `${current.label} 수치${current.unit ? ` (${current.unit})` : ''}`);
     number.removeAttribute('aria-invalid');
+    number.removeAttribute('aria-describedby');
     error.textContent = '';
     invalid = false;
   };
@@ -189,8 +222,6 @@ export function sliderInput(props: SliderInputProps): {element: HTMLDivElement; 
     const changed = value !== current.value;
     current.value = value;
     number.value = range.value;
-    number.removeAttribute('aria-invalid');
-    error.textContent = '';
     setInvalid(false);
     if (changed) current.onChange?.(value);
   });
@@ -200,16 +231,12 @@ export function sliderInput(props: SliderInputProps): {element: HTMLDivElement; 
     const valid = number.value !== '' && Number.isFinite(value) && !number.validity.badInput &&
       value >= current.min && value <= current.max && !number.validity.stepMismatch;
     if (!valid) {
-      number.setAttribute('aria-invalid', 'true');
-      error.textContent = '범위와 간격에 맞는 숫자를 입력하세요.';
-      setInvalid(true);
+      setInvalid(true, `${current.label}: ${current.min}~${current.max}${current.unit ? ` ${current.unit}` : ''} 범위에서 간격 ${current.step}에 맞는 숫자를 입력하세요.`);
       return;
     }
     const changed = value !== current.value;
     current.value = value;
     range.value = number.value;
-    number.removeAttribute('aria-invalid');
-    error.textContent = '';
     setInvalid(false);
     if (changed) current.onChange?.(value);
   });

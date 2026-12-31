@@ -15,7 +15,12 @@
 #componentPanel {display:grid;grid-template-columns:190px minmax(0,1fr);gap:32px;padding:24px 0 40px;scroll-margin-top:var(--bar)}
 #componentList {display:grid;align-self:start;gap:2px;position:sticky;top:calc(var(--bar) + 12px);max-height:calc(100dvh - var(--bar) - 24px);overflow:auto}
 #componentList button {text-align:left;padding:10px 14px;font-size:15px;border:0;color:var(--sub)}
-#componentList button[aria-pressed=true] {background:var(--soft);color:var(--accent);font-weight:750}
+#componentList button[aria-pressed=true] {background:var(--soft);color:var(--accent);font-weight:750;box-shadow:inset 3px 0 currentColor}
+#componentList > a:not(:focus) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#componentList > a:focus {padding:8px;color:var(--accent)}
+#componentList :focus-visible {outline-offset:-3px}
+#componentSheet, #componentSheet :focus-visible {scroll-margin-top:calc(var(--bar) + 12px)}
+#componentSheet:focus-visible, #componentEvidence:focus-visible {outline:3px solid var(--accent);outline-offset:4px}
 #componentSelect {display:none;width:100%;min-height:42px}
 .component-heading {display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 14px;margin-bottom:16px}
 #componentTitle {font-size:clamp(23px,2.1vw,30px);line-height:1.28;letter-spacing:-.045em}
@@ -28,6 +33,7 @@
 .composition-note {color:var(--sub);font-size:14px}
 .composition-note strong {color:var(--accent)}
 .composition-events output {color:var(--accent);flex:1 1 150px}
+.api-stage:has([aria-invalid=true]) .composition-events output {visibility:hidden}
 .composition-events button {flex:none}
 .composition-example {display:grid;justify-items:center;gap:20px;padding:22px 10px 12px;background:white;border-radius:8px;border:1px solid var(--line)}
 .composition-example__caption {font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
@@ -41,8 +47,9 @@
 #componentSheet .api-stage> :is(button,.ds-badge) {justify-self:start}
 #componentSheet .api-stage>fieldset {border:0;min-width:0;padding:0;margin:0}
 #componentSheet .api-stage>fieldset legend {font-weight:700;margin-bottom:8px}
-#componentSheet .api-stage>fieldset label {display:block;padding:4px 0}
-#componentSheet .api-stage>details summary {color:var(--accent);font-size:16px}
+#componentSheet .api-stage>fieldset:not(.ds-input-composition) label {display:block;padding:4px 0}
+#componentSheet .api-stage>label select {border-color:var(--ds-control-line)}
+#componentSheet .api-stage>details summary {color:var(--accent);font-size:16px;min-height:32px;cursor:pointer}
 #componentSheet .api-props td:last-child {font-family:var(--font-ui);max-width:none}
 #inputChecks {min-width:0;margin:0 0 24px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:4px;background:white;scroll-margin-top:calc(var(--bar) + 12px)}
 #inputChecks>summary,.input-check-screen>summary {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;cursor:pointer;list-style:none;padding:13px 18px}

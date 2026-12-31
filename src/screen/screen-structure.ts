@@ -39,16 +39,16 @@ const components: Record<string, string> = {
   tabs: 'TabList',
 };
 const definitions: Record<string, [string, string?]> = {
-  selection: ['선택', '{ checked: boolean; onChange: (checked: boolean) => void }'],
+  selection: ['선택', '{ label: string; checked: boolean; onChange: (checked: boolean) => void }'],
   media: ['미디어', '{ src: string; alt: string; href?: string }'],
   content: ['본문', '{ title: string; description?: string; href?: string }'],
   actions: ['액션'],
   links: ['링크'],
-  input: ['입력', '{ value: string; onChange: (value: string) => void }'],
+  input: ['입력', '{ label: string; value: string; onChange: (value: string) => void }'],
   slider: ['슬라이더', '{ label: string; min: number; max: number; step?: number | "any"; value: number; onChange: (value: number) => void }'],
   spinbutton: ['숫자 조절', '{ label: string; min?: number; max?: number; step?: number | "any"; value: string; onChange: (draft: string) => void }'],
   colorInput: ['색상 선택', '{ label: string; value: string; onChange: (color: string) => void }'],
-  options: ['선택지', '{ value: string; options: readonly string[]; onChange: (value: string) => void }'],
+  options: ['선택지', '{ label: string; value: string; options: readonly string[]; onChange: (value: string) => void }'],
   label: ['레이블', 'string'],
   heading: ['제목', 'string'],
   notice: ['안내', 'string'],
@@ -164,25 +164,59 @@ function controlView(roles: string[], onAction?: string) {
   target={!item.disabled && item.newWindow ? '_blank' : undefined}
   rel={!item.disabled && item.newWindow ? 'noopener noreferrer' : undefined}
   download={item.disabled ? undefined : item.download}${click}
->${label}</a>`;
+>${label}{!item.disabled && item.newWindow && ' (새 창)'}</a>`;
 }
 
 function valueControlView(kind: string, data: string, value: string, change: string, attrs = '') {
   const type = kind === 'slider' ? 'range' : kind === 'spinbutton' ? 'number' : 'color';
   const bounds = type === 'color' ? '' : ` min={${data}.min} max={${data}.max} step={${data}.step}`;
-  return `<input${attrs} type="${type}" aria-label={${data}.label}${bounds} value={${value}} onChange={e => ${change}} />`;
+  return `<label${attrs}>
+  {${data}.label}
+  <input type="${type}"${bounds} value={${value}} onChange={e => ${change}} />
+</label>`;
+}
+
+function fieldView(kind: string, roles: string[], data: string, value: string, change: string, attrs = '') {
+  if (kind === 'selection') {
+    const radio = roles.includes('radio');
+    const type = radio ? `type="radio" name={${data}.name}` : `type="checkbox"${roles.includes('toggle') ? ' role="switch"' : ''}`;
+    return `<label${attrs}>
+  <input ${type} checked={${value}} onChange={e => ${change}} />
+  {${data}.label}
+</label>`;
+  }
+  const select = kind === 'options';
+  const tag = select ? 'select' : roles.includes('textarea') ? 'textarea' : 'input';
+  const options = select
+    ? `>{${data}.options.map(option => <option key={option}>{option}</option>)}</select>`
+    : ' />';
+  return `<label${attrs}>
+  {${data}.label}
+  <${tag} value={${value}} onChange={e => ${change}}${options}
+</label>`;
 }
 
 function indicatorView(kind: string, data: string, attrs = '') {
   if (kind === 'statusHistoryBar')
-    return `<div${attrs} role="group" aria-label={${data}.label} style={{ display: 'flex' }}>
-  {${data}.segments.map(segment => (
-    <span key={segment.date} role="img" aria-label={segment.date + ': ' + segment.status}
-      style={{ flex: 1, height: '1em', backgroundColor: segment.color }} />
-  ))}
-</div>`;
+    return `<figure${attrs}>
+  <figcaption>{${data}.label}</figcaption>
+  <div aria-hidden="true" style={{ display: 'flex' }}>
+    {${data}.segments.map(segment => (
+      <span key={segment.date} style={{ flex: 1, height: '1em', backgroundColor: segment.color }} />
+    ))}
+  </div>
+  <details>
+    <summary>날짜별 상태 보기</summary>
+    <ul>{${data}.segments.map(segment => (
+      <li key={segment.date}>{segment.date}: {segment.status}</li>
+    ))}</ul>
+  </details>
+</figure>`;
   const min = kind === 'meter' ? ` min={${data}.min}` : '';
-  return `<${kind}${attrs} aria-label={${data}.label}${min} max={${data}.max} value={${data}.value} />`;
+  return `<label${attrs}>
+  {${data}.label}
+  <${kind}${min} max={${data}.max} value={${data}.value} />
+</label>`;
 }
 
 function collectionView(roles: string[], data: string, attrs = '', onAction?: string) {
@@ -211,11 +245,9 @@ function defaultPart(region: Region, layered: boolean) {
   let initial: string | undefined;
   let body: string;
   if (kind === 'selection') {
-    dataType = '{ label: string }';
+    dataType = roles.includes('radio') ? '{ label: string; name: string }' : '{ label: string }';
     initial = 'false';
-    const type = roles.includes('radio') ? 'radio' : 'checkbox';
-    const role = roles.includes('toggle') ? ' role="switch"' : '';
-    body = `<label${attrs}>\n  <input type="${type}"${role} checked={${value}} onChange={e => ${change}} />\n  {${data}.label}\n</label>`;
+    body = fieldView(kind, roles, data, value, change, attrs);
   } else if (isValueControl(kind)) {
     if (kind === 'slider') {
       dataType = '{ label: string; min: number; max: number; step?: number | "any" }';
@@ -233,11 +265,7 @@ function defaultPart(region: Region, layered: boolean) {
     const select = kind === 'options';
     dataType = select ? '{ label: string; options: readonly string[] }' : '{ label: string }';
     initial = select ? `data.${key}${optional ? '?' : ''}.options[0] ?? ''` : `''`;
-    const tag = select ? 'select' : roles.includes('textarea') ? 'textarea' : 'input';
-    const options = select
-      ? `>{${data}.options.map(option => <option key={option}>{option}</option>)}</select>`
-      : ' />';
-    body = `<label${attrs}>\n  {${data}.label}\n  <${tag} value={${value}} onChange={e => ${change}}${options}\n</label>`;
+    body = fieldView(kind, roles, data, value, change, attrs);
   } else if (isIndicator(kind)) {
     body = indicatorView(kind, data, attrs);
   } else if (collection) {
@@ -382,15 +410,17 @@ function contract(name: string, parent: string | undefined, regions: Region[], s
     const part = capitalized(kind);
     fields.push(`  ${key}${r.optional ? '?' : ''}: ${slot ? 'ReactNode' : r.dataType};`);
     const field = `props.${key}`;
-    const child = slot || kind === 'visual'
-      ? `{${field}}`
-      : isValueControl(kind)
-        ? valueControlView(kind, field, `${field}.value`, `${field}.onChange(e.currentTarget.${kind === 'slider' ? 'valueAsNumber' : 'value'})`)
-      : isIndicator(kind)
-        ? indicatorView(kind, field)
-        : isCollection(kind)
-          ? collectionView(r.roles, field)
-          : `<${part} value={${field}} />`;
+    let child: string;
+    if (slot || kind === 'visual') child = `{${field}}`;
+    else if (isValueControl(kind) || ['selection', 'input', 'options'].includes(kind)) {
+      const value = kind === 'selection' ? 'checked' : 'value';
+      const change = `${field}${r.optional ? '?' : ''}.onChange(e.currentTarget.${kind === 'slider' ? 'valueAsNumber' : value})`;
+      child = isValueControl(kind)
+        ? valueControlView(kind, field, `${field}.value`, change)
+        : fieldView(kind, r.roles, field, `${field}.${value}`, change);
+    } else if (isIndicator(kind)) child = indicatorView(kind, field);
+    else if (isCollection(kind)) child = collectionView(r.roles, field);
+    else child = `<${part} value={${field}} />`;
     children.push(r.optional && !slot && kind !== 'visual' ? `{${field} != null && ${child}}` : child);
     const value = slot
       ? `<${part} ${parent ? 'item={item}' : 'data={data}'} />`
@@ -416,7 +446,8 @@ ${indent(children.join('\n'), 6)}
     </${tag}>
   );
 }`;
-  } else if (isIndicator(regions[0].key) || isValueControl(regions[0].key)) {
+  } else if (isIndicator(regions[0].key) || isValueControl(regions[0].key) ||
+    ['selection', 'input', 'options'].includes(regions[0].key)) {
     composition = `function ${name}(props: ${name}Props) {
   return (
 ${indent(children[0], 4)}
@@ -535,7 +566,9 @@ export function buildPlans(snapshot: Snapshot, candidates: Candidate[]): Plan[] 
       if (kind === 'links' && r.roles.includes('button'))
         r.label = (r.roles.includes('link') ? '버튼과 링크' : '버튼') + r.key.slice(kind.length);
       if (!canDesign) return r;
-      const dataType = definitions[kind][1] ?? controlType(r.roles, isCollection(kind) ? 'collection' : 'primitive');
+      const dataType = kind === 'selection' && r.roles.includes('radio')
+        ? '{ label: string; name: string; checked: boolean; onChange: (checked: boolean) => void }'
+        : definitions[kind][1] ?? controlType(r.roles, isCollection(kind) ? 'collection' : 'primitive');
       return { ...r, dataType };
     });
     const plan: Plan = {

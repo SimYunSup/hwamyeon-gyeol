@@ -107,6 +107,7 @@ test('blank three-way temperature conversion uses the declared minimum but does 
   assert.deepEqual(await values(),['','','']);
   await sheet.getByRole('spinbutton',{name:'섭씨 (°C)'}).fill('25');
   assert.deepEqual(await values(),['77.00','25','298.15']);
+  assert.equal(await fields.evaluateAll(nodes=>nodes.every(el=>(el as HTMLInputElement).validity.valid)),true);
   await sheet.getByRole('spinbutton',{name:'화씨 (°F)'}).fill('32');
   assert.deepEqual(await values(),['32','0.00','273.15']);
   await sheet.getByRole('spinbutton',{name:'켈빈 (K)'}).fill('373.15');
@@ -128,6 +129,7 @@ test('blank three-way temperature conversion uses the declared minimum but does 
   },'/component.js');
   await downloaded.getByRole('spinbutton',{name:'섭씨 (°C)'}).fill('25');
   assert.equal(await downloaded.getByRole('spinbutton',{name:'화씨 (°F)'}).inputValue(),'77.00');
+  assert.match(await downloaded.locator('.ds-unit-result').textContent() ?? '', /화씨 \(°F\) 77\.00.*켈빈 \(K\) 298\.15/);
 
   // A module that copies only one value still updates exactly the right positions.
   const wrong=await replayPage(browser,moduleSource(design));

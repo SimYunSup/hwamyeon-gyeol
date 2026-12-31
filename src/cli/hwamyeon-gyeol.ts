@@ -5,10 +5,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { auditDialog } from '../audit/dialog-audit.ts';
 import { auditFields } from '../audit/field-audit.ts';
-import { auditRender } from '../audit/render-audit.ts';
+import { auditRender, renderAssessment } from '../audit/render-audit.ts';
 import { captureFigma } from '../figma/capture.ts';
 import { comparePages } from '../figma/compare-pages.ts';
 import { probeCommand } from '../review/probe.ts';
@@ -37,7 +38,7 @@ const tools = `화면결 · hwamyeon-gyeol <명령> [옵션]
 
 개별 자료 수집과 검사
   capture URL --out FILE | --snippet
-  audit field META CASES | dialog TRACE | render FILE [SELECTOR]
+  audit field META CASES | dialog TRACE | render FILE [SELECTOR] [--standard both|kwcag|wcag]
   figma compare BASE [TARGET] [--mapping FILE] [--min-width N] [--min-height N]
   figma capture DIR PAGE_URL [--plan | NODE_ID...]
   svg INPUT.json OUTPUT.svg
@@ -176,8 +177,12 @@ async function run(args: string[]) {
       : 'review evidence and visual/UX requirements before merge',
   };
 }
-async function audit([kind, path, option, ...extra]: string[]) {
-  if (!path || extra.length) throw Error(tools);
+async function audit([kind, ...args]: string[]) {
+  const { positionals, values } = parseArgs({
+    args, allowPositionals: true, options: { standard: { type: 'string' } },
+  });
+  const [path, option, ...extra] = positionals;
+  if (!path || extra.length || kind !== 'render' && values.standard !== undefined) throw Error(tools);
   if (kind === 'field' && option) {
     return auditFields(readFileSync(path, 'utf8'), readFileSync(option, 'utf8'));
   }
@@ -188,12 +193,16 @@ async function audit([kind, path, option, ...extra]: string[]) {
     return { ...report, traceSha256: createHash('sha256').update(bytes).digest('hex') };
   }
   if (kind !== 'render') throw Error(tools);
+  const standard = values.standard?.toLowerCase() ?? 'both';
+  if (standard !== 'wcag' && standard !== 'kwcag' && standard !== 'both')
+    throw Error('--standard에는 both, kwcag, wcag 중 하나를 지정하세요.');
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ locale: 'ko-KR' });
     await page.goto(pathToFileURL(resolve(path)).href);
-    const report = await auditRender(page, option ?? 'body');
-    if (report.violations.length) process.exitCode = 1;
+    const report = renderAssessment(await auditRender(page, option ?? 'body'), standard);
+    if ('violations' in report && report.violations.length) process.exitCode = 1;
+    if ('criteria' in report && report.criteria.some(item => item.evidence.length)) process.exitCode = 3;
     return report;
   } finally {
     await browser.close();

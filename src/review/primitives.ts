@@ -90,7 +90,8 @@ export function foundations(product: Product, scales: Scale[]) {
  .baseboard .piece b,.baseboard .piece output,.baseboard .primary-head b,.ramps .primary-head b{color:var(--ds-neutral-ink)}
  .baseboard .piece .ds-button[data-variant=outline]{color:var(--ds-neutral-ink);border-color:var(--ds-control-line)}
  .baseboard .piece :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--ds-accent-ink)}
- .baseboard .piece .ds-pagination [aria-current=page]{background:var(--ds-accent-ink)}
+ .baseboard .piece .ds-button[data-variant=primary]:enabled:hover{background:var(--ds-hover);color:var(--ds-on-hover)}
+ .baseboard .piece .ds-button[data-variant=primary]:enabled:active{background:var(--ds-pressed);color:var(--ds-on-pressed)}
  .baseboard .piece>div{min-width:0}
  .baseboard .piece[data-component=Button] .ds-button{flex:none}
  .baseboard .primary-head a{color:var(--ds-accent-ink);text-underline-offset:4px}
@@ -111,12 +112,10 @@ export function foundations(product: Product, scales: Scale[]) {
  .baseboard .ds-step-slider{width:min(440px,100%)}
  .baseboard .ds-step-slider .ds-button,.baseboard .ds-stepper .ds-button{padding:0}
  .baseboard .ds-pagination .ds-button{padding-inline:7px;min-width:30px}
- .baseboard .ds-stepper{border:1px solid var(--ds-line);box-shadow:none}
  .baseboard .ds-message .ds-button{color:white}
  .baseboard .ds-message .ds-button:hover{background:var(--ds-subtle);color:var(--ds-accent-ink)}
  .baseboard .control-example .ds-field{width:min(400px,100%)}
  .baseboard .control-example textarea{height:80px}
- .baseboard .ds-spinner[hidden]{display:none}
  .baseboard .piece .ds-switch{border:1px solid var(--ds-line);color:var(--ds-ink)}
  .baseboard .ds-pagination [aria-current=page]{text-decoration:underline;text-underline-offset:4px}
  .baseboard .piece .ds-button[aria-pressed=true]{text-decoration:underline;color:var(--ds-accent-ink)}
@@ -238,7 +237,7 @@ export function foundations(product: Product, scales: Scale[]) {
     if (pair.threshold === 3) label.style.border = `2px solid ${pair.foreground}`;
     box.append(
       label,
-      el('span', `${pair.ratio.toFixed(2)}:1 · 기준 ${pair.threshold}:1 · ${pair.pass ? '충족' : '미달'}`),
+      el('span', `${Math.floor(pair.ratio * 100) / 100}:1 · 기준 ${pair.threshold}:1 · ${pair.pass ? '충족' : '미달'}`),
       el('span', `${colorCode(pair.foreground)} / ${colorCode(pair.background)}`),
     );
     summary.append(box);
@@ -266,7 +265,7 @@ export function foundations(product: Product, scales: Scale[]) {
     shapes.append(cell);
   }
   sheet.append(
-    title(product.name, 'WCAG 2.2 AA · 대비', '선택한 조합만 판정 · 페이지 전체의 접근성 인증이 아닙니다.'),
+    title(product.name, '컴포넌트에 적용한 색상', '일반 글자 4.5:1 · 조작에 필요한 테두리와 표시 3:1'),
     summary,
     title(product.name,'모서리 선택','원형과 부분 모서리는 일반형에서 제외 · 독립 화면 우선 · 근거 부족 시 제안'),
     shapes,

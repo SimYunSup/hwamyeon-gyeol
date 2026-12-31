@@ -1,6 +1,7 @@
 import type { ElementHandle, Page } from 'playwright';
 import { action, interactionFailure, reachable } from './input-gesture.ts';
 import { probeDimensions } from './dimension-probe.ts';
+import { probeHexColors } from './hex-color-probe.ts';
 import type { InputCheck, InputProbe } from './input-checks.ts';
 import { discoverInputEffects } from './input-effects.ts';
 import type { Box, Snapshot } from './observe-screen.ts';
@@ -86,10 +87,12 @@ export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputPro
   }
   if (sample==='unavailable') return;
   try {
-    result.checks=await probeDimensions(page);
     const reserved:Box[]=[];
-    if (result.checks.at(-1)?.status!=='notRestored') result.checks.push(...await probeSliders(page,reserved));
-    if (!result.checks.some(c=>c.status==='notRestored'||c.status==='limit')) {
+    const stopped=()=>result.checks.some(c=>c.status==='notRestored'||c.status==='limit');
+    result.checks=await probeDimensions(page);
+    if (!stopped()) result.checks.push(...await probeHexColors(page));
+    if (!stopped()) result.checks.push(...await probeSliders(page,reserved));
+    if (!stopped()) {
       const paired:Box[]=[];
       for (const check of result.checks) {
         // Keep a verified rail available for downstream previews, not its

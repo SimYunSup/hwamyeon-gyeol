@@ -1,14 +1,30 @@
 import type { Box } from './observe-screen.ts';
 import type { UnitStudy } from './unit-rules.ts';
 
+export const inputControls = {
+  sliderInput: ['슬라이더', '숫자 칸'],
+  dimensionInput: ['너비', '높이', '비율 잠금'],
+  hexColorInput: ['색상 선택', 'HEX 입력'],
+} as const;
+
 export type InputCheck = {
-  kind: 'sliderInput' | 'dimensionInput';
+  kind: keyof typeof inputControls;
   status: 'verified' | 'oneWay' | 'independent' | 'ambiguous' | 'unavailable' | 'notRestored' | 'limit';
-  // Document coordinates before editing: track, field OR width, height, lock.
+  // Document coordinates before editing, in inputControls order.
   boxes: Box[];
   // Only set for dimension inputs with an observed initial lock state.
   locked?: boolean;
 };
+
+export function verifiedInputs(checks: InputCheck[]) {
+  const counts = { sliderInput: 0, dimensionInput: 0, hexColorInput: 0 };
+  for (const {kind, status} of checks) if (status === 'verified') counts[kind]++;
+  return [
+    counts.dimensionInput && `비율 잠금 ${counts.dimensionInput}곳`,
+    counts.sliderInput && `슬라이더와 숫자 ${counts.sliderInput}쌍`,
+    counts.hexColorInput && `색상 선택과 HEX ${counts.hexColorInput}쌍`,
+  ].filter(Boolean).join(' · ');
+}
 
 export const maxEffectSources = 8;
 export const maxEffectNodes = 32;

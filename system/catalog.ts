@@ -8,6 +8,7 @@ import {
   carousel,
   confirmDialog,
   dimensionInput,
+  hexColorInput,
   sliderInput,
   field,
   popover,
@@ -27,8 +28,6 @@ import { chipExample } from '../src/review/chip-example.ts';
 const root = document.body;
 const styles = getComputedStyle(root);
 const initial = styles.getPropertyValue('--ds-brand').trim();
-const color = document.querySelector<HTMLInputElement>('#color')!;
-const hex = document.querySelector<HTMLInputElement>('#hex')!;
 const contrast = document.querySelector<HTMLOutputElement>('#contrast')!;
 const save = document.querySelector<HTMLButtonElement>('#export')!;
 const palette = document.querySelector('#palette')!;
@@ -44,16 +43,8 @@ const swatches = ['배경', '테두리', '기본', '호버', '누름'].map((labe
 });
 const ramp = document.querySelector('#brand-scale')!;
 let css: string;
+let contrastSummary: string;
 function applyTheme(value: string) {
-  const valid = /^#[0-9a-f]{6}$/i.test(value);
-  hex.setAttribute('aria-invalid', String(!valid));
-  save.disabled = !valid;
-  if (!valid) {
-    contrast.textContent = '색상은 # 뒤에 16진수 여섯 자리를 입력하세요.';
-    return;
-  }
-  color.value = value;
-  if (hex.value.toLowerCase() !== value.toLowerCase()) hex.value = value.toUpperCase();
   const theme = createTheme(value);
   css = theme.css;
   ramp.replaceChildren(
@@ -76,11 +67,21 @@ function applyTheme(value: string) {
     if (sample.role === 'brand' || sample.role === 'hover' || sample.role === 'pressed')
       minimum = Math.min(minimum, sample.ratio);
   }
-  contrast.textContent = `기본·호버·누름 중 최저 글자 대비 ${minimum.toFixed(2)}:1`;
+  contrast.textContent = contrastSummary = `기본·호버·누름 중 최저 글자 대비 ${Math.floor(minimum * 100) / 100}:1`;
 }
-color.oninput = () => applyTheme(color.value);
-hex.oninput = () => applyTheme(hex.value);
-document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => applyTheme(initial);
+const color = hexColorInput({
+  label: '기본색', value: initial, onChange: applyTheme,
+  onInvalid(invalid) {
+    save.disabled = invalid;
+    contrast.textContent = invalid ? '색상 코드를 완성하면 대비를 확인할 수 있습니다.' : contrastSummary;
+  },
+});
+save.before(color.element);
+document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => {
+  color.update({value: initial});
+  save.disabled = false;
+  applyTheme(initial);
+};
 save.onclick = () => {
   const href = URL.createObjectURL(new Blob([css], { type: 'text/css' }));
   const a = document.createElement('a');
@@ -125,6 +126,7 @@ for (const kind of ['dimensionInput','sliderInput'] as const) {
     const guide = document.createElement('output');
     guide.textContent = '비율을 잠근 상태와 풀었을 때를 비교해 보세요.';
     const size = dimensionInput({label:'작업 영역',unit:'px',width:1200,height:800,
+      onInvalid: invalid => {guide.hidden = invalid;},
       onChange: ({width,height,locked}) => {guide.value = `${width} × ${height} px · 비율 ${locked?'잠금':'해제'}`;}});
     stage.append(size.element,guide);
   } else {
@@ -156,15 +158,17 @@ document.querySelector('#size')!.append(
 const title = field({ id: 'subject', label: '제목', placeholder: '제목을 입력하세요.', required: true });
 const place = field({ id: 'place', label: '장소', placeholder: '건물과 층을 입력하세요.', required: true });
 place.setError('장소를 입력해 주세요.');
-for (const item of [title, place])
+for (const [item, message] of [[title, '제목을 입력해 주세요.'], [place, '장소를 입력해 주세요.']] as const)
   item.input.addEventListener('blur', () => {
-    if (!item.input.value.trim()) item.setError('필수 항목입니다.');
+    if (!item.input.value.trim()) item.setError(message);
   });
 const inline = field({ id: 'address', label: '웹 주소', placeholder: 'example.org', borderless: true });
 const address = document.createElement('div');
 address.className = 'ds-input-group';
 const prefix = document.createElement('span');
 prefix.textContent = 'https://';
+prefix.id = 'address-prefix';
+inline.input.setAttribute('aria-describedby', prefix.id);
 prefix.style.paddingInlineStart = 'var(--ds-space-3)';
 address.append(prefix, inline.input);
 inline.root.insertBefore(address, inline.root.querySelector('.ds-error'));

@@ -5,6 +5,7 @@ import { tabTarget } from '../../system/tab-target.ts';
 import { choiceCode, choiceContract, choiceExamples, contractHTML, type ChoiceExample, type ComponentContract } from './component-contract.ts';
 import { mountChoicePreview } from './choice-preview.ts';
 import { numberContracts } from './number-contracts.ts';
+import { hexColorContract } from './hex-color-contract.ts';
 import { compositionExample, compositionTemplate, mountComposition } from './composition-sheet.ts';
 import { exampleResult } from './composition-example.ts';
 import type { InputDesign } from './input-design.ts';
@@ -35,7 +36,7 @@ document.body.append(note.root);` : `const email = field({
 });
 email.input.onblur = () => {
   if (!email.input.validity.valid)
-    email.setError('이메일 주소를 확인하세요.');
+    email.setError('이메일 주소를 입력하세요. 예: name@example.org');
 };
 document.body.append(email.root);`,
   reason:textarea?'여러 줄의 텍스트와 입력 한도를 한 입력란에서 읽을 수 있게 했습니다.':'입력 이름과 오류를 같은 입력에 연결해 수정할 위치를 알려 줍니다.',
@@ -58,6 +59,7 @@ const nativeChoice = (multiple:boolean) => {
 const examples: Record<string, ComponentContract & {title:string}> = {
   dimensionInput:{title:'DimensionInput',...numberContracts.dimensionInput},
   sliderInput:{title:'SliderInput',...numberContracts.sliderInput},
+  hexColorInput:{title:'HexColorInput',...hexColorContract},
   statusBanner: {
     title:'StatusBanner',signature:'statusBanner({ title, description, action }) → HTMLElement',
     props:[['title','string',null,'현재 상태를 한눈에 구별할 제목'],
@@ -133,18 +135,21 @@ const examples: Record<string, ComponentContract & {title:string}> = {
   },
 };
 
-type Kit=Pick<typeof ds, 'dimensionInput'|'sliderInput'|'statusBanner'|'cardCheckbox'|'cardRadio'|'button'|'field'|'modal'|'tabs'|'toggleSwitch'|'card'|'badge'|'cardLink'>;
+type Kit=Pick<typeof ds, 'dimensionInput'|'sliderInput'|'hexColorInput'|'statusBanner'|'cardCheckbox'|'cardRadio'|'button'|'field'|'modal'|'tabs'|'toggleSwitch'|'card'|'badge'|'cardLink'>;
 function mountExample(root:HTMLElement, kind:string, kit:Kit, example:ChoiceExample|undefined,
   demo:typeof mountChoicePreview, codeFor:typeof choiceCode) {
   const stage=root.querySelector<HTMLElement>('.api-stage')!;
   if (kind==='cardCheckbox'||kind==='cardRadio') return demo(root,kind,example!,kit,codeFor);
-  if(kind==='dimensionInput'||kind==='sliderInput'){
+  if (kind==='hexColorInput') {
+    stage.append(kit.hexColorInput({label:'글자색',value:'#2265AD'}).element);
+  } else if(kind==='dimensionInput'||kind==='sliderInput'){
     const result=document.createElement('output');
+    const onInvalid=(invalid:boolean)=>{result.hidden=invalid};
     const input=kind==='dimensionInput'
-      ? kit.dimensionInput({label:'작업 영역',width:1200,height:800,unit:'px',onChange:size=>{
+      ? kit.dimensionInput({label:'작업 영역',width:1200,height:800,unit:'px',onInvalid,onChange:size=>{
         result.value=`${size.width} × ${size.height} px · 비율 ${size.locked?'잠금':'해제'}`;
       }})
-      : kit.sliderInput({label:'가로 위치',value:-18,min:-100,max:100,unit:'px',onChange:value=>{
+      : kit.sliderInput({label:'가로 위치',value:-18,min:-100,max:100,unit:'px',onInvalid,onChange:value=>{
         result.value=`가로 위치 ${value} px`;
       }});
     stage.append(input.element,result);
@@ -157,7 +162,7 @@ function mountExample(root:HTMLElement, kind:string, kit:Kit, example:ChoiceExam
     const note=kind==='textarea';
     const field=kit.field(note ? {id:'note',type:'textarea',label:'추가 요청',maxLength:200,hint:'200자 이내로 입력하세요.'}
       : {id:'reply',type:'email',label:'회신 이메일',required:true});
-    if (!note) field.input.onblur=()=>{if(!field.input.validity.valid)field.setError('이메일 주소를 확인하세요.')};
+    if (!note) field.input.onblur=()=>{if(!field.input.validity.valid)field.setError('이메일 주소를 입력하세요. 예: name@example.org')};
     stage.append(field.root);
   } else if (kind==='toggle') {
     const answer=document.createElement('output');
@@ -192,13 +197,14 @@ export function componentLibrary(families:ComponentFamily[], choices:typeof choi
     const details=choices!==choiceExamples && (kind==='cardCheckbox'||kind==='cardRadio') ? choiceContract(kind,choices[kind]) : spec;
     return `<template data-component="${kind}" data-title="${spec.title}">${contractHTML(details,native?spec.code:'')}</template>`;
   }).join('');
-  if (!templates) return {templates,styles:'',runtime:'null'};
   const styles=['../../system/styles.css','./component-sheet.css'].map(path=>readFileSync(new URL(path,import.meta.url),'utf8')).join('\n');
+  if (!templates) return {templates,styles,runtime:'null'};
   const runtime=`(() => {
     const createCardChoice=${createCardChoice}, button=${ds.button}, tabTarget=${tabTarget};
     let tabSetId=0;
     const sliderInput=${ds.sliderInput};
     const kit={dimensionInput:${ds.dimensionInput},sliderInput,
+      ${available.has('hexColorInput') ? `hexColorInput:${ds.hexColorInput},` : ''}
       statusBanner:${ds.statusBanner},cardCheckbox:${ds.cardCheckbox},cardRadio:${ds.cardRadio},button,field:${ds.field},modal:${ds.modal},
       tabs:${ds.tabs},toggleSwitch:${ds.toggleSwitch},card:${ds.card},cardLink:${ds.cardLink},badge:${ds.badge}};
     const examples=${JSON.stringify(choices).replaceAll('<','\\u003c')};

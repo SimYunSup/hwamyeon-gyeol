@@ -41,7 +41,6 @@ export function createTheme(color: string) {
     return [channel(base[0]), channel(base[1]), channel(base[2])];
   };
   const subtle = mix(8, 255);
-  const roles = { subtle, 'accent-line': mix(48, 255), brand: base, hover: mix(85), pressed: mix(70) };
   function swatch(role: string, rgb: RGB) {
     const light = luminance(rgb) + 0.05;
     const white = 1.05 / light;
@@ -53,7 +52,6 @@ export function createTheme(color: string) {
       ratio: white >= 4.5 ? white : black,
     };
   }
-  const swatches = Object.entries(roles).map(([role, rgb]) => swatch(role, rgb));
   // Keep the input as an exact stop, including pure white and pure black.
   const anchor = Math.round((1 - (Math.max(...base) + Math.min(...base)) / 510) * 11);
   const steps = Array.from({ length: 12 }, (_, index) => {
@@ -63,10 +61,22 @@ export function createTheme(color: string) {
         : mix((100 * (12 - index)) / (12 - anchor));
     return swatch(`--scale-brand-${String(index + 1).padStart(2, '0')}`, rgb);
   });
-  // A foreground on a pale surface is a separate role from the pressed button fill.
-  const limit = (luminance(subtle) + 0.05) / 4.5 - 0.05;
-  let ink = roles.pressed;
-  for (let weight = 65; luminance(ink) > limit; weight -= 5) ink = mix(weight);
+  // Keep the brand intact. Darken functional roles against the darker of
+  // their two surfaces (white and subtle), without rounding the contrast.
+  const surface = luminance(subtle) + 0.05;
+  const edgeLimit = surface / 3 - 0.05;
+  function shade(weight: number, limit: number) {
+    let rgb = mix(weight);
+    while (luminance(rgb) > limit) rgb = mix(weight -= 5);
+    return rgb;
+  }
+  const lightLine = mix(48, 255);
+  const line = luminance(lightLine) <= edgeLimit ? lightLine : shade(100, edgeLimit);
+  const hover = shade(85, edgeLimit);
+  const pressed = shade(70, 0.8 * luminance(hover));
+  const roles = { subtle, 'accent-line': line, brand: base, hover, pressed };
+  const swatches = Object.entries(roles).map(([role, rgb]) => swatch(role, rgb));
+  const ink = shade(70, surface / 4.5 - 0.05);
   const tokens: Record<string, string> = { '--ds-accent-ink': hex(ink) };
   for (const { role, background, foreground } of swatches) {
     tokens[`--ds-${role}`] = background;

@@ -29,7 +29,7 @@ export function mountChoicePreview(
   const first = () => options.querySelector('input')!;
   const props = () => ({name: group.value.trim() || example.name, value: value.value || example.items[0][1], label: label.value.trim() || example.items[0][0],
     checked: checked.checked, disabled: disabled.checked, hint: hint.value.trim(), indeterminate: mixed?.checked});
-  const print = () => { code.textContent = codeFor(kind, props(), example.items[1]); };
+  const print = () => { code.textContent = codeFor(kind, props(), example); };
   function changed(value: string, state?: boolean) {
     checked.checked = first().checked;
     if (mixed) mixed.checked = first().indeterminate;

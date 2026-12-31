@@ -127,13 +127,16 @@ test('invalid edits and invalid derivations never publish partial values; recove
     await source.getAttribute('aria-describedby'),
     await page.locator('.ds-composition-error').getAttribute('id'),
   );
-  assert.match((await page.locator('.ds-composition-error').textContent())!, /허용 범위/);
+  assert.match((await page.locator('.ds-composition-error').textContent())!, /연결된 값/);
+  assert.equal(await page.locator('.ds-number-error').textContent(), '');
   assert.equal(await range.inputValue(), '40');
   assert.equal(await derived.inputValue(), '50');
   assert.equal(await result.textContent(), '90');
   assert.deepEqual(await page.evaluate(() => (window as typeof window & { events: unknown[] }).events), []);
   await source.fill('');
   assert.equal(await source.getAttribute('aria-invalid'), 'true');
+  assert.equal(await source.getAttribute('aria-describedby'), await page.locator('.ds-number-error').getAttribute('id'));
+  assert.equal(await page.locator('.ds-composition-error').textContent(), '');
   assert.equal(await result.textContent(), '90');
   await source.fill('41');
   assert.equal(await source.getAttribute('aria-invalid'), null);
@@ -144,6 +147,10 @@ test('invalid edits and invalid derivations never publish partial values; recove
   ]);
   await source.fill('99');
   assert.equal(await source.getAttribute('aria-invalid'), 'true');
+  await source.fill('41');
+  assert.equal(await source.getAttribute('aria-invalid'), null);
+  assert.equal(await page.locator('.ds-composition-error').textContent(), '');
+  await source.fill('99');
   await page.evaluate(() => (window as typeof window & { control: { reset(): void } }).control.reset());
   assert.equal(await source.getAttribute('aria-invalid'), null);
   assert.equal(await source.inputValue(), '40');
@@ -233,6 +240,86 @@ test('finite decimal bounds and special field IDs preserve isolated values acros
   await page.evaluate(() => (window as typeof window & { control: { reset(): void } }).control.reset());
   assert.equal(await number.inputValue(), '-1.25');
   assert.equal(await page.locator('[data-result="result"] output').textContent(), '-1.25');
+});
+
+test('separate compositions associate only the active error and clear it on correction or reset', async t => {
+  const page = await setup(t);
+  await page.evaluate(async () => {
+    // Import in the offline browser realm to exercise the generated module boundary.
+    const {inputComposition} = await import('../system/input-composition.ts');
+    const create = inputComposition({
+      fields: [
+        {id: 'source', label: 'Source', kind: 'number', targets: ['linked'], min: 0, max: 10, step: 0.5},
+        {id: 'linked', label: 'Linked', kind: 'number', targets: []},
+      ],
+      outputs: [],
+    });
+    for (let index = 0; index < 2; index++) {
+      const control = create({
+        label: 'Related values',
+        values: {source: 2, linked: 2},
+        derive: (_target, _source, values) => values.source * 20,
+      });
+      document.body.append(control.element);
+      if (index === 0) Object.assign(window, {control});
+    }
+  });
+  const groups = page.getByRole('group', {name: 'Related values'});
+  const first = groups.nth(0);
+  const source = first.getByRole('spinbutton', {name: 'Source'});
+  const linked = first.getByRole('spinbutton', {name: 'Linked'});
+  await source.fill('4');
+  assert.equal(await linked.inputValue(), '80');
+  await source.fill('6');
+  assert.equal(await source.inputValue(), '4');
+  assert.equal(await source.getAttribute('aria-describedby'), await first.locator('.ds-composition-error').getAttribute('id'));
+  assert.equal(await linked.getAttribute('aria-invalid'), null);
+  assert.match((await first.locator('.ds-composition-error').textContent())!, /연결된 값/);
+  assert.equal(await groups.nth(1).locator('.ds-composition-error').textContent(), '');
+  await source.fill('2');
+  assert.equal(await source.getAttribute('aria-describedby'), null);
+  assert.equal(await first.locator('.ds-composition-error').textContent(), '');
+  await source.fill('1.3');
+  assert.match((await first.locator('.ds-composition-error').textContent())!, /간격 0.5/);
+  await page.evaluate(() => (window as typeof window & {control: {reset(): void}}).control.reset());
+  assert.equal(await source.getAttribute('aria-invalid'), null);
+  assert.equal(await source.getAttribute('aria-describedby'), null);
+  assert.equal(await first.locator('.ds-composition-error').textContent(), '');
+  assert.equal(await source.inputValue(), '2');
+  const ids = await page.locator('[id]').evaluateAll(elements => elements.map(element => element.id));
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('paired numeric editors do not retain stale local errors when another source takes over', async t => {
+  const page = await setup(t);
+  await page.evaluate(async () => {
+    // Import in the offline browser realm to exercise generated paired controls.
+    const {inputComposition} = await import('../system/input-composition.ts');
+    const control = inputComposition({
+      fields: [
+        {id: 'a', label: 'First', kind: 'sliderInput', targets: ['result']},
+        {id: 'b', label: 'Second', kind: 'sliderInput', targets: ['result']},
+      ],
+      outputs: [{id: 'result', label: 'Result', kind: 'output'}],
+    })({label: 'Pair', values: {a: 10, b: 20}, render: (_target, values) => String(values.a + values.b)});
+    Object.assign(window, {control});
+    document.body.append(control.element);
+  });
+  const group = page.getByRole('group', {name: 'Pair'});
+  const first = group.getByRole('spinbutton', {name: 'First 수치'});
+  const second = group.getByRole('spinbutton', {name: 'Second 수치'});
+  await first.fill('');
+  assert.equal(await first.getAttribute('aria-invalid'), 'true');
+  await second.fill('');
+  assert.equal(await first.inputValue(), '10');
+  assert.equal(await first.getAttribute('aria-invalid'), null);
+  assert.equal(await first.getAttribute('aria-describedby'), null);
+  assert.equal(await second.getAttribute('aria-invalid'), 'true');
+  await page.evaluate(() => (window as typeof window & {control: {reset(): void}}).control.reset());
+  assert.equal(await second.inputValue(), '20');
+  assert.equal(await second.getAttribute('aria-invalid'), null);
+  assert.equal(await second.getAttribute('aria-describedby'), null);
+  assert.equal(await group.locator('.ds-number-error').filter({hasText: /./}).count(), 0);
 });
 
 test('construction rejects invalid graphs, missing callbacks and invalid initial field values', async (t) => {

@@ -44,7 +44,7 @@ export interface DomainRegion {
   signals: ('paired' | 'scale' | 'sequence' | 'matrix' | 'linked' | 'inputResponse' | 'unclassified' |
     'fields' | 'radio' | 'checkbox' | 'controls' | 'description' | 'audio' | 'choiceResult' | 'countedList' |
     'actionLimit' | 'actionScope' | 'cardCheckbox' | 'cardRadio' |
-    'statusBanner' | 'imageComparison' | 'dimensionInput' | 'sliderInput' | 'exportResult' |
+    'statusBanner' | 'imageComparison' | 'dimensionInput' | 'sliderInput' | 'hexColorInput' | 'exportResult' |
     'sortOrder' | 'listMove' | 'listOrder' | 'stopSequence' | 'colorKey' | 'colorDifference' | 'symbolSeries' |
     'playback' | 'copy' | 'quantities' | 'liveResult' | 'calculate' | 'direction' |
     'dateRange' | 'dateParts' | 'clockTimes' | 'graphicValue' | 'bounds' | 'history' | 'mapPoints')[];

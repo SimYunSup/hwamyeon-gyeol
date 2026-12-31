@@ -19,7 +19,7 @@ import { surveyPanel } from './survey-panel.ts';
 import { inputCheckPanel } from './input-check-panel.ts';
 import { inputDesigns, type InputDesign } from './input-design.ts';
 import { validUnitStudies } from './unit-rules.ts';
-import { maxEffectNodes, maxEffectSources, previewProperties, restoreIssues } from './input-checks.ts';
+import { inputControls, maxEffectNodes, maxEffectSources, previewProperties, restoreIssues } from './input-checks.ts';
 import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
 import { buildPlans } from './screen-structure.ts';
@@ -208,12 +208,13 @@ function validate(s: Snapshot) {
         if (!validUnitStudies(effects)) throw invalid();
       }
       for (const check of probe.checks) {
-        if (!check || !['sliderInput','dimensionInput'].includes(check.kind) ||
+        if (!check || typeof check.kind!=='string' || !Object.hasOwn(inputControls,check.kind) ||
             !['verified','oneWay','independent','ambiguous','unavailable','notRestored','limit'].includes(check.status) ||
             !Array.isArray(check.boxes) || check.boxes.some(b=>!validBox(b)) ||
-            check.boxes.length>(check.kind==='sliderInput'?2:3) ||
+            check.boxes.length>inputControls[check.kind].length ||
             (check.locked!==undefined && (check.kind!=='dimensionInput' || typeof check.locked!=='boolean')) ||
-            (check.status==='verified' && check.boxes.length!==(check.kind==='sliderInput'?2:3)) ||
+            (check.status==='verified' && (check.boxes.length!==inputControls[check.kind].length ||
+              new Set(check.boxes.map(String)).size!==check.boxes.length)) ||
             (check.status==='notRestored' && check!==probe.checks.at(-1))) throw invalid();
       }
     }
@@ -265,6 +266,11 @@ function validate(s: Snapshot) {
           new Set(region.signals).size !== region.signals.length)
         throw Error('서비스 조사 영역의 위치·단서가 잘못되었습니다.');
       const {basis,signals,targets}=region;
+      if (signals.includes('hexColorInput') && (signals.length !== 1 || region.count !== 1 ||
+          targets?.length !== 1 || !s.inputProbes?.[region.screen ?? 0]?.checks.some(check =>
+            check.kind === 'hexColorInput' && check.status === 'verified' &&
+            String(check.boxes[0]) === String(region.box) && String(check.boxes[1]) === String(targets[0]))))
+        throw Error('색상 선택과 HEX 입력의 검증 위치가 일치하지 않습니다.');
       if (signals.includes('inputResponse')) {
         const nodes=s.inputProbes?.[region.screen??0]?.effects?.nodes;
         const source=nodes?.find(n=>String(n.box)===String(region.box));
@@ -323,6 +329,9 @@ function validate(s: Snapshot) {
           !Number.isSafeInteger(p.count)||p.count<1)throw Error('컴포넌트 관찰 유형이나 개수가 잘못되었습니다.');
       checkSource(p.screen);
       validateCapture(p);
+      if (p.kind === 'hexColorInput' &&
+          s.inputProbes?.[p.screen ?? 0]?.checks.filter(c => c.kind === p.kind && c.status === 'verified').length !== p.count)
+        throw Error('색상 선택과 HEX 입력을 양방향으로 확인한 기록이 필요합니다.');
     }
   }
   for (const v of s.variants) {
@@ -727,17 +736,14 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
   const ramps = scales
     .map((scale) => {
       const cells = scale.steps.map(({ name, value, observed }, i) => {
-        const match = /^rgba?\((\d+), (\d+), (\d+)(?:, [\d.]+)?\)$/.exec(value);
-        const label = match
-          ? '#' +
-            match
-              .slice(1)
-              .map((c) => Number(c).toString(16).padStart(2, '0'))
-              .join('')
-              .toUpperCase()
-          : value;
-        const swatch = match ? `<i style="background:var(${name})"></i>` : '';
-        return `<div class="stop${observed ? ' measured' : ''}" title="${name} · ${value}"><small>${i + 1} · ${observed ? '실측' : '생성'}</small>${swatch}<code>${label}</code></div>`;
+        const match = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value);
+        const attrs = `class="stop${observed ? ' measured' : ''}" title="${name} · ${value}"`;
+        const step = `<small>${i + 1} · ${observed ? '실측' : '생성'}</small>`;
+        if (!match) return `<div ${attrs}>${step}<code>${value}</code></div>`;
+        const bytes = match.slice(1,4).map(Number);
+        if (match[4] !== undefined) bytes.push(Math.round(255 * Number(match[4])));
+        const label = '#' + bytes.map(byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+        return `<div ${attrs}>${step}<i style="background:var(${name})"></i><code>${label}</code></div>`;
       });
       return `<section class="ramp" id="scale-${scale.name}" tabindex="-1"><h3>${scale.title}</h3><div class="steps">${cells.join('')}</div></section>`;
     })
