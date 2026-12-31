@@ -1,0 +1,13 @@
+{
+  "name": "hwamyeon-gyeol",
+  "description": "화면결 디자인 시스템 역설계 플러그인",
+  "owner": { "name": "SimYunSup" },
+  "plugins": [
+    {
+      "name": "gyol",
+      "description": "웹 화면의 조작과 결과를 확인하고 재사용할 컴포넌트를 제안합니다.",
+      "source": "./",
+      "strict": false
+    }
+  ]
+}

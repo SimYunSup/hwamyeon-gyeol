@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gyol",
+  "version": "2.18.0",
+  "description": "화면결 · 공개 웹 화면의 입력과 결과를 직접 대조해 사용 근거, 동작하는 컴포넌트와 재사용 범위를 제안합니다.",
+  "homepage": "https://gyol.ethansup.net/",
+  "repository": "https://github.com/SimYunSup/hwamyeon-gyeol",
+  "license": "Apache-2.0",
+  "keywords": ["design-system", "components", "interaction", "design-change"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "화면결 · Gyol",
+        "shortDescription": "웹 화면에서 실제로 함께 바뀌는 부분을 확인하고 컴포넌트로 제안합니다.",
+        "category": "Design",
+        "defaultPrompt": [
+          "이 URL에서 입력과 결과가 어떻게 연결되는지 확인하고, 직접 편집할 수 있는 보드로 보여 줘.",
+          "이 서비스의 기존 컴포넌트를 조사해서 재사용할 부분과 화면에 남길 규칙을 구분해 줘."
+        ]
+      }
+    }
+  }
+}
