@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>컴포넌트 검토 · 화면결</title>
+  <!-- brand-style -->
+  <style>
+    :root { --ink:#192533; --quiet:#516173; --blue:#165da3; --line:#d8e0e9; --pale:#edf5ff; --paper:#f5f7fa }
+    * { box-sizing:border-box }
+    [hidden] { display:none !important }
+    body { margin:0; color:var(--ink); font:16px/1.55 var(--font-ui); background:#fff; letter-spacing:-.025em; overflow-wrap:anywhere; word-break:keep-all }
+    h1,h2,p,fieldset,legend { margin:0; padding:0; border:0 }
+    h1,h2 { font-family:var(--font-heading); letter-spacing:-.045em }
+    h1 { font-size:clamp(25px,3vw,32px); line-height:1.25 }
+    h2 { font-size:20px }
+    button,select,textarea { color:inherit; font:inherit; letter-spacing:inherit }
+    button,select { cursor:pointer; font-weight:650; min-height:40px; background:white; border:1px solid #8493a5; border-radius:8px; padding:7px 15px }
+    button:hover:enabled { color:var(--blue); background:var(--pale) }
+    button:disabled { cursor:default; color:#657382; opacity:.6 }
+    :focus-visible,.vote:has(:focus-visible) { outline:3px solid var(--blue); outline-offset:3px }
+    .skip:not(:focus) { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+    .skip:focus { display:block; margin:10px; width:fit-content }
+    .row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+    header { border-bottom:1px solid var(--line) }
+    header>div,.layout { margin:auto; width:min(1160px,92%) }
+    header>div { min-height:74px; padding-block:10px }
+    .brand { display:flex; align-items:center; gap:20px }
+    .brand small { color:var(--quiet); font-size:16px; border-left:1px solid var(--line); padding-left:20px }
+    #showRecords { font-size:15px; border-color:#a7b2bf }
+    .layout { display:grid; grid-template-columns:245px minmax(0,1fr); gap:clamp(32px,5vw,76px); padding:36px 0 64px }
+    aside { border-right:1px solid var(--line); padding-right:24px }
+    aside h2 { font:700 16px/1.4 var(--font-ui) }
+    #progress { font-variant-numeric:tabular-nums; color:var(--blue); font-size:15px; font-weight:700 }
+    progress { display:block; width:100%; height:6px; margin:12px 0 19px; border:none; background:var(--paper); border-radius:4px; accent-color:var(--blue) }
+    progress::-webkit-progress-bar { background:var(--paper); border-radius:4px }
+    progress::-webkit-progress-value { background:var(--blue); border-radius:4px }
+    #list { display:grid; gap:3px }
+    #list button { display:flex; text-align:left; align-items:center; gap:11px; min-height:43px; width:100%; font-size:15px; padding:9px 10px; font-weight:550; border:none }
+    #list button[aria-current] { background:var(--pale); color:#104e90; font-weight:750; box-shadow:inset 3px 0 var(--blue) }
+    #list button>span:first-child { font:500 13px/1.5 ui-monospace,monospace; color:#5d6d7d; letter-spacing:0 }
+    #list small { margin-left:auto; font-size:12px; font-weight:650; color:#516173 }
+    [data-verdict=change] small { color:#9e411c !important }
+    [data-verdict=keep] small { color:#126749 !important }
+    #picker { display:none; width:100% }
+    main { min-width:0; max-width:820px }
+    main:focus { outline:none }
+    .title { display:flex; align-items:baseline; gap:8px 13px; flex-wrap:wrap }
+    #identity { font:14px/1.5 ui-monospace,monospace; letter-spacing:0; color:var(--quiet) }
+    #restart, #resetVote { font-size:14px; padding:6px 10px; min-height:34px; border:0; color:var(--blue) }
+    #instructions { margin-top:10px; color:var(--quiet) }
+    #sample { margin:20px 0 26px; border:1px solid #cfdae7; border-radius:14px; background:var(--paper); padding:clamp(8px,2vw,22px); min-width:0 }
+    iframe { display:block; width:100%; border:0; min-height:148px; height:180px; background:transparent }
+    fieldset { min-width:0 }
+    legend { font-size:20px; font-weight:750; line-height:1.45; letter-spacing:-.04em }
+    .votes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:14px 0 16px }
+    .vote { display:flex; align-items:center; justify-content:center; gap:9px; padding:11px 6px; min-height:48px; border:1px solid #78899c; border-radius:9px; cursor:pointer; font-weight:650 }
+    .vote:hover { background:var(--paper) }
+    .vote:has(:checked) { background:var(--pale); border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue); color:#0f4c8b }
+    .vote input { margin:0; width:17px; height:17px; flex:none; accent-color:var(--blue) }
+    .vote input:focus-visible { outline:none }
+    .caption { font-size:14px; font-weight:650 }
+    .caption small { font-weight:400; font-size:14px; color:var(--quiet) }
+    textarea { display:block; background:white; width:100%; padding:12px 14px; margin-top:7px; line-height:1.5; border-radius:9px; border:1px solid #78899c; resize:vertical; min-height:80px }
+    textarea::placeholder { color:#647385 }
+    #saved,#hint,.explain { color:var(--quiet); font-size:14px }
+    #saved { min-height:22px; margin:7px 0 }
+    #saved[data-error] { color:#a32c27; font-weight:650 }
+    #previousVote { padding:12px 16px; margin-bottom:18px; background:#fff7e7; border-left:3px solid #a76604; font-size:15px; white-space:pre-wrap; color:#673c11 }
+    footer { margin-top:10px; border-top:1px solid var(--line); padding-top:17px }
+    #next { background:var(--blue); color:white; border-color:var(--blue); min-width:104px }
+    #next:hover { background:#11477d }
+    #hint { margin-top:16px }
+    #hint strong { color:#274568 }
+    dialog { width:min(620px,94vw); max-height:88dvh; padding:22px; border:0; border-radius:15px; color:inherit; overflow:auto }
+    dialog::backdrop { background:#10233775 }
+    dialog .explain { margin:10px 0 18px }
+    #records { list-style:none; margin:0; padding:0 }
+    #records li { display:grid; gap:6px; border-top:1px solid var(--line); padding:14px 0 }
+    #records button { text-align:left; padding:6px; border:0; color:var(--blue) }
+    #records small { color:var(--quiet) }
+    #records p { white-space:pre-wrap }
+    @media(max-width:820px) {
+      header>div { min-height:62px }
+      .layout { display:block; padding-top:20px }
+      aside { border:0; padding:0; margin-bottom:22px }
+      #list { display:none }
+      #picker { display:block; font-size:16px }
+      progress { margin:8px 0 12px; height:4px }
+      .brand small { display:none }
+      #instructions { font-size:15px }
+      #sample { margin:16px 0 20px }
+      legend { font-size:18px }
+      .votes { gap:6px }
+      .vote { font-size:15px; gap:6px }
+    }
+    @media(max-width:400px) { .vote { gap:4px; font-size:14px } .vote input {width:15px;height:15px} #identity {display:none} }
+    @media(max-width:350px) { .vote { flex-direction:column; padding:7px 2px; font-size:14px } }
+  </style>
+</head>
+<body>
+  <a href="#review" class="skip">검토할 컴포넌트로 건너뛰기</a>
+  <header><div class="row"><div class="brand"><span class="wordmark"><!-- wordmark --></span><small>컴포넌트 검토</small></div>
+    <button id="showRecords" aria-haspopup="dialog">내 판단 보기</button></div></header>
+  <div class="layout">
+    <aside aria-labelledby="listTitle">
+      <div class="row"><h2 id="listTitle">검토 목록</h2><span id="progress"></span></div>
+      <progress aria-label="판단한 컴포넌트 수" value="0"></progress>
+      <nav id="list" aria-label="검토할 컴포넌트"></nav>
+      <select id="picker" aria-label="검토할 컴포넌트"></select>
+    </aside>
+    <main id="review" tabindex="-1">
+      <div class="row"><div class="title"><h1 tabindex="-1" id="task"></h1><code id="identity"></code></div><button id="restart">예시 다시 시작</button></div>
+      <p id="instructions"></p>
+      <div id="sample"><iframe title="컴포넌트 조작 예시"></iframe></div>
+      <div id="previousVote" hidden></div>
+      <fieldset><legend id="question"></legend>
+        <div class="votes">
+          <label class="vote"><input type="radio" name="verdict" value="keep">이대로 유지</label>
+          <label class="vote"><input type="radio" name="verdict" value="change">수정 필요</label>
+          <label class="vote"><input type="radio" name="verdict" value="hold">판단 보류</label>
+        </div>
+      </fieldset>
+      <div class="row"><label for="note" class="caption">메모 <small>선택</small></label><button id="resetVote" hidden>선택 해제</button></div>
+      <textarea id="note" rows="2" maxlength="2000" placeholder="어느 부분을 어떻게 바꾸거나 유지할까요?" aria-describedby="hint"></textarea>
+      <p id="saved" role="status"></p>
+      <footer class="row"><button id="back">이전</button><button id="next">다음</button></footer>
+      <p id="hint">판단과 메모는 이 브라우저에만 저장돼요. 검토를 마치면 채팅에 <strong>“화면결 판단 읽어”</strong>라고 알려 주세요. 자동 전송하지 않아요.</p>
+    </main>
+  </div>
+  <dialog aria-labelledby="recordsTitle"><div class="row"><h2 id="recordsTitle">내 판단</h2><form method="dialog"><button>닫기</button></form></div>
+    <p class="explain">채팅에 “화면결 판단 읽어”라고 말할 때 이 브라우저의 기록을 확인합니다. 이전 버전의 판단은 새 버전에 적용하지 않아요.</p>
+    <p id="empty">아직 남긴 판단이나 메모가 없습니다.</p><ul id="records"></ul>
+  </dialog>
+  <!-- lab-script -->
+</body>
+</html>

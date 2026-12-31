@@ -13,6 +13,8 @@ import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eva
 import { discoveryReport } from './discovery-report.ts';
 import { componentInventory } from '../screen/screen-inventory.ts';
 import { researchFor } from '../screen/ux-research.ts';
+import { serveComponentLab } from './component-lab.ts';
+import { runComponentCheck } from './component-run.ts';
 
 const usage = `hwamyeon-gyeol review [SNAPSHOT.json | --url URL] [--out DIR] [--static | --port PORT --no-open] [--hide-ads]
   --url URL: 시작 주소부터 같은 출처의 공개 화면을 따라갑니다. 여러 시작 주소를 지정할 수 있습니다.
@@ -27,6 +29,10 @@ const usage = `hwamyeon-gyeol review [SNAPSHOT.json | --url URL] [--out DIR] [--
   --static: 서버 대신 DIR에 정적 보드와 디자인 시스템을 생성합니다. 입력 반응은 자동으로 설계안에 연결합니다.
   --evidence-dir DIR: 저장된 관찰의 동작 기록이 참조하는 PNG를 해당 폴더에서만 읽어 로컬 보드에 표시합니다.
   로컬 웹 검토를 시작합니다. 파일을 생략하면 브라우저에서 관찰 JSON을 선택합니다.
+hwamyeon-gyeol review --components [--port PORT]
+  컴포넌트를 직접 조작하고 판단과 메모를 현재 브라우저에만 저장합니다. 기본 주소는 http://127.0.0.1:43812 입니다.
+hwamyeon-gyeol review --components --check ID --out DIR [--against CHECK.json] [--baseline RUN.json]
+  검토 화면과 같은 예제를 독립 실행합니다. 브라우저의 사용자 판단은 읽지 않습니다. 매번 새 폴더를 지정하세요.
 hwamyeon-gyeol review --examples [--out DIR]
   --examples: 로컬 예제 6쌍과 고장 낸 대조군을 실행하고 동작과 판정 근거를 DIR/behavior.html에 저장합니다.
 hwamyeon-gyeol review SNAPSHOT.json discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
@@ -77,6 +83,9 @@ export async function reviewCommand(argv: string[]) {
       image: { type: 'string', multiple: true },
       against: { type: 'string' },
       examples: { type: 'boolean' },
+      components: { type: 'boolean' },
+      check: { type: 'string' },
+      baseline: { type: 'string' },
       'evidence-dir': { type:'string' },
       channel: { type: 'string' },
       labels: { type: 'boolean' },
@@ -93,6 +102,25 @@ export async function reviewCommand(argv: string[]) {
     return;
   }
   const [path, command, ...args] = positionals;
+  if (values.components) {
+    const run = values.check !== undefined;
+    const allowed = run ? ['components','check','against','baseline','out'] : ['components','port'];
+    if (positionals.length || Object.keys(values).some(key => !allowed.includes(key))) throw Error(usage);
+    if (run) {
+      if (!values.check?.trim() || !values.out?.trim() || values.against?.trim() === '' || values.baseline?.trim() === '')
+        throw Error('컴포넌트 ID와 새 결과 폴더를 지정하세요.');
+      return runComponentCheck(values.check, values.out, values.against, values.baseline);
+    }
+    const port = Number(values.port ?? 43812);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('포트 범위: 0~65535');
+    const lab = serveComponentLab(port).on('error', fail);
+    lab.once('listening', () => {
+      const address = lab.address();
+      if (address && typeof address !== 'string') console.log(`컴포넌트 검토: http://127.0.0.1:${address.port}/`);
+    });
+    return;
+  }
+  if (values.check !== undefined || values.baseline !== undefined) throw Error(usage);
   if (values.examples) {
     if (positionals.length || Object.keys(values).some(key => !['examples', 'out'].includes(key)) ||
         (values.out !== undefined && !values.out.trim())) throw Error('review --examples [--out DIR]는 로컬 예제만 실행합니다.');

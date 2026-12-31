@@ -188,7 +188,7 @@ function mountExample(root:HTMLElement, kind:string, kit:Kit, example:ChoiceExam
 }
 
 // The executable code comes only from this module and the bundled system, never from captured markup.
-export function componentLibrary(families:ComponentFamily[], choices:typeof choiceExamples=choiceExamples, designs:InputDesign[]=[]) {
+export function componentLibrary(families:readonly Pick<ComponentFamily,'kind'>[], choices:typeof choiceExamples=choiceExamples, designs:InputDesign[]=[]) {
   const available = new Set(families.map(f=>f.kind));
   const compositions = Object.fromEntries(designs.map(d => [d.id, compositionExample(d)]));
   const proposals = designs.map(d => compositionTemplate(d, compositions[d.id])).join('');

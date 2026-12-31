@@ -73,7 +73,7 @@ test('생성한 미리보기의 기본·오류·선택 상태와 내려받은 �
   // Mount the same templates and standalone runtime used in the offline board.
   const kinds = ['dimensionInput', 'sliderInput', 'hexColorInput', 'statusBanner', 'cardCheckbox', 'cardRadio',
     'checkbox', 'radio', 'input', 'textarea', 'select', 'toggle', 'tabs', 'summary', 'dialog', 'CardLink', 'link', 'card', 'badge', 'button'];
-  const library = componentLibrary(kinds.map(kind => ({ kind, category: '데이터 입력', name: kind, examples: [] })));
+  const library = componentLibrary(kinds.map(kind => ({kind})));
   const page = await open(t, `<!doctype html><html lang="ko"><title>컴포넌트 예시</title><style>${library.styles}</style>
     <main>${library.templates}<div id="componentEvidence" tabindex="-1">사용 근거</div></main>
     <script>const mount = ${library.runtime};

@@ -157,6 +157,25 @@ npm run gyol -- review --screen 목록=list.json --screen 상세=detail.json --s
 
 `probe`는 주소별 하위 폴더에 정적 보드를 만듭니다. 캡처와 문구가 들어가는 `out/`은 로컬에 보관하세요. 검토 결과를 다른 원본에 적용하지 마세요.
 
+<a id="component-loop"></a>
+## 컴포넌트 검토와 재검증
+
+`npm run gyol -- review --components`로 [검토 웹](http://127.0.0.1:43812/)을 엽니다. 판단과 메모는 예시 입력값이나 원본 화면과 별개로 이 주소의 `localStorage`에만 저장합니다. 다른 프로필·브라우저·포트 또는 `localhost`는 같은 저장소가 아닙니다. 창을 닫아도 일반 브라우저에서는 기록이 남지만 사이트 데이터를 지우면 사라집니다.
+
+**내 판단 보기**에서 확인한 뒤 채팅에 “화면결 판단 읽어”라고 요청하세요. 요청하기 전에는 전송하거나 수집하지 않습니다. 수정된 버전에는 이전 판단을 참고용으로만 표시합니다. ‘유지’는 해당 예시에 대한 의견이지 공용화나 배포 승인이 아닙니다.
+
+에이전트가 동작을 재현하려면 다음과 같이 실행합니다. 사용자 판단은 이 명령의 입력이 아닙니다.
+
+```sh
+npm run -s gyol -- review --components --check unitInputs --out out/first
+npm run -s gyol -- review --components --check unitInputs --against out/first/check.json --baseline out/first/run.json --out out/second
+```
+
+- `check.json`은 시험할 조작과 기대 결과, `run.json`은 실제 관찰값과 장면입니다. `preview.html`은 동작하는 해당 예시, `index.html`은 단계별 비교입니다. 매번 새 경로를 사용하세요. 시험값과 화면이 기록되므로 비식별 예시만 쓰세요.
+- 사용자 의견을 새 조건으로 바꿀 때는 `check.json`의 `change` 사례와 바꾸면 안 되는 `guard` 사례를 각각 작성합니다. `target`은 역할과 화면에 표시된 접근 가능한 이름, `press`에서 대상을 생략하면 현재 초점입니다. 예측한 코드 모양이 아니라 사용자가 받는 결과를 검사합니다.
+- 같은 검토 조건일 때만 `--baseline`으로 비교합니다. 종료 0은 자동 일치, 1은 자동 불일치, 2는 실행 무효 또는 입력 오류입니다. 새 기준을 도입한 경우 변경 전부터 같은 기준으로 다시 실행하세요.
+- [Anthropic의 독립 평가와 대조 사례](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), [OpenAI의 실행 기록→사용자 피드백→회귀 검사](https://developers.openai.com/cookbook/examples/agents_sdk/agent_improvement/guides/agent_improvement_loop/readme)를 적용합니다. 화면의 이해도와 선호는 사람이 판단합니다.
+
 <a id="actions"></a>
 **컴포넌트**에서 미리보기·사용 코드·Props를 확인합니다. **원본 표본**에서 글자, 그림, 여백 중 실제로 누를 수 있는 위치를 대조합니다. 클릭 가능한 위치를 찾은 것과 동작을 확인한 것은 다릅니다. **UX 근거**에서는 화면에 해당하는 연구와 검토 질문을 봅니다.
 
