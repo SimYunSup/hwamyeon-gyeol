@@ -5,6 +5,8 @@ export { dimensionInput, sliderInput } from './number-inputs.ts';
 export type { DimensionInputProps, SliderInputProps } from './number-inputs.ts';
 export { inputComposition } from './input-composition.ts';
 export type { InputComposition, InputCompositionProps } from './input-composition.ts';
+export { unitInputs } from './unit-inputs.ts';
+export type { UnitInputDefinition, UnitInputProps } from './unit-inputs.ts';
 
 export type ButtonVariant = 'primary' | 'outline' | 'soft' | 'ghost' | 'danger';
 export const buttonSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;

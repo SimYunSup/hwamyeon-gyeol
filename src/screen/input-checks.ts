@@ -1,4 +1,5 @@
 import type { Box } from './observe-screen.ts';
+import type { UnitStudy } from './unit-rules.ts';
 
 export type InputCheck = {
   kind: 'sliderInput' | 'dimensionInput';
@@ -28,6 +29,7 @@ export type RestoreIssue = keyof typeof restoreIssues;
 // two independently observed edges, never an inferred inverse.
 export type InputEffects = {
   attempted: number;
+  units?: UnitStudy[];
   nodes: {
     box: Box;
     kind: 'number' | 'slider' | 'output' | 'code' | 'preview';

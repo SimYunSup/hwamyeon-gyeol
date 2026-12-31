@@ -201,11 +201,13 @@ test('주소만으로 서로 다른 척도와 공통 결과의 방향을 구분�
   const [design]=system.inputDesigns;
   assert.deepEqual(design.definition.fields.map((f:{targets:string[]})=>f.targets),[['input2','output3'],['input1','output3']]);
   assert.equal(design.replay.status,'match');
+  assert.equal(design.replay.functional.status,'unverified');
   assert.deepEqual(design.replay.steps.filter((s:{phase:string})=>s.phase==='return').map((s:{changed:number[]})=>s.changed),[[1,2],[0,2]]);
   assert.deepEqual(design.state,{editable:['input1','input2'],readOnly:[]});
   assert.deepEqual(JSON.parse(await readFile(join(dir,'1/inventory.json'),'utf8')).inputDesigns,system.inputDesigns);
   assert.doesNotMatch(JSON.stringify(design),/40\\.25|80\\.5|120\\.75/);
   await page.getByRole('link',{name:/LinkedInputs 설계안/}).click();
+  assert.match(await page.locator('#componentSheet .composition-function').innerText(),/계산 기능 · 미검증/);
   const playback=page.locator('#componentSheet .composition-replay');
   await playback.locator('summary').click();
   assert.match(await playback.innerText(),/일치 · 10단계.*기록 2번, 3번 → 실행 2번, 3번.*직접 복원/s);

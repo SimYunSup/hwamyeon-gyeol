@@ -3,6 +3,7 @@ import type { Box } from './observe-screen.ts';
 import { action, interactionFailure, reachable } from './input-gesture.ts';
 import { maxEffectSources, maxEffectNodes, type InputEffects, type PreviewProperty, type RestoreIssue } from './input-checks.ts';
 import { generatedOutputs, type GeneratedOutput } from './generated-effects.ts';
+import { probeUnits } from './unit-probe.ts';
 
 type ResponseTarget = {id:number; properties?:PreviewProperty[]};
 type EffectField = {
@@ -234,9 +235,66 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
     if (!issues.size) issues.add('unstable');
     return [...issues];
   }
+  const unitNumeric=/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/;
+  function unitCandidates(ids:number[]) {
+    return ids.map(id=>{
+      const field=fields[id],el=field.el;
+      if (field.kind!=='number' || !(el instanceof HTMLInputElement) || el.type!=='number' ||
+          !visible(el) || el.matches(':disabled,[readonly],[aria-readonly=true]')) return null;
+      const labels=[
+        ...(el.labels ? Array.from(el.labels, label=>label.textContent?.trim()??'') : []),
+        el.getAttribute('aria-label')??'',
+        ...((el.getAttribute('aria-labelledby')??'').split(/\s+/).filter(Boolean).map(ref=>
+          (el.getRootNode() as Document|ShadowRoot).getElementById(ref)?.textContent?.trim()??'')),
+        el.getAttribute('placeholder')??'',
+      ].filter(Boolean);
+      if (labels.some(label=>sensitive.test(label))) return null;
+      const metadata:{min?:number;max?:number;step?:number|'any'}={};
+      for (const key of ['min','max','step'] as const) {
+        const raw=el.getAttribute(key);
+        if (raw===null) continue;
+        if (key==='step' && raw==='any') metadata.step='any';
+        else {
+          const value=Number(raw);
+          if (!raw.trim() || !Number.isFinite(value) || key==='step' && value<=0) return null;
+          if (key==='min') metadata.min=value;
+          else if (key==='max') metadata.max=value;
+          else metadata.step=value;
+        }
+      }
+      return {index:field.index,labels,...metadata};
+    });
+  }
+  function unitArm() { trusted=false; }
+  function unitInitial(id:number) { return fields[id].initial; }
+  async function unitRead(id:number,group:number[],input:number,clear=false) {
+    const deadline=performance.now()+700;
+    let previous:string[]|undefined,stable=0,values:string[]=[];
+    do {
+      await new Promise<number>(requestAnimationFrame);
+      values=fields.map(reading);
+      if (previous && values.every((value,i)=>value===previous![i])) stable++;
+      else stable=0;
+      previous=values;
+      if (stable>=8 && (clear ? group.every(i=>values[i]==='') :
+          values[id]===String(input) && group.every(i=>unitNumeric.test(values[i])))) break;
+    } while (performance.now()<deadline);
+    if (!trusted || stable<8) return {status:'insufficient' as const};
+    if (fields.some(f=>!visible(f.el)) || [...guards].some(([el,value])=>!visible(el)||read(el)!==value))
+      return {status:'mismatch' as const};
+    const included=new Set(group);
+    if (values.some((value,i)=>!included.has(i) && value!==fields[i].initial)) return {status:'mismatch' as const};
+    if (clear) return {status:group.every(i=>values[i]==='')?'ok' as const:'mismatch' as const};
+    if (values[id]!==String(input) || group.some(i=>!unitNumeric.test(values[i])))
+      return {status:'mismatch' as const};
+    return {status:'ok' as const,outputs:group.map(i=>values[i])};
+  }
   return {plan:{sources,limited,nodes:fields.map(({box,kind})=>({box,kind}))},begin,stop,observe,unresolved,
-    hitThumb,dirty:(id:number)=>reading(fields[id])!==fields[id].initial};
+    hitThumb,dirty:(id:number)=>reading(fields[id])!==fields[id].initial,
+    unitCandidates,unitArm,unitInitial,unitRead};
 }
+
+export type UnitObserver = ReturnType<typeof watchEffects>;
 
 /** Measure directions, not component types. A → B never implies B → A. */
 export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box[]):Promise<InputEffects|undefined> {
@@ -294,7 +352,7 @@ export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box
       }
       if (effects.notRestored) break;
     }
-    // Persist only participating positions and directed edges, never trial values.
+    // Compact the graph before binding any unit evidence to its positions.
     const used=new Set<number>();
     for (const [source,targets] of links) { used.add(source); for (const target of targets) used.add(target.id); }
     const ids=Array.from(used).sort((a,b)=>a-b);
@@ -306,6 +364,10 @@ export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box
         effects.nodes[source].affects.push(index);
         if (target.properties) (effects.nodes[index].changes??=[]).push({source,properties:target.properties});
       }
+    }
+    if (!effects.limited && !effects.notRestored && effects.nodes.length) {
+      const units=await probeUnits(observer,elements,effects,ids);
+      if (units) effects.units=units;
     }
     return effects;
   } finally {

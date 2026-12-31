@@ -39,7 +39,6 @@ function index(results:Result[]) {
     if (directions && nodes?.every(n=>n.affects.length===nodes.length-1)) messages.push(`입력 ${nodes.length}곳 모두 양방향 연동`);
     else if (directions) messages.push(`입력 반응 ${directions}개 방향`);
     else if (probe?.effects?.attempted && !probe.effects.notRestored) messages.push(`추가 입력 ${probe.effects.attempted}곳에서 반응 미확인`);
-    if (results[i].replay) messages.push(results[i].replay);
     if (probe?.effects?.notRestored) messages.push(`${restoreSummary(probe.effects)} · 검사 중단`);
     else if (probe?.checks.some(c=>c.status==='notRestored')) messages.push('원상복구 실패로 중단');
     if (probe?.effects?.limited || probe?.checks.some(c=>c.status==='limit')) messages.push('일부 한도 초과');
@@ -47,6 +46,7 @@ function index(results:Result[]) {
     return `<article><div><small>${i+1} / ${results.length}</small><h2>${escape(host)}</h2>
       ${route && route!=='/'?`<small>${escape(route)}</small>`:''}
       <p class="${count||directions?'ok':''}">${messages.join(' · ')}</p>
+      ${results[i].replay ? `<p>${results[i].replay}</p>` : ''}
       ${probe?.structural!==undefined?`<small>조작 전 구조 추정 ${probe.structural}곳</small>`:''}</div>
       ${preview?`<a class="preview" href="${path}${topic}"><img src="${preview}" alt="자동 검사 전 원본"></a>`:'<span></span>'}
       ${path?`<div style="display:grid;gap:8px">${designs?.map(d=>`<a class="open" href="${path}#component-${d.id}">${d.title} 설계안 ↗</a>`).join('')??''}

@@ -2,6 +2,7 @@ import type { Box, Snapshot } from './observe-screen.ts';
 import { effectCount, generatedFact, generatedTogether, restoreSummary, type InputCheck, type InputProbe } from './input-checks.ts';
 import { regionImages } from './domain-discovery.ts';
 import { inputDesigns, type InputDesign } from './input-design.ts';
+import { unitLabel } from './unit-rules.ts';
 
 const names = { sliderInput: '슬라이더·숫자 입력', dimensionInput: '너비·높이 입력' } as const;
 const controls = {
@@ -42,6 +43,8 @@ function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:
   const {nodes,attempted,limited,notRestored}=effects;
   const together=generatedTogether(probe);
   const labels={number:'숫자 칸',slider:'슬라이더',output:'결과 표시',code:'CSS 코드',preview:'미리보기'};
+  const studies=effects.units ?? [];
+  const unitNames=new Map(studies.flatMap(study=>study.fields.map(f=>[f.node,unitLabel(f.unit)] as const)));
   const mutual=nodes.length>1 && nodes.every(node=>node.affects.length===nodes.length-1);
   const rows=nodes.map(({box,kind,affects},i)=>{
     const ref=images.get(`${screen+1}:${box}`)?.ref;
@@ -55,7 +58,7 @@ function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:
     }
     return `<div class="effect-node" id="input-effects-${screen}-${i}">
       <div class="effect-original">${ref?`<span data-capture="${ref}"></span>`:`<small>위치 ${box[0]}, ${box[1]}</small>`}</div>
-      <div><b>${i+1}. ${labels[kind]}</b>
+      <div><b>${i+1}. ${unitNames.get(i) ?? labels[kind]}</b>
       ${generation?`<p class="effect-generation">${generation}</p>`:''}
       ${!mutual && both.length?`<p>양방향 확인 · ${both.join(', ')}번</p>`:''}
       ${forward.length?`<p>바꾸면 ${forward.join(', ')}번이 반응</p>`:''}
@@ -65,6 +68,12 @@ function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:
   }).join('');
   return `<section class="input-effects" id="input-effects-${screen}" aria-labelledby="effects-title-${screen}">
     <h3 id="effects-title-${screen}">입력 반응 · ${attempted}곳 조작 · ${effectCount(probe)}개 방향 확인</h3>
+    ${studies.map(study=>{
+      const status=study.status==='confirmed' ? `표준 환산식과 표시 자릿수 확인 · 별도 시험값 ${study.trials.length}개` :
+        study.status==='mismatch' ? '표준 환산과 다름 · 계산 적용 안 함' :
+        study.status==='notRestored' ? '원본 복원 실패 · 단위 검사 중단' : '시험 근거 부족 · 계산 미검증';
+      return `<p>${study.fields.map(f=>f.unit).join(' · ')} — ${status}</p>`;
+    }).join('')}
     ${designs.filter(d=>d.screen===screen).map(d=>`<a class="effect-design" href="#component-${d.id}">${d.title} 설계안 보기 · ${d.label}</a>`).join('')}
     ${together?`<p class="effect-generation">입력 ${together}곳에서 CSS 코드와 미리보기가 함께 바뀌었습니다. 생성된 코드를 따로 실행해 결과를 대조한 것은 아닙니다.</p>`:''}
     ${mutual?`<p><b>입력 ${nodes.length}곳 모두 양방향으로 연결됩니다.</b> 어느 한 곳에 서로 다른 두 값을 넣어도 나머지 ${nodes.length-1}곳이 따라 바뀌었고, 매번 처음 상태로 돌아왔습니다.</p>`:

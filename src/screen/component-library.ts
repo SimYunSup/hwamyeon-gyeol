@@ -203,9 +203,10 @@ export function componentLibrary(families:ComponentFamily[], choices:typeof choi
       tabs:${ds.tabs},toggleSwitch:${ds.toggleSwitch},card:${ds.card},cardLink:${ds.cardLink},badge:${ds.badge}};
     const examples=${JSON.stringify(choices).replaceAll('<','\\u003c')};
     ${designs.length ? `const compositions=${JSON.stringify(compositions).replaceAll('<','\\u003c')};
-    const mountComposition=${mountComposition}, compose=${ds.inputComposition}, result=${exampleResult};` : ''}
+    const mountComposition=${mountComposition}, compose=${ds.inputComposition}, result=${exampleResult},
+      convert=${designs.some(d => d.conversion) ? ds.unitInputs : 'null'};` : ''}
     return (root,kind)=>{
-      ${designs.length ? 'if (Object.hasOwn(compositions,kind)) return mountComposition(root,compositions[kind],compose,result);' : ''}
+      ${designs.length ? 'if (Object.hasOwn(compositions,kind)) return mountComposition(root,compositions[kind],compose,result,convert);' : ''}
       return (${mountExample})(root,kind,kit,examples[kind],${mountChoicePreview},${choiceCode});
     };
   })()`;

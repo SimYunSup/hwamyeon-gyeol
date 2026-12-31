@@ -1,4 +1,6 @@
 import type { InputComposition } from '../../system/input-composition.ts';
+import type { UnitInputDefinition } from '../../system/unit-inputs.ts';
+import { unitDefinition } from './unit-rules.ts';
 import type { ComponentContract } from './component-contract.ts';
 import { previewProperties, type InputEffects, type PreviewProperty } from './input-checks.ts';
 import type { Snapshot } from './observe-screen.ts';
@@ -14,18 +16,33 @@ export interface ReplayStep {
   issue?: string;
 }
 
+export interface FunctionalReplay {
+  status: 'match' | 'mismatch' | 'unverified' | 'invalid';
+  passed: number;
+  total: number;
+  issue?: string;
+  first?: {source: number; target: number; input: string; expected: string; actual: string};
+}
+
 export interface DesignReplay {
   status: 'match' | 'partial' | 'mismatch' | 'invalid';
   issue?: string;
   steps: ReplayStep[];
+  functional: FunctionalReplay;
 }
 
 export function replaySummary(designs: InputDesign[]) {
   if (!designs.length) return '';
   const counts = {match:0, partial:0, mismatch:0, invalid:0};
-  for (const {replay} of designs) counts[replay?.status ?? 'invalid']++;
-  return [`동작 대조 ${counts.match}/${designs.length} 일치`, counts.partial && `부분 일치 ${counts.partial}건`,
-    counts.mismatch && `불일치 ${counts.mismatch}건`, counts.invalid && `실행 무효 ${counts.invalid}건`].filter(Boolean).join(' · ');
+  const functions = {match:0, mismatch:0, unverified:0, invalid:0};
+  for (const {replay} of designs) {
+    counts[replay?.status ?? 'invalid']++;
+    functions[replay?.functional.status ?? 'unverified']++;
+  }
+  return [`입력 관계 ${counts.match}/${designs.length} 일치`, counts.partial && `부분 일치 ${counts.partial}건`,
+    counts.mismatch && `불일치 ${counts.mismatch}건`, counts.invalid && `실행 무효 ${counts.invalid}건`,
+    `계산 기능 ${functions.match}/${designs.length} 일치`, functions.unverified && `미검증 ${functions.unverified}건`,
+    functions.mismatch && `계산 불일치 ${functions.mismatch}건`, functions.invalid && `기능 검사 무효 ${functions.invalid}건`].filter(Boolean).join(' · ');
 }
 
 export interface InputDesign extends Omit<ComponentContract, 'code'> {
@@ -34,6 +51,7 @@ export interface InputDesign extends Omit<ComponentContract, 'code'> {
   label: string;
   screen: number;
   definition: InputComposition;
+  conversion?: UnitInputDefinition;
   // Screen-local indexes into inputProbes[screen].effects.nodes and .checks.
   evidence: { id: string; node: number; check?: number }[];
   changes: { source: string; target: string; properties: PreviewProperty[] }[];
@@ -138,6 +156,26 @@ export function inputDesigns(snapshot: Snapshot): InputDesign[] {
       occurrences.set(base, ordinal);
       const id = ordinal === 1 ? base : base + ordinal;
       const title = id[0].toUpperCase() + id.slice(1);
+      const study = probe.effects.units?.find(s => s.fields[0].node === group[0]);
+      if (study?.status === 'confirmed') {
+        const conversion = unitDefinition(study);
+        const inputs = fields.map((field, i) => {
+          const {label, min, max, step} = conversion.fields[i];
+          return {...field, label, min, max, step: typeof step === 'number' ? step : undefined};
+        });
+        const label = `${study.fields.map(f => f.unit).join(' · ')} 단위 변환`;
+        designs.push({
+          id, title, label, screen, definition: {fields: inputs, outputs}, conversion, evidence, changes, state,
+          signature: `${id}(props?) → { element, reset }`,
+          props: [
+            ['label', 'string', '단위 변환', '단위 변환 그룹의 접근 가능한 이름'],
+            ['onChange', '(source, values) => void', '없음', '편집한 입력 ID와 단위별 숫자입니다. 모두 지우면 각 값은 null입니다.'],
+          ],
+          reason: '각 칸에서 다른 단위로 직접 환산합니다. 반올림된 중간값으로 다음 칸을 계산하지 않습니다.',
+          boundary: '표준 환산식과 표시 자릿수를 원본의 별도 시험값으로 확인했습니다. 입력을 비우거나 초기화하면 모든 칸이 비워집니다.',
+        });
+        continue;
+      }
       const properties = [...new Set(changes.flatMap((c) => c.properties.map((p) => previewProperties[p])))];
       const label = together
         ? `${properties.join('·')} 편집과 코드`

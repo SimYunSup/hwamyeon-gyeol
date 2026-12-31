@@ -1,3 +1,11 @@
+.composition-function {margin:0 0 10px;padding:11px 14px;border:1px solid #d5dee7;border-radius:9px;background:#f8fafc;line-height:1.65;font-size:14px;overflow-wrap:anywhere}
+.composition-function[data-status=match] {border-color:#b0d7c8;background:#f3faf7}
+.composition-function[data-status=match]>strong {color:#145d48}
+.composition-function:is([data-status=mismatch],[data-status=invalid])>strong {color:#a04420}
+.composition-function p {margin:3px 0;color:#42566c}
+.composition-function summary {cursor:pointer;color:#18588d;font-weight:650}
+.composition-function ul {padding-left:20px;margin:8px 0}
+.composition-function code {white-space:normal}
 .composition-replay {border:1px solid #cbdbea;border-radius:9px;padding:10px 14px;margin:0 0 16px;background:#f6f9fc;overflow-wrap:anywhere}
 .composition-replay summary {cursor:pointer;color:#175a8d;font-weight:700}
 .composition-replay[data-status=mismatch] summary,.composition-replay strong {color:#a04420}

@@ -5,6 +5,7 @@ import type { DesignReplay, InputDesign, ReplayStep } from '../screen/input-desi
 import type { InputEffects, PreviewProperty } from '../screen/input-checks.ts';
 import type { Snapshot } from '../screen/observe-screen.ts';
 import { launchIssue, launchReplay, replayPage } from './behavior-browser.ts';
+import { replayUnits } from './unit-replay.ts';
 
 // Values, CSS and pixels stay in this isolated browser. Report only positions
 // and property names, independently of the targets claimed by the exporter.
@@ -86,8 +87,23 @@ function sameMembers<T>(a: readonly T[], b: readonly T[]) {
   return a.length === b.length && a.every(item => b.includes(item));
 }
 
-/** A direct return must work before reset() gets a chance to hide stale state. */
 export async function replayDesign(page: Page, design: InputDesign, effects: InputEffects): Promise<DesignReplay> {
+  const study = effects.units?.find(s => s.fields[0].node === design.evidence[0].node);
+  if (study?.status === 'confirmed') return replayUnits(page, design, study);
+  const replay = await replayProjection(page, design, effects);
+  const issue = study?.status === 'mismatch' ? '원본 응답이 표준 단위 환산이나 표시 규칙과 달라 계산을 적용하지 않았습니다.'
+    : study?.status === 'notRestored' ? '원본 값을 복원하지 못해 단위 검사를 중단했습니다.'
+    : study?.status === 'insufficient' ? '단위와 범위 안에서 환산을 확인할 독립 시험값이 부족합니다.'
+    : '검증된 단위와 계산 규칙이 없어 예시 값으로 연결만 대조합니다.';
+  if (study?.status === 'notRestored' && replay.status === 'match') {
+    replay.status = 'partial';
+    replay.issue = issue;
+  }
+  return {...replay, functional: {status: study?.status === 'mismatch' ? 'mismatch' : 'unverified', passed:0, total:0, issue}};
+}
+
+/** A direct return must work before reset() gets a chance to hide stale state. */
+async function replayProjection(page: Page, design: InputDesign, effects: InputEffects): Promise<Omit<DesignReplay,'functional'>> {
   const steps: ReplayStep[] = [];
   try {
     const example = compositionExample(design);
@@ -152,7 +168,8 @@ export async function replayDesigns(snapshot: Snapshot, designs: InputDesign[]) 
   if (!designs.length) return;
   const browser = await launchReplay();
   if (!browser) {
-    for (const design of designs) design.replay = { status: 'invalid', steps: [], issue: launchIssue };
+    for (const design of designs) design.replay = { status: 'invalid', steps: [], issue: launchIssue,
+      functional: {status:'invalid', passed:0, total:0, issue:launchIssue} };
     return;
   }
   try {

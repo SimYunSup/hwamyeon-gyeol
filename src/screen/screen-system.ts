@@ -18,6 +18,7 @@ import { research as studies, researchFor } from './ux-research.ts';
 import { surveyPanel } from './survey-panel.ts';
 import { inputCheckPanel } from './input-check-panel.ts';
 import { inputDesigns, type InputDesign } from './input-design.ts';
+import { validUnitStudies } from './unit-rules.ts';
 import { maxEffectNodes, maxEffectSources, previewProperties, restoreIssues } from './input-checks.ts';
 import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
@@ -204,6 +205,7 @@ function validate(s: Snapshot) {
           }
           if (remaining.size) throw invalid();
         }
+        if (!validUnitStudies(effects)) throw invalid();
       }
       for (const check of probe.checks) {
         if (!check || !['sliderInput','dimensionInput'].includes(check.kind) ||
