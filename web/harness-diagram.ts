@@ -31,7 +31,7 @@ function stage(index:number,compact:boolean){
   const inner=compact?170:194;
   return `<g class="flow-stage" transform="translate(${x} ${y})" color="var(--gyol-${tone})">
     <rect width="${width}" height="${compact?150:352}" rx="14" fill="var(--flow-tint)" stroke="currentColor" stroke-width="1.6"/>
-    <text class="flow-title" x="${width/2}" y="6" stroke="var(--flow-tint)">${index+1}. ${title}</text>
+    <text class="flow-title" x="${width/2}" y="${compact?23:30}">${index+1}. ${title}</text>
     ${node(compact?12:19,compact?34:48,inner,start,false)}
     ${node(compact?220:19,compact?34:192,inner,end,index===4)}
     ${compact?arrow('M182 78H218'):arrow('M116 136V190')}
@@ -47,10 +47,11 @@ const wide=stages.map((_,i)=>stage(i,false)).join('')+
   `<text class="flow-return" x="386" y="364">근거 부족 · 다시 수집</text>
    <text class="flow-return" x="1184" y="364">검증 실패 · 설계 보완</text>`;
 const narrow=stages.map((_,i)=>stage(i,true)).join('')+
-  [0,1,2,3].map(i=>arrow(`M308 ${140+i*192}v18H100v84`)).join('')+
-  arrow('M15 480H8V370H308V334',true)+arrow('M15 864H8V754H308V718',true)+
-  `<text class="flow-return" x="267" y="389">근거 부족 · 다시 수집</text>
-   <text class="flow-return" x="267" y="773">검증 실패 · 설계 보완</text>`;
+  // Keep the outgoing and return arrows on separate tracks beside each heading.
+  [0,1,2,3].map(i=>arrow(`M308 ${140+i*192}v18H84v84`)).join('')+
+  arrow('M116 436V370H348V334',true)+arrow('M116 820V754H348V718',true)+
+  `<text class="flow-return" x="232" y="390">근거 부족 · 다시 수집</text>
+   <text class="flow-return" x="232" y="774">검증 실패 · 설계 보완</text>`;
 
 export const harnessDiagram=`<figure class="workflow">
   <svg role="img" aria-labelledby="flow-heading flow-description" xmlns="http://www.w3.org/2000/svg">

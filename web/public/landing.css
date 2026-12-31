@@ -14,7 +14,7 @@
 .workflow {padding:clamp(26px,3.4vw,48px) 0;border-bottom:1px solid var(--gyol-ink);margin:0 0 clamp(30px,4vw,60px)}
 .workflow>svg {width:100%;display:block;aspect-ratio:1304/389}
 .workflow text {text-anchor:middle;font:700 18px var(--font-ui);letter-spacing:-.025em;fill:var(--gyol-ink)}
-.workflow .flow-title {font:700 19px var(--font-heading);fill:currentColor;paint-order:stroke;stroke-width:12;stroke-linejoin:round}
+.workflow .flow-title {font:700 19px var(--font-heading);fill:currentColor}
 .flow-stage {--flow-tint:color-mix(in srgb,currentColor 6%,var(--gyol-paper))}
 .flow-node rect {stroke:currentColor;stroke-width:1.6;fill:var(--gyol-paper)}
 .flow-node .flow-detail {font-size:16px;font-weight:500;fill:var(--gyol-muted)}
