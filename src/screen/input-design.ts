@@ -2,6 +2,7 @@ import type { InputComposition } from '../../system/input-composition.ts';
 import type { UnitInputDefinition } from '../../system/unit-inputs.ts';
 import { unitDefinition } from './unit-rules.ts';
 import { blocksRecovery, type RecoveryResult } from './unit-recovery.ts';
+import type { Finding } from './task-finding.ts';
 import type { ComponentContract } from './component-contract.ts';
 import { previewProperties, type InputEffects, type PreviewProperty } from './input-checks.ts';
 import type { Snapshot } from './observe-screen.ts';
@@ -31,6 +32,7 @@ export interface DesignReplay {
   steps: ReplayStep[];
   functional: FunctionalReplay;
   recovery?: RecoveryResult;
+  finding?: Finding;
 }
 
 export function replaySummary(designs: InputDesign[]) {
@@ -112,7 +114,8 @@ export function inputDesigns(snapshot: Snapshot): InputDesign[] {
   const designs: InputDesign[] = [];
   const occurrences = new Map<string, number>();
   snapshot.inputProbes?.forEach((probe, screen) => {
-    if (!probe?.effects?.nodes.length) return;
+    // A focused task must not be substituted with an illustrative calculation.
+    if (!probe?.effects?.nodes.length || probe.tasks) return;
     const { nodes, limited, notRestored } = probe.effects;
     const paired = new Map<string, number>();
     probe.checks.forEach((check, i) => {

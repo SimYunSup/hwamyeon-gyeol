@@ -4,6 +4,7 @@ import { probeDimensions } from './dimension-probe.ts';
 import { probeHexColors } from './hex-color-probe.ts';
 import type { InputCheck, InputProbe } from './input-checks.ts';
 import { discoverInputEffects } from './input-effects.ts';
+import { probeSelections } from './selection-study.ts';
 import type { Box, Snapshot } from './observe-screen.ts';
 import { watchSliderInputs } from './slider-observation.ts';
 
@@ -76,10 +77,11 @@ async function probeSliders(page: Page, reserved: Box[]): Promise<InputCheck[]> 
 }
 
 /** Only run inside the offline survey context, after capturing the original. */
-export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputProbe['sample']) {
+export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputProbe['sample'], tasks?:InputProbe['tasks']) {
   const structural=snapshot.domainRegions?.filter(r=>r.signals.includes('sliderInput') || r.signals.includes('dimensionInput')).length??0;
   const result:InputProbe={checks:[],structural};
   if (sample) result.sample=sample;
+  if (tasks) result.tasks=tasks;
   snapshot.inputProbes=[result];
   if (snapshot.surfaceLimits?.[0]) {
     result.skipped='foreground';
@@ -89,10 +91,12 @@ export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputPro
   try {
     const reserved:Box[]=[];
     const stopped=()=>result.checks.some(c=>c.status==='notRestored'||c.status==='limit');
-    result.checks=await probeDimensions(page);
-    if (!stopped()) result.checks.push(...await probeHexColors(page));
-    if (!stopped()) result.checks.push(...await probeSliders(page,reserved));
-    if (!stopped()) {
+    if (!tasks) {
+      result.checks=await probeDimensions(page);
+      if (!stopped()) result.checks.push(...await probeHexColors(page));
+      if (!stopped()) result.checks.push(...await probeSliders(page,reserved));
+    }
+    if (!stopped() && (!tasks || tasks.includes('sum'))) {
       const paired:Box[]=[];
       for (const check of result.checks) {
         // Keep a verified rail available for downstream previews, not its
@@ -102,7 +106,7 @@ export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputPro
           reserved.push(check.boxes[1]);
         } else if (check.kind!=='sliderInput' || check.status!=='independent') reserved.push(...check.boxes);
       }
-      const effects=await discoverInputEffects(page,reserved,paired);
+      const effects=await discoverInputEffects(page,reserved,paired,!!tasks);
       if (effects) {
         result.effects=effects;
         for (const {box,affects} of effects.nodes) {
@@ -112,9 +116,20 @@ export async function probeInputs(page:Page, snapshot:Snapshot, sample?:InputPro
         }
       }
     }
+    if (tasks?.includes('selection') && !result.effects?.notRestored &&
+        !result.effects?.sums?.some(s=>s.status==='notRestored')) {
+      result.selections=await probeSelections(page);
+      for (const study of result.selections) {
+        if (study.status!=='confirmed') continue;
+        const [box,...other]=study.boxes;
+        const targets=[...other,study.countBox];
+        if (study.noticeBox) targets.push(study.noticeBox);
+        (snapshot.domainRegions??=[]).push({box,targets,signals:['choiceResult'],count:study.boxes.length});
+      }
+    }
   } catch (error) {
     if (!interactionFailure(error)) throw error;
-    result.skipped='interrupted';
+    if (!result.effects) result.skipped='interrupted';
   }
   // In active mode a structural candidate is still a discovery hint, not
   // a confirmed composition. Only restored pairs enter the component library.

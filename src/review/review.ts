@@ -6,7 +6,8 @@ import type { Status } from '../screen/screen-review.ts';
 import { retentionFor, type Disposition } from '../screen/screen-evidence.ts';
 import { openReview, serveReview } from './review-server.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
-import { effectCount, generatedTogether, verifiedInputs } from '../screen/input-checks.ts';
+import { effectCount, generatedTogether, probeTasks, verifiedInputs } from '../screen/input-checks.ts';
+import { taskSummary } from '../screen/task-design.ts';
 import { replaySummary } from '../screen/input-design.ts';
 import { generate, readScreen, readScreens } from '../screen/screen-system.ts';
 import { evaluateDiscovery, imageEvidence, snapshotEvidence } from './domain-eval.ts';
@@ -24,6 +25,7 @@ const usage = `hwamyeon-gyeol review [SNAPSHOT.json | --url URL] [--out DIR] [--
   --max-screens N: 방문 한도입니다. 기본 100개 또는 지정 주소 수 중 큰 값입니다. 미방문 경로도 기록합니다.
   --hide-ads: --url 수집 시 명시된 광고 영역을 측정과 캡처에서 제외합니다.
   --probe-inputs: 공개 화면을 격리하고 입력 반응과 복원을 검사합니다. 단위 입력의 환산 결과와 자릿수를 비교하고, 입력 범위나 간격이 있으면 오류와 복구 과정을 기록합니다.
+  --task sum|selection: --url로 지정한 화면에서 숫자 합계나 선택 개수와 안내만 검사합니다. 여러 번 지정할 수 있습니다.
   --screen 이름=FILE: 저장한 관찰 기록을 비교하거나 --url 조사에 별도 상태를 추가합니다.
   --out DIR: 검토 저장 위치입니다. --url과 함께 지정하면 화면 조각을 포함한 screens.json도 보관합니다.
   --static: 서버 대신 DIR에 정적 보드와 디자인 시스템을 생성합니다. 입력 반응은 자동으로 설계안에 연결합니다.
@@ -94,6 +96,7 @@ export async function reviewCommand(argv: string[]) {
       static: { type: 'boolean' },
       'hide-ads': { type: 'boolean' },
       'probe-inputs': { type: 'boolean' },
+      task: { type: 'string', multiple:true },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -152,6 +155,9 @@ export async function reviewCommand(argv: string[]) {
     return;
   }
   if (path && (values.url || values.screen)) throw Error(usage);
+  const tasks=probeTasks(values.task);
+  if (tasks && (!values.url || values.scope==='site' || values.routes!==undefined || values.screen || values['probe-inputs']))
+    throw Error('--task는 --url로 직접 지정한 화면만 검사합니다. --scope site, --routes, --screen, --probe-inputs와 함께 쓸 수 없습니다.');
   if (values['hide-ads'] && !values.url) throw Error('--hide-ads는 --url로 원본을 수집할 때만 사용할 수 있습니다.');
   if (values['probe-inputs'] && !values.url) throw Error('--probe-inputs는 --url로 새 화면을 수집할 때만 사용할 수 있습니다.');
   if (!values.url && [values.routes, values.scope, values.viewport, values['max-screens']].some(v => v !== undefined))
@@ -175,10 +181,10 @@ export async function reviewCommand(argv: string[]) {
         readFileSync(values.routes, 'utf8').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       const status = {captured: '관찰', duplicate: '중복', skipped: '제외', failed: '실패', pending: '미방문'};
       data = await surveyScreens(values.url, {
-        routes, scope: values.scope, states: values.screen?.map(readScreen),
+        routes, scope: tasks ? 'listed' : values.scope, states: values.screen?.map(readScreen),
         maxScreens: values['max-screens'] === undefined ? undefined : Number(values['max-screens']),
         channel: values.channel, labels: values.labels, hideAds: values['hide-ads'], viewport:values.viewport,
-        probeInputs:values['probe-inputs'],
+        probeInputs:!!tasks || values['probe-inputs'], tasks,
         report: ({name, result, reason, structureOnly},limit) => console.log(
           `${status[result]} · ${stripVTControlCharacters(name)}${structureOnly ? ' · 구조만' : ''}${limit ? ` · ${surfaceLabel(limit)}` : ''}${reason ? ` · ${reason}` : ''}`),
       });
@@ -196,9 +202,11 @@ export async function reviewCommand(argv: string[]) {
       }
     }
     if (values.static) {
-      const designs = await generate(data!, values.out!, values['evidence-dir']);
-      console.log(`정적 보드 · ${join(values.out!, 'index.html')} · 자동 설계안 ${designs.length}개` +
-        (designs.length ? ` · ${replaySummary(designs)}` : ''));
+      const {inputDesigns,taskDesigns} = await generate(data!, values.out!, values['evidence-dir']);
+      const checks=data!.inputProbes?.map(p=>p ? taskSummary(p,taskDesigns) : '').filter(Boolean) ?? [];
+      if (inputDesigns.length) checks.unshift(replaySummary(inputDesigns));
+      console.log(`정적 보드 · ${join(values.out!, 'index.html')} · 자동 설계안 ${inputDesigns.length+taskDesigns.length}개` +
+        (checks.length ? ` · ${checks.join(' · ')}` : ''));
     }
     const server = values.static ? undefined :
       serveReview(data, dir, port, !values['no-open'], values['evidence-dir']).on('error', fail);

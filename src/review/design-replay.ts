@@ -6,6 +6,10 @@ import type { InputEffects, PreviewProperty } from '../screen/input-checks.ts';
 import type { Snapshot } from '../screen/observe-screen.ts';
 import { launchIssue, launchReplay, replayPage } from './behavior-browser.ts';
 import { replayUnits } from './unit-replay.ts';
+import type { TaskDesign } from '../screen/task-design.ts';
+import { taskModule } from '../screen/task-module.ts';
+import { taskFinding, unitFinding } from '../screen/task-finding.ts';
+import { replayTask } from './task-replay.ts';
 
 // Values, CSS and pixels stay in this isolated browser. Report only positions
 // and property names, independently of the targets claimed by the exporter.
@@ -89,7 +93,11 @@ function sameMembers<T>(a: readonly T[], b: readonly T[]) {
 
 export async function replayDesign(page: Page, design: InputDesign, effects: InputEffects): Promise<DesignReplay> {
   const study = effects.units?.find(s => s.fields[0].node === design.evidence[0].node);
-  if (study?.status === 'confirmed') return replayUnits(page, design, study);
+  if (study?.status === 'confirmed') {
+    const replay = await replayUnits(page, design, study);
+    if (design.conversion) replay.finding = unitFinding(design, replay);
+    return replay;
+  }
   const replay = await replayProjection(page, design, effects);
   const issue = study?.status === 'mismatch' ? '원본 응답이 표준 단위 환산이나 표시 규칙과 달라 계산을 적용하지 않았습니다.'
     : study?.status === 'notRestored' ? '원본 값을 복원하지 못해 단위 검사를 중단했습니다.'
@@ -164,15 +172,28 @@ async function replayProjection(page: Page, design: InputDesign, effects: InputE
   }
 }
 
-export async function replayDesigns(snapshot: Snapshot, designs: InputDesign[]) {
-  if (!designs.length) return;
+export async function replayDesigns(snapshot: Snapshot, designs: InputDesign[], tasks: TaskDesign[] = []) {
+  if (!designs.length && !tasks.length) return;
   const browser = await launchReplay();
   if (!browser) {
     for (const design of designs) design.replay = { status: 'invalid', steps: [], issue: launchIssue,
       functional: {status:'invalid', passed:0, total:0, issue:launchIssue} };
+    for (const task of tasks) {
+      task.replay = {status:'invalid', frames:[], issue:launchIssue};
+      task.finding = taskFinding(task);
+    }
     return;
   }
   try {
+    for (const task of tasks) {
+      const page = await replayPage(browser, taskModule(task));
+      try {
+        task.replay = await replayTask(page, task);
+        task.finding = taskFinding(task);
+      } finally {
+        await page.close();
+      }
+    }
     for (const design of designs) {
       const page = await replayPage(browser, moduleSource(design));
       try {

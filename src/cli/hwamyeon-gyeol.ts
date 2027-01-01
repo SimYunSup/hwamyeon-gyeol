@@ -26,6 +26,8 @@ const usage = `화면결 · hwamyeon-gyeol <명령> [옵션]
 
   probe URL...   입력을 조작해 컴포넌트 설계안 만들기
   probe --example temperature  외부 사이트 없이 온도 입력 오류와 복구 비교하기
+  probe --example inputs  탐방 준비 예제로 숫자 합계와 준비물 선택 비교하기
+  probe URL --task sum --task selection  지정한 주소에서 합계와 선택 동작만 확인하기
   review [FILE]  사이트 조사 또는 저장한 관찰 검토
   review --components  직접 조작하고 이 브라우저에 판단 남기기
 

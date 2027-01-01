@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gyol",
-  "version": "2.22.0",
+  "version": "2.23.0",
   "author": { "name": "SimYunSup" },
   "description": "화면결 · 공개 웹 화면의 입력과 결과를 직접 대조해 사용 근거, 동작하는 컴포넌트와 재사용 범위를 제안합니다.",
   "homepage": "https://gyol.ethansup.net/",
@@ -16,6 +16,7 @@
         "category": "Design",
         "defaultPrompt": [
           "이 URL에서 값을 잘못 넣었다가 고치면 어떻게 되는지 확인해 줘. 원본과 새 컴포넌트를 같은 순서로 비교해 줘.",
+          "화면결의 탐방 준비 예제로 인원 합계와 준비물 선택을 비교해 줘. 한 항목을 해제했을 때 안내도 바뀌는지 알려 줘.",
           "이 서비스의 기존 컴포넌트를 조사해서 재사용할 부분과 화면에 남길 규칙을 구분해 줘."
         ]
       }

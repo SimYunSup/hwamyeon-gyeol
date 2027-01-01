@@ -5,6 +5,7 @@ import { exampleResult, type ExampleView } from './composition-example.ts';
 import { previewProperties, type PreviewProperty } from './input-checks.ts';
 import { conversionBlocked, type InputDesign } from './input-design.ts';
 import type { RecoveryStatus, UnitFrame } from './unit-recovery.ts';
+import { findingHTML } from './task-finding.ts';
 
 export interface CompositionExample {
   definition: InputDesign['definition'];
@@ -273,6 +274,7 @@ export function compositionTemplate(design: InputDesign, example: CompositionExa
   return `<template data-component="${id}" data-title="${title}" data-screen="${screen}" data-label="${label}">
     <div class="composition-source"><span>확인한 방향만 연결한 화면별 설계안 · 공용 승인 전</span>
       ${blocked ? '환산 검사를 통과하지 못해 미리보기와 내보내기를 보류했습니다.' : `<a download="${id}.js" href="data:text/javascript;charset=utf-8,${encodeURIComponent(source)}">컴포넌트 코드 받기</a>`}</div>
+    ${design.replay?.finding ? findingHTML(design.replay.finding) : ''}
     ${functionDetails(design)}
     ${replayDetails(design)}
     ${recoveryDetails(design)}

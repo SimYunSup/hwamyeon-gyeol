@@ -40,6 +40,28 @@
 .composition-recovery-frame li {display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:2px 0}
 .composition-recovery-frame li strong {font-variant-numeric:tabular-nums;color:#142034}
 .composition-recovery-frame p {font-size:12px;margin:5px 0 0}
+.task-finding,.task-steps {margin:0 0 12px;padding:14px 16px;border:1px solid #c9d8e8;background:#f5f9fd;color:#192d43;border-radius:10px;text-align:left;font-size:15px;line-height:1.6;overflow-wrap:anywhere;word-break:keep-all}
+.task-finding>strong {font-size:17px;color:#124f8e}
+.task-finding[data-outcome=withheld] {background:#fff8ef;border-color:#e8c9a2}
+.task-finding[data-outcome=withheld]>strong,.task-first>strong {color:#8d401a}
+.task-finding dl {margin:10px 0 0;display:grid;grid-template-columns:5em minmax(0,1fr);gap:6px 10px}
+.task-finding dt {font-weight:700}
+.task-finding dd {margin:0;color:#344d67}
+.task-steps {background:#fff}
+.task-steps summary {cursor:pointer;color:#14528b;font-weight:700}
+.task-steps summary:focus-visible,.composition-recovery summary:focus-visible {outline:3px solid #165da3;outline-offset:3px}
+.task-steps ol {list-style:none;padding:0;margin:10px 0 0}
+.task-steps li {border-top:1px solid #d7e0e9;padding:10px 0}
+.task-steps li>strong {display:block}
+.task-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:8px;font-variant-numeric:tabular-nums}
+.task-pair>div {padding:10px 12px;background:#f3f6fa;border-radius:7px}
+.task-pair span,.task-pair small {display:block;color:#455d74;font-size:14px}
+.task-pair span {font-weight:700}
+.task-first .task-pair>div:last-child {background:#fff3e6}
+.task-preview .ds-composition-results {display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center}
+.task-preview .ds-composition-results output {color:#1b3450;font-size:18px;font-weight:700}
+.task-preview>button {justify-self:end;cursor:pointer;background:white;border:1px solid #76899e;border-radius:6px;color:#284862;padding:8px 14px;font:inherit}
+@media(max-width:540px){.task-finding dl {grid-template-columns:1fr;gap:2px}.task-finding dt:not(:first-child) {margin-top:6px}}
 .component-api {
   --api-accent: var(--gyol-page-accent, #095c9f);
   --api-line: #dbe2e9;

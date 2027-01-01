@@ -104,6 +104,10 @@ test('blank three-way temperature conversion uses the declared minimum but does 
   assert.deepEqual(design.replay.functional,{status:'match',passed:study.trials.length,total:study.trials.length});
   const recovery=design.replay.recovery;
   assert.equal(recovery?.status,'intentional');
+  assert.equal(design.replay.finding?.outcome,'changed');
+  assert.match(design.replay.finding!.source,/-\d+.*표시/);
+  assert.match(design.replay.finding!.proposal,/이전 결과/);
+  assert.match(design.replay.finding!.evidence,/오류 해제 · 초점 유지/);
   const correction=recovery.cases.find(c=>c.plan.source===1)!;
   assert.deepEqual(correction.steps.map(step=>step.status),['match','match','intentional','match']);
   assert.deepEqual(correction.steps[2].actual,{values:['77.00','-300','298.15'],focus:1,invalid:[1],described:[1]});
@@ -168,6 +172,7 @@ test('blank three-way temperature conversion uses the declared minimum but does 
   assert.equal(design.replay.functional.status,'match');
   assert.equal(design.replay.recovery?.status,'mismatch');
   const failure=design.replay.recovery.cases.find(c=>c.status==='mismatch')!;
+  assert.equal(design.replay.finding?.outcome,'withheld');
   assert.equal(failure.steps[3].original?.values[0],'68.00');
   assert.equal(failure.steps[3].actual?.values[0],'77.00');
   await board.setContent(renderBoard(snapshot,compiled).html);

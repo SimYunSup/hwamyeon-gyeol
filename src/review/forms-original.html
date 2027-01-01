@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>탐방 준비 · 화면결 연습용 원본</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#f5f7fa;color:#192533;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
+  main {margin:4vh auto;padding:16px;max-width:750px}
+  h1 {font-size:28px;margin:4px 0 16px}
+  strong {color:#195b9e}
+  fieldset {background:white;border:1px solid #bac9d8;border-radius:12px;min-width:0;margin:14px 0;padding:16px}
+  legend {font-weight:700}
+  .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+  label {display:flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
+  input[type=number] {width:100%;min-width:0;padding:8px;border:1px solid #62738b;border-radius:6px;font:inherit}
+  input[type=checkbox] {accent-color:#195b9e;width:19px;height:19px}
+  input:focus-visible {outline:3px solid #195b9e;outline-offset:2px}
+  output {color:#124d85;font-weight:700;margin-right:10px}
+  @media(max-width:480px) { main {margin:0 auto} .numbers label {display:block} }
+</style>
+<main>
+  <strong>화면결 · 연습용 원본</strong>
+  <h1>탐방 준비</h1>
+  <fieldset class="numbers"><legend>참가 인원</legend>
+    <div class="fields">
+      <label>오전<input type="number" value="10" min="0" max="100" step="1"></label>
+      <label>오후<input type="number" value="20" min="0" max="100" step="1"></label>
+    </div>
+    총 인원 <output aria-label="참가 인원 합계">30</output>
+  </fieldset>
+  <fieldset><legend>준비물 선택</legend>
+    <div class="fields">
+      <label><input type="checkbox" name="items">지도</label>
+      <label><input type="checkbox" name="items">나침반</label>
+    </div>
+    <output aria-label="선택 개수">0/2</output><output aria-label="준비 상태">선택하세요</output>
+  </fieldset>
+</main>
+<script>
+  const [people, items] = document.querySelectorAll('fieldset');
+  const [morning, afternoon] = people.querySelectorAll('input');
+  people.oninput = () => {
+    people.querySelector('output').value = String(Number(morning.value) + Number(afternoon.value));
+  };
+  const [count, message] = items.querySelectorAll('output');
+  items.onchange = () => {
+    const n = items.querySelectorAll(':checked').length;
+    count.value = `${n}/2`;
+    message.value = n === 0 ? '선택하세요' : n === 1 ? '한 개 더 선택하세요' : '준비 완료';
+  };
+</script>
+</html>

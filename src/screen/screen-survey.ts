@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import type { ScreenSurvey, Snapshot, SurfaceLimit } from './observe-screen.ts';
+import type { ProbeTask } from './input-checks.ts';
 import { captureViewport } from './capture-screen.ts';
 import { readLinkedScreen } from './read-linked-screen.ts';
 import { screenCollection } from './screen-system.ts';
@@ -14,6 +15,7 @@ type Options = {
   labels?: boolean;
   hideAds?: boolean;
   probeInputs?: boolean;
+  tasks?: ProbeTask[];
   viewport?: string;
   report?: (visit: Visit, limit?: SurfaceLimit | null) => void;
 };
@@ -67,7 +69,9 @@ function exclusion(url: URL) {
 }
 
 export async function surveyScreens(seeds: string[], options: Options = {}): Promise<Snapshot> {
-  const scope = options.scope ?? 'site';
+  if (options.tasks && (options.scope === 'site' || options.routes?.length || options.states?.length))
+    throw Error('동작 검사는 지정한 주소에서만 실행할 수 있습니다.');
+  const scope = options.scope ?? (options.tasks ? 'listed' : 'site');
   const viewport = captureViewport(options.viewport);
   const root = URL.parse(seeds[0]);
   if (!root || !['http:', 'https:'].includes(root.protocol)) throw Error('HTTP 또는 HTTPS 시작 주소가 필요합니다.');
@@ -110,7 +114,8 @@ export async function surveyScreens(seeds: string[], options: Options = {}): Pro
   }
   const resolved = new Map<string, Pick<Visit, 'screen' | 'structureOnly'>>();
   const labels = new Map<string, number>();
-  const capture = { labels: !!options.labels, hideAds: !!options.hideAds, probeInputs: options.probeInputs, discover: scope === 'site', viewport };
+  const capture = { labels: !!options.labels, hideAds: !!options.hideAds, probeInputs: !!options.tasks || options.probeInputs,
+    tasks: options.tasks, discover: scope === 'site', viewport };
   const browser = await chromium.launch({channel: options.channel});
   let attempted = 0;
   try {

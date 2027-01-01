@@ -9,6 +9,10 @@ import { hexColorContract } from './hex-color-contract.ts';
 import { compositionExample, compositionTemplate, mountComposition } from './composition-sheet.ts';
 import { exampleResult } from './composition-example.ts';
 import type { InputDesign } from './input-design.ts';
+import type { TaskDesign } from './task-design.ts';
+import { createSelection, createSum, taskConfig } from './task-module.ts';
+import { sumText } from './sum-study.ts';
+import { taskTemplate } from './task-sheet.ts';
 import type { ComponentFamily } from './screen-inventory.ts';
 
 const fieldProps: ComponentContract['props'] = [
@@ -188,10 +192,13 @@ function mountExample(root:HTMLElement, kind:string, kit:Kit, example:ChoiceExam
 }
 
 // The executable code comes only from this module and the bundled system, never from captured markup.
-export function componentLibrary(families:readonly Pick<ComponentFamily,'kind'>[], choices:typeof choiceExamples=choiceExamples, designs:InputDesign[]=[]) {
+export function componentLibrary(families:readonly Pick<ComponentFamily,'kind'>[], choices:typeof choiceExamples=choiceExamples,
+    designs:InputDesign[]=[], tasks:TaskDesign[]=[]) {
   const available = new Set(families.map(f=>f.kind));
   const compositions = Object.fromEntries(designs.map(d => [d.id, compositionExample(d)]));
-  const proposals = designs.map(d => compositionTemplate(d, compositions[d.id])).join('');
+  const proposals = tasks.map(taskTemplate).join('') + designs.map(d => compositionTemplate(d, compositions[d.id])).join('');
+  const verified = tasks.filter(d => d.replay?.status === 'match');
+  const configs = Object.fromEntries(verified.map(d => [d.id, taskConfig(d)]));
   const templates=proposals+Object.entries(examples).filter(([kind])=>available.has(kind)).map(([kind,spec])=>{
     const native=['link','summary','select','checkbox','radio'].includes(kind);
     const details=choices!==choiceExamples && (kind==='cardCheckbox'||kind==='cardRadio') ? choiceContract(kind,choices[kind]) : spec;
@@ -208,10 +215,23 @@ export function componentLibrary(families:readonly Pick<ComponentFamily,'kind'>[
       statusBanner:${ds.statusBanner},cardCheckbox:${ds.cardCheckbox},cardRadio:${ds.cardRadio},button,field:${ds.field},modal:${ds.modal},
       tabs:${ds.tabs},toggleSwitch:${ds.toggleSwitch},card:${ds.card},cardLink:${ds.cardLink},badge:${ds.badge}};
     const examples=${JSON.stringify(choices).replaceAll('<','\\u003c')};
+    ${designs.length || verified.some(d=>d.study.kind==='sum') ? `const compose=${ds.inputComposition};` : ''}
+    ${tasks.length ? `const taskIds=${JSON.stringify(tasks.map(d=>d.id))},configs=${JSON.stringify(configs).replaceAll('<','\\u003c')};
+    const createSum=${createSum},sumText=${sumText},createSelection=${createSelection};` : ''}
     ${designs.length ? `const compositions=${JSON.stringify(compositions).replaceAll('<','\\u003c')};
-    const mountComposition=${mountComposition}, compose=${ds.inputComposition}, result=${exampleResult},
+    const mountComposition=${mountComposition}, result=${exampleResult},
       convert=${designs.some(d => d.conversion) ? ds.unitInputs : 'null'};` : ''}
     return (root,kind)=>{
+      ${tasks.length ? `if (taskIds.includes(kind)) {
+        const config=configs[kind];
+        if (!config) return;
+        const demo=config.kind==='sum'?createSum(config,compose,sumText):createSelection(config,kit.cardCheckbox);
+        const stage=root.querySelector('.api-stage'), reset=stage.querySelector('button');
+        stage.classList.add('task-preview');
+        reset.before(demo.element);
+        reset.onclick=demo.reset;
+        return;
+      }` : ''}
       ${designs.length ? 'if (Object.hasOwn(compositions,kind)) return mountComposition(root,compositions[kind],compose,result,convert);' : ''}
       return (${mountExample})(root,kind,kit,examples[kind],${mountChoicePreview},${choiceCode});
     };

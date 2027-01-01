@@ -1,5 +1,7 @@
 import type { Box } from './observe-screen.ts';
 import type { UnitStudy } from './unit-rules.ts';
+import type { SumStudy } from './sum-study.ts';
+import type { SelectionStudy } from './selection-study.ts';
 
 export const inputControls = {
   sliderInput: ['슬라이더', '숫자 칸'],
@@ -47,6 +49,7 @@ export type InputEffects = {
   attempted: number;
   unreachable?: number;
   units?: UnitStudy[];
+  sums?: SumStudy[];
   nodes: {
     box: Box;
     kind: 'number' | 'slider' | 'output' | 'code' | 'preview';
@@ -90,8 +93,23 @@ export function generatedFact(effects:InputEffects, source:number) {
   return code?'CSS 코드 변경':'';
 }
 
+export type ProbeTask = 'sum' | 'selection';
+
+export function probeTasks(args: string[] | undefined): ProbeTask[] | undefined {
+  if (!args) return;
+  const tasks = new Set<ProbeTask>();
+  for (const task of args) {
+    if (task !== 'sum' && task !== 'selection') throw Error('--task에는 sum 또는 selection을 지정하세요.');
+    if (tasks.has(task)) throw Error(`중복된 동작 검사: ${task}`);
+    tasks.add(task);
+  }
+  return [...tasks];
+}
+
 export type InputProbe = {
   checks: InputCheck[];
+  tasks?: ProbeTask[];
+  selections?: SelectionStudy[];
   effects?: InputEffects;
   // Count before the behavior pass adds or rejects a structural guess.
   structural?: number;

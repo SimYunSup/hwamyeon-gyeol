@@ -49,7 +49,7 @@ function board(snapshot: Snapshot, output?: string, evidenceDir?:string) {
   const store = openReview(snapshot, output);
   let rendered: Promise<string> | undefined;
   function html() {
-    return rendered ??= replayDesigns(snapshot, store.input.inputDesigns)
+    return rendered ??= replayDesigns(snapshot, store.input.inputDesigns, store.input.taskDesigns)
       .then(() => renderBoard(snapshot, store.input, true, evidenceDir).html);
   }
   return { ...store, html };

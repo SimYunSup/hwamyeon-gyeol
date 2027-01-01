@@ -9,6 +9,7 @@ import type { Disposition, Guardrail } from './screen-evidence.ts';
 import { groupKind } from './screen-inventory.ts';
 import type { ChildSource } from './screen-children.ts';
 import type { InputDesign } from './input-design.ts';
+import type { TaskDesign } from './task-design.ts';
 
 export interface Candidate {
   title: string;
@@ -36,6 +37,7 @@ export interface ReviewInput {
   fingerprint: string;
   generations?: ReturnType<typeof generationIndex>;
   inputDesigns?: InputDesign[];
+  taskDesigns?: TaskDesign[];
   project?: string;
   screens?: string[];
   variantScreens?: number[];

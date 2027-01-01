@@ -60,6 +60,29 @@ npm run gyol -- probe https://example.org/editor https://example.org/convert --o
 
 한 화면에서 비율 조합 최대 3곳, 슬라이더 최대 32곳을 검사합니다. 추가 반응 탐색은 최대 32곳을 관찰하고 8곳을 조작합니다. 복원에 실패한 조작은 제외하고 중단합니다. 미시도는 실패나 독립 동작의 증거가 아닙니다.
 
+<a id="task-checks"></a>
+### 합계와 선택·해제를 원본과 비교하기
+
+```sh
+npm run gyol -- probe --example inputs --out out/trip
+npm run gyol -- review out/trip/1/screens.json --static --out out/trip-again
+```
+
+첫 명령은 동봉된 **탐방 준비** 화면을 오프라인에서 엽니다. 오전 인원과 오후 인원을 각각 바꾸고, 지도와 나침반을 고른 뒤 하나씩 해제합니다. `out/trip/index.html`에서 **유지한 동작**을 선택하면 원본과 설계안의 단계별 값과 초점을 비교할 수 있습니다. 두 번째 명령은 저장한 원본 기록만 읽어 설계안을 새로 만들고 검사합니다.
+
+조작 권한이 있는 공개 페이지에서는 아래처럼 확인할 동작을 지정하세요. 주소와 동작이 다르면 각각 실행합니다.
+
+```sh
+npm run gyol -- probe https://example.org/total --task sum --out out/total
+npm run gyol -- probe https://example.org/checklist --task selection --out out/items
+```
+
+- **`--task sum`**: 숫자 입력 2~6개가 다른 칸을 바꾸지 않고 같은 결과 하나만 바꾸는지 봅니다. 표시 자릿수를 알아낼 때 쓰지 않은 값으로, 첫 칸부터 넣고 되돌린 뒤 마지막 칸부터 다시 넣습니다. 같은 값을 다른 순서로 넣어도 매번 합계가 맞아야 합니다. 가중치·할인 등 단순 덧셈과 다른 계산은 적용하지 않습니다.
+- **`--task selection`**: 처음에 모두 비어 있고 `0/2`처럼 개수가 표시된, 이름이 있는 체크박스 묶음 2~4항목을 검사합니다. 키보드로 선택 순서를 바꾸고 같은 항목을 해제·재선택합니다. 개수가 맞더라도 `준비 완료`가 그대로 남으면 일치로 보지 않습니다. 안내는 미리 정한 짧은 문구만 기록하며, 원본에 안내가 없으면 만들지 않습니다. 동의·결제·설정·제출 양식, 가려진 입력은 건너뜁니다.
+- 두 동작이 모두 필요할 때만 `--task sum --task selection`을 함께 씁니다. `review --url URL --task …`도 직접 지정한 주소만 검사합니다. 일반 `probe`와 `--probe-inputs`는 선택 검사를 실행하지 않습니다.
+
+원본 기록은 `screens.json`의 `inputProbes[].effects.sums`와 `inputProbes[].selections`에 있습니다. `inventory.json`의 `taskDesigns[].replay`에는 설계안에서 처음 달라진 단계와 양쪽 값이 남습니다. **설계안 초기화**는 원본과 비교한 단계가 아니라, 값을 바꾼 뒤 설계안이 시작 상태로 돌아오는지 확인한 추가 검사입니다. 원본을 복원하지 못하면 뒤의 검사를 중단하고, 규칙이 불확실하거나 재실행에 실패한 설계안은 코드로 제공하지 않습니다.
+
 <a id="unit-conversion"></a>
 ### 연결과 계산을 구분하기
 

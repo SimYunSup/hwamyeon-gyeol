@@ -19,6 +19,9 @@ import { surveyPanel } from './survey-panel.ts';
 import { inputCheckPanel } from './input-check-panel.ts';
 import { conversionBlocked, inputDesigns, type InputDesign } from './input-design.ts';
 import { validUnitStudies } from './unit-evidence.ts';
+import { validSumStudies } from './sum-study.ts';
+import { validSelectionStudies } from './selection-study.ts';
+import { taskDesigns } from './task-design.ts';
 import { inputControls, maxEffectNodes, maxEffectSources, previewProperties, restoreIssues } from './input-checks.ts';
 import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
@@ -163,6 +166,11 @@ function validate(s: Snapshot) {
           (restricted.has(screen) && probe.skipped!=='structureOnly') ||
           (probe.skipped==='structureOnly' && probe.sample!==undefined) ||
           (probe.skipped && probe.skipped!=='interrupted' && probe.checks.length)) throw invalid();
+      if (probe.tasks !== undefined && (!Array.isArray(probe.tasks) || !probe.tasks.length ||
+          probe.tasks.some(name => name !== 'sum' && name !== 'selection') ||
+          new Set(probe.tasks).size !== probe.tasks.length || probe.checks.length || probe.sample)) throw invalid();
+      if (probe.selections !== undefined && (!probe.tasks?.includes('selection') || probe.skipped ||
+          s.surfaceLimits?.[screen] || !validSelectionStudies(probe.selections))) throw invalid();
       if (probe.effects!==undefined) {
         const effects=probe.effects;
         if (!effects || probe.skipped || probe.sample==='unavailable' || s.surfaceLimits?.[screen] ||
@@ -207,7 +215,9 @@ function validate(s: Snapshot) {
           }
           if (remaining.size) throw invalid();
         }
-        if (!validUnitStudies(effects)) throw invalid();
+        if ((probe.tasks && (!probe.tasks.includes('sum') || effects.units !== undefined)) ||
+            (effects.sums !== undefined && !probe.tasks?.includes('sum')) || !validSumStudies(effects) || !validUnitStudies(effects) ||
+            (probe.selections !== undefined && (effects.notRestored || effects.sums?.some(s=>s.status==='notRestored')))) throw invalid();
       }
       for (const check of probe.checks) {
         if (!check || typeof check.kind!=='string' || !Object.hasOwn(inputControls,check.kind) ||
@@ -303,6 +313,25 @@ function validate(s: Snapshot) {
           throw Error('검토용 날짜 칸이 관찰 위치 또는 수집 범위와 다릅니다.');
       }
       checkSource(region.screen);
+    }
+  }
+  for (const [screen,probe] of s.inputProbes?.entries() ?? []) {
+    if (!probe?.tasks) continue;
+    for (const study of probe.selections ?? []) {
+      if (study.status!=='confirmed') continue;
+      const [first,...others]=study.boxes;
+      const expected=[...others,study.countBox,...(study.noticeBox?[study.noticeBox]:[])];
+      if (!s.domainRegions?.some(region=>(region.screen??0)===screen && region.signals.includes('choiceResult') &&
+          String(region.box)===String(first) && region.count===study.boxes.length &&
+          region.targets?.length===expected.length && region.targets.every((box,i)=>String(box)===String(expected[i]))))
+        throw Error('선택 결과와 원본 위치가 일치하지 않습니다.');
+    }
+    for (const study of probe.effects?.sums ?? []) {
+      if (study.status!=='confirmed') continue;
+      const nodes=probe.effects!.nodes;
+      if (!study.fields.every(({node})=>s.domainRegions?.some(region=>(region.screen??0)===screen &&
+          region.signals.includes('inputResponse') && String(region.box)===String(nodes[node].box))))
+        throw Error('합계와 원본 위치가 일치하지 않습니다.');
     }
   }
   if (s.domainCrops !== undefined) {
@@ -647,6 +676,7 @@ export function compileScreen(snapshot: Snapshot) {
     branches,
     generations: generationIndex(snapshot),
     inputDesigns: inputDesigns(snapshot),
+    taskDesigns: taskDesigns(snapshot),
     captureSources: snapshot.captures?.map(c=>c?.source ?? null),
     ...(snapshot.screens
       ? { screens: snapshot.screens, variantScreens: variants.map(v=>v.screen!), variantCounts:variants.map(v=>v.count), styleIds }
@@ -760,10 +790,10 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     const choice=v.pattern==='CardCheckbox' || v.pattern==='CardRadio' ? v.pattern : undefined;
     return `<template id="variant-${i}"${choice?` data-choice="${choice}"`:''}><div class="example"><div><b>${choice ?? labels.get(v.role)} · ${v.count}회</b><small>${classes[i]}</small></div><div class="sample${dark ? ' dark' : ''}" inert>${render(i)}</div></div></template>`;
   });
-  const { generations, inputDesigns: designs = [], ...review } = compiled;
+  const { generations, inputDesigns: designs = [], taskDesigns: tasks = [], ...review } = compiled;
   const input = JSON.stringify(review).replaceAll('<', '\\u003c');
   const components = componentInventory(snapshot);
-  const library = componentLibrary(components,choices,designs);
+  const library = componentLibrary(components,choices,designs,tasks);
   const families = JSON.stringify(components).replaceAll('<', '\\u003c');
   const research = JSON.stringify(researchFor(components, snapshot)).replaceAll('<', '\\u003c');
   const pictures = JSON.stringify(transitionImages(compiled,evidenceDir)).replaceAll('<','\\u003c');
@@ -782,7 +812,7 @@ export function renderBoard(snapshot: Snapshot, compiled: ReviewInput, hosted = 
     )
     .replace('</head>', () => `<style>${css}</style></head>`)
     .replace('<!-- survey -->', () => surveyPanel(snapshot.survey, snapshot.surfaceLimits))
-    .replace('<!-- input-checks -->', () => inputCheckPanel(snapshot, designs))
+    .replace('<!-- input-checks -->', () => inputCheckPanel(snapshot, designs, tasks))
     .replace('<!-- implementations -->', () => library.templates)
     .replace('<!-- discovery -->', () => discoveryPanel(snapshot))
     .replace('<!-- capture-mode -->', () => ads ? `<p class="capture-mode">${ads}</p>` : '')
@@ -846,7 +876,7 @@ function inventory(snapshot: Snapshot, fingerprint: string, designs: InputDesign
 
 export async function generate(snapshot: Snapshot, dir: string, evidenceDir?:string) {
   const compiled = compileScreen(snapshot);
-  await replayDesigns(snapshot, compiled.inputDesigns);
+  await replayDesigns(snapshot, compiled.inputDesigns, compiled.taskDesigns);
   const { html, css } = renderBoard(snapshot, compiled, false, evidenceDir);
   // Preserve the original evidence and the reason for withholding a candidate,
   // but never ship its runnable conversion config to a JSON consumer.
@@ -857,7 +887,10 @@ export async function generate(snapshot: Snapshot, dir: string, evidenceDir?:str
   const { viewport, variants, groups } = snapshot;
   mkdirSync(dir, { recursive: true });
   const radii = radiusReports(snapshot, compiled.scales);
-  const index = { ...inventory(snapshot, fingerprint, compiled.inputDesigns), generations: compiled.generations, radii };
+  // The original steps already live under inputProbes. Bind the result to
+  // that screen and study instead of copying or executing an observed script.
+  const tasks = compiled.taskDesigns.map(({study,...design}) => ({...design, kind:study.kind}));
+  const index = { ...inventory(snapshot, fingerprint, compiled.inputDesigns), taskDesigns: tasks, generations: compiled.generations, radii };
   writeFileSync(join(dir, 'current.json'), JSON.stringify({fingerprint,...currentSystem(snapshot,radii,labels)}), {mode:0o600});
   writeFileSync(join(dir, 'inventory.json'), JSON.stringify(index, null, 2), {mode:0o600});
   writeFileSync(join(dir, 'system.css'), css, {mode:0o600});
@@ -884,6 +917,7 @@ export async function generate(snapshot: Snapshot, dir: string, evidenceDir?:str
         surfaceLimits:snapshot.surfaceLimits,
         inputProbes:snapshot.inputProbes,
         inputDesigns:compiled.inputDesigns,
+        taskDesigns:tasks,
         groups,
       },
       null,
@@ -891,5 +925,5 @@ export async function generate(snapshot: Snapshot, dir: string, evidenceDir?:str
     ),
     {mode:0o600},
   );
-  return compiled.inputDesigns;
+  return {inputDesigns:compiled.inputDesigns, taskDesigns:compiled.taskDesigns};
 }

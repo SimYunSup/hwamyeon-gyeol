@@ -6,9 +6,10 @@ export interface InputComposition {
     label: string;
     kind: 'number' | 'slider' | 'sliderInput';
     targets: readonly string[];
-    min?: number;
-    max?: number;
-    step?: number;
+    /** A null bound keeps a measured number input unbounded. */
+    min?: number | null;
+    max?: number | null;
+    step?: number | 'any';
   }[];
   outputs: readonly { id: string; label: string; kind: 'output' | 'code' | 'preview' }[];
 }
@@ -47,10 +48,11 @@ export function inputComposition(
     ) {
       throw new TypeError('Invalid or duplicate composition field.');
     }
-    const min = field.min ?? 0;
-    const max = field.max ?? 100;
-    const step = field.step ?? 1;
-    if (![min, max, step].every(Number.isFinite) || min >= max || step <= 0) {
+    const { min = 0, max = 100, step = 1 } = field;
+    if ((field.kind !== 'number' && (min === null || max === null || step === 'any')) ||
+        (min !== null && !Number.isFinite(min)) || (max !== null && !Number.isFinite(max)) ||
+        (min !== null && max !== null && min >= max) ||
+        (step !== 'any' && (!Number.isFinite(step) || step <= 0))) {
       throw new RangeError(`Invalid bounds for field ${field.id}.`);
     }
     fields.set(field.id, field);
@@ -91,17 +93,17 @@ export function inputComposition(
   if (!hasEdge) throw new TypeError('A composition needs at least one directed relationship.');
 
   function guidance(field: InputComposition['fields'][number]): string {
-    return `허용 범위 ${field.min ?? 0}~${field.max ?? 100}, 간격 ${field.step ?? 1}에 맞는 숫자를 입력하세요.`;
+    const { min = 0, max = 100, step = 1 } = field;
+    if (min !== null && max !== null && step !== 'any') return `허용 범위 ${min}~${max}, 간격 ${step}에 맞는 숫자를 입력하세요.`;
+    return `숫자를 입력하세요.${min === null ? '' : ` 최솟값 ${min}.`}${max === null ? '' : ` 최댓값 ${max}.`}${step === 'any' ? '' : ` 간격 ${step}.`}`;
   }
 
   function valid(field: InputComposition['fields'][number], value: number): boolean {
-    const min = field.min ?? 0;
-    const max = field.max ?? 100;
-    const step = field.step ?? 1;
-    const steps = (value - min) / step;
-    return (
-      Number.isFinite(value) && value >= min && value <= max && Math.abs(steps - Math.round(steps)) <= 1e-9
-    );
+    const { min = 0, max = 100, step = 1 } = field;
+    if (!Number.isFinite(value) || (min !== null && value < min) || (max !== null && value > max)) return false;
+    if (step === 'any') return true;
+    const steps = (value - (min ?? 0)) / step;
+    return Math.abs(steps - Math.round(steps)) <= 1e-9;
   }
 
   return function create(props: InputCompositionProps) {
@@ -246,16 +248,13 @@ export function inputComposition(
       const wrapper = document.createElement('div');
       wrapper.dataset.field = field.id;
       const disabled = field.targets.length === 0;
-      const min = field.min ?? 0;
-      const max = field.max ?? 100;
-      const step = field.step ?? 1;
       if (field.kind === 'sliderInput') {
         const paired = sliderInput({
           label: field.label,
           value: current[field.id],
-          min,
-          max,
-          step,
+          min: field.min ?? 0,
+          max: field.max ?? 100,
+          step: typeof field.step === 'number' ? field.step : 1,
           disabled,
           onChange: (value) => commit(field.id, value),
           onInvalid: (invalid) => {
@@ -289,8 +288,9 @@ export function inputComposition(
         text.textContent = field.label;
         const input = document.createElement('input');
         input.type = field.kind === 'number' ? 'number' : 'range';
-        input.min = String(min);
-        input.max = String(max);
+        const { min = 0, max = 100, step = 1 } = field;
+        if (min !== null) input.min = String(min);
+        if (max !== null) input.max = String(max);
         input.step = String(step);
         input.value = String(current[field.id]);
         input.disabled = disabled;

@@ -107,9 +107,9 @@ async function measureFrame(page: Page, labels: boolean, probe?: SliderProbe) {
 
 // The isolated URL reader owns the network lock and the disposable page.
 // The original pixels and geometry must precede any action, including failed ones.
-export async function captureProbedPage(page:Page, labels:boolean, sample:InputProbe['sample']):Promise<Snapshot> {
+export async function captureProbedPage(page:Page, labels:boolean, sample:InputProbe['sample'], tasks?:InputProbe['tasks']):Promise<Snapshot> {
   const frame=await measureFrame(page,labels);
-  await probeInputs(page,frame.snapshot,sample);
+  await probeInputs(page,frame.snapshot,sample,tasks);
   return cropFrame(page,frame);
 }
 

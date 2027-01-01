@@ -4,6 +4,7 @@ import { action, interactionFailure, reachable } from './input-gesture.ts';
 import { maxEffectSources, maxEffectNodes, type InputEffects, type PreviewProperty, type RestoreIssue } from './input-checks.ts';
 import { generatedOutputs, type GeneratedOutput } from './generated-effects.ts';
 import { probeUnits } from './unit-probe.ts';
+import { probeSums } from './sum-probe.ts';
 import type {UnitFrame} from './unit-recovery.ts';
 
 type ResponseTarget = {id:number; properties?:PreviewProperty[]};
@@ -14,8 +15,8 @@ type EffectField = {
 
 // Runs in the offline page. Keep the original nodes and values here: a rerender
 // must never redirect the next gesture to a replacement at the same position.
-function watchEffects({elements, reserved, paired, generated, limit}: {
-  elements:Element[]; reserved:Box[]; paired:Box[]; generated:GeneratedOutput[]; limit:number;
+function watchEffects({elements, reserved, paired, generated, limit, sumOnly}: {
+  elements:Element[]; reserved:Box[]; paired:Box[]; generated:GeneratedOutput[]; limit:number; sumOnly:boolean;
 }) {
   const excluded=generated.length?reserved:reserved.concat(paired);
   const occupied = new Set(excluded.map(String));
@@ -125,9 +126,17 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
       }
     }
   }
+  if (sumOnly) {
+    const watched=new Set(fields.map(field=>field.el));
+    for (const el of elements) if (visible(el) && !watched.has(el)) guards.set(el,read(el));
+  }
   const sources=[];
   for (const [id,{el,kind,initial,index}] of fields.entries()) {
-    if (fields.length<2 || (kind!=='number' && kind!=='slider')) continue;
+    if (fields.length<2 || (kind!=='number' && kind!=='slider') ||
+        sumOnly && (!(el instanceof HTMLInputElement) || el.type!=='number' || el.form ||
+          el.closest('dialog,[role=dialog]') ||
+          /결제|계좌|동의|인증|주문|구독|구매|credit|payment|checkout|consent|subscribe|account/i.test(
+            [el.id,el.name,el.ariaLabel,el.labels?.[0]?.textContent,el.closest('fieldset')?.querySelector('legend')?.textContent].join(' ')))) continue;
     const rail=kind==='slider',native=el instanceof HTMLInputElement?el:undefined;
     const min=Number((native?native.min:el.ariaValueMin)||(rail?0:-Infinity));
     const max=Number((native?native.max:el.ariaValueMax)||(rail?100:Infinity));
@@ -378,19 +387,84 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
       return {status:'mismatch' as const};
     return {status:'ok' as const,outputs:group.map(i=>values[i])};
   }
+  function sumCandidate(id:number) {
+    const field=fields[id],el=field?.el;
+    if (!field || field.kind!=='number' || !(el instanceof HTMLInputElement) ||
+        el.type!=='number' || field.index<0 || !visible(el) ||
+        el.matches(':disabled,[readonly],[aria-readonly=true]') || !el.validity.valid) return null;
+    const metadata:{min?:number;max?:number;step?:number|'any'}={};
+    for (const key of ['min','max','step'] as const) {
+      const raw=el.getAttribute(key);
+      if (raw===null) continue;
+      if (key==='step' && raw==='any') metadata.step='any';
+      else {
+        const value=Number(raw);
+        if (!raw.trim() || !Number.isFinite(value) || Math.abs(value)>1e6 ||
+            key==='step' && value<=0) return null;
+        if (key==='min') metadata.min=value;
+        else if (key==='max') metadata.max=value;
+        else metadata.step=value;
+      }
+    }
+    if (metadata.min!==undefined && metadata.max!==undefined && metadata.min>=metadata.max) return null;
+    return {index:field.index,...metadata};
+  }
+  function sumArm(id:number) {
+    const el=fields[id]?.el;
+    if (!(el instanceof HTMLInputElement) || !visible(el) ||
+        el.matches(':disabled,[readonly],[aria-readonly=true]')) return false;
+    trusted=false;
+    el.addEventListener('input',onInput,true);
+    return true;
+  }
+  async function sumFrame(group:number[],target:number,expected:(number|string)[],source:number|null,numericOutput=true) {
+    const deadline=performance.now()+700;
+    const included=new Set([...group,target]);
+    const plain=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+    let stable=0,previous='',output='';
+    do {
+      await new Promise<number>(requestAnimationFrame);
+      if ([...included].some(i=>!visible(fields[i].el)) ||
+          [...guards].some(([el,value])=>!visible(el)||read(el)!==value)) return {status:'mismatch' as const};
+      const values=group.map(i=>reading(fields[i]));
+      output=reading(fields[target]);
+      if (fields.some((field,i)=>!included.has(i) &&
+          (!visible(field.el)||reading(field)!==field.initial))) return {status:'mismatch' as const};
+      if (group.some((id,slot)=>{
+        const el=fields[id].el as HTMLInputElement;
+        return !el.validity.valid || el.getAttribute('aria-invalid')==='true' ||
+          values[slot]!==String(expected[slot]);
+      })) return {status:'mismatch' as const};
+      const active=(fields[group[0]].el.getRootNode() as Document|ShadowRoot).activeElement;
+      if (source===null ? group.some(id=>fields[id].el===active) : fields[source].el!==active)
+        return {status:'mismatch' as const};
+      if (numericOutput && !plain.test(output)) return {status:'mismatch' as const};
+      const signature=JSON.stringify([values,output]);
+      stable=signature===previous?stable+1:0;
+      previous=signature;
+      if (stable>=8 && (source===null || trusted)) return {status:'ok' as const,output};
+    } while (performance.now()<deadline);
+    return {status:'insufficient' as const};
+  }
   return {plan:{sources,limited,nodes:fields.map(({box,kind})=>({box,kind}))},begin,stop,observe,unresolved,
     hitThumb,dirty:(id:number)=>reading(fields[id])!==fields[id].initial,
-    unitCandidates,unitArm,unitInitial,unitStale,unitFrame,unitRead};
+    unitCandidates,unitArm,unitInitial,unitStale,unitFrame,unitRead,
+    sumCandidate,sumArm,sumFrame,
+    sumOrigin:(group:number[])=>({
+      values:group.map(id=>fields[id].initial),
+      focus:group.findIndex(id=>fields[id].el===(fields[id].el.getRootNode() as Document|ShadowRoot).activeElement),
+    })};
 }
 
 export type UnitObserver = ReturnType<typeof watchEffects>;
 
 /** Measure directions, not component types. A → B never implies B → A. */
-export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box[]):Promise<InputEffects|undefined> {
+export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box[],
+    checkSums=false):Promise<InputEffects|undefined> {
   const elements=await page.$$('input[type=number],input[type=range],input[type=text],input:not([type]),[role=slider],output,meter,progress,[role=status]');
   if (!elements.length) return;
   const generated=await page.evaluateHandle(generatedOutputs,elements);
-  const observer=await page.evaluateHandle(watchEffects,{elements,reserved,paired,generated,limit:maxEffectNodes});
+  const observer=await page.evaluateHandle(watchEffects,{elements,reserved,paired,generated,limit:maxEffectNodes,sumOnly:checkSums});
   try {
     const {sources,limited,nodes}=await observer.evaluate(state=>state.plan);
     if (!sources.length && !limited) return;
@@ -457,9 +531,15 @@ export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box
         if (target.properties) (effects.nodes[index].changes??=[]).push({source,properties:target.properties});
       }
     }
-    if (!effects.limited && !effects.notRestored && effects.nodes.length) {
-      const units=await probeUnits(observer,elements,effects,ids,page);
-      if (units) effects.units=units;
+    if (!effects.limited && !effects.notRestored && effects.nodes.length &&
+        (!checkSums || !effects.unreachable)) {
+      if (checkSums) {
+        const sums=await probeSums(observer,elements,effects,ids);
+        if (sums) effects.sums=sums;
+      } else {
+        const units=await probeUnits(observer,elements,effects,ids,page);
+        if (units) effects.units=units;
+      }
     }
     return effects;
   } finally {

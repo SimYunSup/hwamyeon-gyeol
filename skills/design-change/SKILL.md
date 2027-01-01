@@ -1,8 +1,8 @@
 ---
 name: design-change
 metadata:
-  version: "2.22.0"
-description: "화면결(Gyol)로 공개 웹 화면에서 디자인 시스템과 컴포넌트를 추출·검증하거나, 단위 변환기의 입력 오류와 복구 과정을 원본과 대조할 때 사용합니다. 컴포넌트 검토, 저장한 관찰의 재실행, ‘화면결 판단 읽어’ 요청으로 피드백을 반영할 때도 사용합니다. Inspect web UI, verify input recovery, replay corrections and check independent call sites."
+  version: "2.23.0"
+description: "화면결(Gyol)로 공개 웹 화면에서 디자인 시스템과 컴포넌트를 추출·검증하거나, 단위 변환기의 입력 오류와 복구, 여러 입력의 합계, 항목 선택·해제에 따른 개수와 안내를 원본과 대조할 때 사용합니다. 컴포넌트 검토, 저장한 관찰의 재실행, ‘화면결 판단 읽어’ 요청으로 피드백을 반영할 때도 사용합니다. Inspect web UI, verify input recovery, replay sums and selections and check independent call sites."
 compatibility: "A local coding agent with file and process access. Live probes require Node.js 22.18+, npm and Playwright Chromium."
 ---
 
@@ -21,6 +21,12 @@ For the local review web, start the bundled `review --components` on `http://127
 The user supplies a URL or local evidence and a goal, in their own words. You run the bundled engine, inspect its artifacts, and return a working local board and a short finding in the user's language. Do not tell the user to install a global CLI, pick flags, or copy JSON between steps. A request to explain the design alone does not authorize interacting with the site.
 
 For “화면결 온도 변환 예제로 오류와 복구를 보여 줘” without a URL, run `probe --example temperature --out DIR`. This is a bundled, offline practice page (`DIR/original.html`), not a third-party observation. Use the same board and recovery checks described below. A page blocked by consent or a privacy rule must stay marked untested; never present the practice page as evidence for that URL.
+
+For “탐방 준비 예제로 인원 합계와 준비물 선택을 비교해 줘” run `probe --example inputs --out DIR`. For an explicitly authorized public URL, use `probe URL --task sum --out DIR` for totals or `--task selection` for checkbox counts and guidance. Combine the two flags only when asked for both. Do not enable selection during a general survey. Never press consent, preference, account, order or submission controls, even offline.
+
+Read `inputProbes[].effects.sums` and `inputProbes[].selections` for source observations, and `taskDesigns[].replay` for the generated module. Check what stayed selected when another item was cleared, the notice (if present), every amount, focus and the separate reset. Only deliver code on `match`. Report the first differing action and both readings on `mismatch`; keep incomplete observations separate. Rerun `review DIR/N/screens.json --static --out FRESH_DIR` without a new visit. See [task checks](../../docs/cli.md#task-checks).
+
+**Explain the outcome, not just the pass count.** Use `taskDesigns[].finding` or `inputDesigns[].replay.finding` to name the observed behavior, what the proposal changed or preserved, and the exact action and result that demonstrate it. `preserved` is not a fixed bug. `withheld` is not proof of a product defect. A change in a proposal is not a change to the original website.
 
 For a focused request such as “이 온도 변환기에서 섭씨 25를 넣으면 원본과 같은 값이 나오는 컴포넌트를 만들어 줘”:
 

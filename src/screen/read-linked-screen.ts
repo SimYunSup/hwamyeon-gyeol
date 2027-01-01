@@ -3,6 +3,7 @@ import { capturePage, captureProbedPage, captureSettings, observePage } from './
 import { prepareDimensions } from './dimension-probe.ts';
 import { adSlots, withAdsHidden } from './capture-ads.ts';
 import type { Snapshot } from './observe-screen.ts';
+import type { ProbeTask } from './input-checks.ts';
 
 // Runs in the measured document, including its currently open shadow trees.
 function inspect({ discover, slots }: { discover: boolean; slots?: string }):
@@ -78,7 +79,7 @@ type Reading = { links: string[]; finalURL: string } & (
 export async function readLinkedScreen(
   browser: Browser,
   url: string,
-  options: { labels: boolean; hideAds: boolean; discover: boolean; probeInputs?: boolean; viewport: {width:number; height:number} },
+  options: { labels: boolean; hideAds: boolean; discover: boolean; probeInputs?: boolean; tasks?: ProbeTask[]; viewport: {width:number; height:number} },
   allow: (url: string) => boolean,
 ): Promise<Reading> {
   const denied = '허용하지 않은 주소로 이동';
@@ -170,7 +171,7 @@ export async function readLinkedScreen(
           isolated=true;
           await context.setOffline(true);
           let sample;
-          if (await page.locator('input[type=file]').count() && !(await observePage(page)).surfaceLimits?.[0]) {
+          if (!options.tasks && await page.locator('input[type=file]').count() && !(await observePage(page)).surfaceLimits?.[0]) {
             sample=await prepareDimensions(page);
             if (sample) {
               // An offline SPA can enter an editor via pushState after decoding
@@ -182,9 +183,9 @@ export async function readLinkedScreen(
               structureOnly=prepared.structureOnly;
             }
           }
-          snapshot=structureOnly?await observePage(page):await captureProbedPage(page,options.labels,sample);
+          snapshot=structureOnly?await observePage(page):await captureProbedPage(page,options.labels,sample,options.tasks);
         } else snapshot=structureOnly?await observePage(page):await capturePage(page,options.labels);
-        if (options.probeInputs && structureOnly) snapshot.inputProbes=[{checks:[],skipped:'structureOnly'}];
+        if (options.probeInputs && structureOnly) snapshot.inputProbes=[{checks:[],skipped:'structureOnly',...(options.tasks?{tasks:options.tasks}:{})}];
         if (excluded !== undefined) snapshot.adExclusions = [excluded];
         return { snapshot, links, finalURL, structureOnly };
       };
