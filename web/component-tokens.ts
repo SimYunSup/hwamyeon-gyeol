@@ -1,7 +1,8 @@
 // A snapshot of one mounted example. Keep the caches local: both the cascade and
 // the composed tree can change between interactions, even in the same example.
-export function componentTokens(view:Element):{
+export function componentTokens(view:Element,includeUsage:boolean|'self'=false):{
   variables:{name:string;value:string}[];
+  usage?:{name:string;value:string;property:string;rendered:string}[];
   measurements:{name:string;values:string[]}[];
   actionColors:string[];
 }{
@@ -16,6 +17,7 @@ export function componentTokens(view:Element):{
   const styles=new Map<Element,CSSStyleDeclaration>();
   const traced=new Map<CSSStyleDeclaration,Set<string>>();
   const tokens=new Map<string,Set<string>>();
+  const usage=includeUsage?new Map<string,{name:string;value:string;property:string;rendered:string}>():undefined;
   const groups=new Map<string,Set<string>>();
   const actionColors=new Set<string>();
   const scratch=document.createElement('div').style;
@@ -194,7 +196,8 @@ export function componentTokens(view:Element):{
     if(!values)map.set(name,values=new Set());
     values.add(value);
   }
-  function trace(value:string,el:Element,style:CSSStyleDeclaration,pseudo:string,nonColor=false){
+  function trace(value:string,el:Element,style:CSSStyleDeclaration,pseudo:string,property:string,nonColor=false,
+    rendered=usage?style.getPropertyValue(property).trim():''){
     const refs=/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|var\(\s*(--[\w\u0080-\uFFFF-]+)\s*(,?)/gi;
     for(let m;m=refs.exec(value);){
       const name=m[1];
@@ -202,26 +205,30 @@ export function componentTokens(view:Element):{
       const close=end(value,m.index+3);
       const start=refs.lastIndex;
       refs.lastIndex=close+1;
-      if(traced.get(style)?.has(name))continue;
+      const key=usage?`${name}\0${property}\0${rendered}`:name;
+      if(traced.get(style)?.has(key))continue;
       const resolved=style.getPropertyValue(name).trim();
       if(!resolved){
-        if(m[2]&&!el.computedStyleMap?.().has(name))trace(value.slice(start,close),el,style,pseudo,nonColor);
+        if(m[2]&&!el.computedStyleMap?.().has(name))trace(value.slice(start,close),el,style,pseudo,property,nonColor,rendered);
         continue;
       }
       // A border/background shorthand also resets unrelated longhands. If
       // its color lost the cascade those resets don't consume the color token.
       if(nonColor&&CSS.supports('color',resolved))continue;
       add(tokens,name,resolved);
+      if(usage&&tokens.get(name)?.has(resolved)){
+        usage.set(`${key}\0${resolved}`,{name,value:resolved,property,rendered});
+      }
       let used=traced.get(style);
       if(!used)traced.set(style,used=new Set());
-      used.add(name);
+      used.add(key);
       // Aliases are computed at the defining element, before inheritance. A
       // descendant can override the dependency without changing the alias.
       let part=pseudo;
       for(let owner:Element|null=el;owner;){
         const source=cascade(owner).get(part)?.get(name)?.value;
         if(source&&source!=='inherit'&&source!=='unset'){
-          if(/var\(/i.test(source))trace(source,owner,part?style:computed(owner),part);
+          if(/var\(/i.test(source))trace(source,owner,part?style:computed(owner),part,property,false,rendered);
           break;
         }
         if(part)part='';
@@ -236,10 +243,12 @@ export function componentTokens(view:Element):{
   // Only painted text should pull in the inherited type and ink declarations.
   // An image-only example need not show the page or wrapper's text defaults.
   function inherited(el:Element,s:CSSStyleDeclaration,pseudo:string,name:string){
-    while(el!==view){
+    // A full screen can inherit its typography from body or :root. Catalog
+    // specimens, in contrast, must not borrow the surrounding site's tokens.
+    while(includeUsage||el!==view){
       const value=cascade(el).get(pseudo)?.get(name)?.value;
       if(value&&!/^(inherit|unset|currentcolor)$/i.test(value)){
-        if(/var\(/i.test(value))trace(value,el,s,pseudo);
+        if(/var\(/i.test(value))trace(value,el,s,pseudo,name);
         return;
       }
       const owner=pseudo?el:parent(el);
@@ -275,7 +284,7 @@ export function componentTokens(view:Element):{
       if(name.startsWith('--')||!/var\(/i.test(value)||typography.includes(name)||name.startsWith('font-'))continue;
       if(name.endsWith('-gap')&&!gap)continue;
       const nonColor=/^(?:background|border|outline)-/.test(name)&&!name.endsWith('-color')&&!/gradient\(/i.test(value);
-      trace(value,el,s,pseudo,nonColor);
+      trace(value,el,s,pseudo,name,nonColor);
     }
     const color=(value:string)=>measure('색상',value);
     color(s.backgroundColor);
@@ -352,10 +361,15 @@ export function componentTokens(view:Element):{
     }else for(const child of (el.shadowRoot??el).children)visit(child);
   }
   // A comparison may surround multiple real samples with captions and navigation.
-  const subjects=view.querySelectorAll('[data-token-subject]');
-  for(const child of subjects.length?subjects:view.children)visit(child);
+  if(includeUsage==='self'){
+    inspect(view,computed(view),'',view.getBoundingClientRect());
+  }else{
+    const subjects=view.querySelectorAll('[data-token-subject]');
+    for(const child of subjects.length?subjects:view.children)visit(child);
+  }
   return {
     variables:Array.from(tokens,([name,values])=>Array.from(values,value=>({name,value}))).flat(),
+    ...(usage&&{usage:Array.from(usage.values())}),
     measurements:Array.from(groups,([name,values])=>({name,values:[...values]})),
     actionColors:[...actionColors],
   };

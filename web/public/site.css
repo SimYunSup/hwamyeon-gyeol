@@ -27,7 +27,7 @@ gyol-layout-switch {min-height:46px}
 html {scroll-padding-top:24px;scrollbar-gutter:stable}
 body {margin:0;padding:0;background:var(--gyol-paper);color:var(--gyol-ink);font:16px/1.6 var(--font-ui);word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.025em}
 h1,h2,h3,h4,.word,.study caption {font-family:var(--font-heading);font-weight:700}
-:where(.welcome,.intro,.chapter,.case-notes,.reasons,.catalog-purpose,#request,#reports,#private) p,
+:where(.welcome,.intro,.case-notes,.reasons,.catalog-purpose,#request,#reports,#private) p,
 .spec>p:not(.decision-rule),.decision-context dd {font-family:var(--font-prose);letter-spacing:-.015em;line-height:1.75}
 main,.bar {width:min(1400px,92%);margin:auto}
 [hidden] {display:none!important}

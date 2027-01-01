@@ -1,0 +1,1879 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>알라딘 주간 베스트 · 전자책 상세</title>
+  <style>
+    :root {
+      /* observations.json 계산값 기반 관찰 토큰 */
+      --color-books-cart: #DF2F7F;        /* C1 */
+      --color-detail-cart: #DF307F;       /* C2 */
+      --color-price-books: #DD2483;       /* C3 (흰 배경 대비 4.51:1) */
+      --color-price-detail: #EB217C;      /* C4 (24px 큰 글자, 흰 배경 대비 4.17:1) */
+      --color-detail-buy: #E24457;        /* C5 */
+      --color-ink-strong: #000000;        /* C7 (21.00:1) */
+      --color-ink-body: #444444;          /* C8 (9.74:1) */
+      --color-tab-active-bg: #000000;     /* C9, P7 */
+      --color-surface: #FFFFFF;           /* C13, P8 */
+      --color-surface-table-label: #FAFAFA; /* P6 */
+      --color-surface-notice: #F6F6F6;    /* P5 */
+      --color-border-button: #E1E1E1;     /* C14 */
+      --color-border-divider: #E0E0E0;    /* P9 */
+      --color-border-table-top: #CCCCCC;  /* P10 */
+      --color-ink-button: #333333;        /* C15 (12.63:1) */
+      --color-ink-muted: #737373;         /* C16 (흰 배경 4.74:1, #FAFAFA 4.54:1) */
+
+      --radius-action: 4px;               /* C10 */
+      --font-size-book-title: 17px;       /* D1 */
+      --font-size-books-price: 14px;      /* D2 */
+      --font-size-detail-price: 24px;     /* C11, D3 */
+      --font-weight-price: 700;           /* C12 */
+      --height-books-cart: 41px;          /* B1 */
+      --height-detail-action: 57px;       /* C17, B2, B3 */
+      --gap-detail-actions: 4px;          /* B4, B5 */
+      --size-radio-target: 20px;          /* D4 */
+
+      /* 작은 글씨 WCAG 4.5:1 대비 확보용 동일 색상 조정값 (관찰값 아님) */
+      --color-books-cart-aa: #DD2579;     /* C1 동일 색상 조정, 흰 글씨 대비 4.55:1 */
+      --color-detail-cart-aa: #DD2478;    /* C2 동일 색상 조정, 흰 글씨 대비 4.56:1 */
+      --color-detail-buy-aa: #DF2E44;     /* C5 동일 색상 조정, 흰 글씨 대비 4.55:1 */
+      --color-price-detail-text-aa: #E31472; /* C4 동일 색상 조정, 흰 배경 대비 4.56:1 */
+      --color-notice-text-aa: #D9146C;    /* C4 동일 색상 조정, #F6F6F6 대비 4.55:1 */
+      --color-ink-muted-notice-aa: #707070; /* C16 동일 무채색 조정, #F6F6F6 대비 4.58:1 */
+
+      /* 신규 제안 레이아웃·타이포그래피 토큰 */
+      --font-family-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
+      --layout-max-width: 1040px;
+      --font-size-savings: 12px;          /* 신규 제안: 판매가·합계 옆 할인 절약 표시 크기 */
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--color-surface);
+      color: var(--color-ink-body);
+      font-family: var(--font-family-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-ink-strong);
+      outline-offset: 2px;
+    }
+
+    /* 상단 화면 전환 내비게이션 (main 외부) */
+    .view-nav {
+      border-bottom: 1px solid var(--color-border-divider);
+      background-color: var(--color-surface);
+    }
+
+    .view-nav-inner {
+      max-width: var(--layout-max-width);
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-switch-btn {
+      appearance: none;
+      border: 1px solid var(--color-border-button);
+      border-radius: 999px;
+      background-color: var(--color-surface);
+      color: var(--color-ink-button);
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .view-switch-btn:hover {
+      background-color: var(--color-surface-table-label);
+    }
+
+    .view-switch-btn[aria-pressed="true"] {
+      background-color: var(--color-tab-active-bg);
+      border-color: var(--color-tab-active-bg);
+      color: var(--color-surface);
+    }
+
+    /* 본문 컨테이너 */
+    .page-main {
+      max-width: var(--layout-max-width);
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    /* ==============================
+       #books: 주간 베스트 목록 화면
+       ============================== */
+    .books-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--color-border-divider);
+    }
+
+    .books-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .page-heading {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--color-ink-strong);
+      line-height: 1.25;
+    }
+
+    .tab-active {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background-color: var(--color-tab-active-bg);
+      color: var(--color-surface);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .books-date {
+      margin: 0;
+      font-size: 13px;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .books-desc {
+      margin: 12px 0 16px;
+      font-size: 13px;
+      color: var(--color-ink-muted);
+    }
+
+    .books-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--color-border-table-top);
+      border-bottom: 1px solid var(--color-border-divider);
+      background-color: var(--color-surface-table-label);
+    }
+
+    .books-toolbar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-ink-button);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--color-books-cart-aa);
+      cursor: pointer;
+    }
+
+    .books-summary {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 6px;
+      font-size: 13px;
+      color: var(--color-ink-body);
+    }
+
+    .books-summary-count {
+      font-variant-numeric: tabular-nums;
+      color: var(--color-ink-muted);
+    }
+
+    .books-total-value {
+      font-size: 18px;
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-books);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+
+    /* 목록 장바구니 버튼 (toolbar #books-cart & 행 버튼 공통) */
+    .btn-cart-list {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: var(--height-books-cart);
+      padding: 0 14px;
+      border: 1px solid var(--color-books-cart-aa);
+      border-radius: var(--radius-action);
+      background-color: var(--color-books-cart-aa);
+      color: var(--color-surface);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.12s ease;
+    }
+
+    .btn-cart-list:hover {
+      filter: brightness(0.93);
+    }
+
+    .btn-outline-list {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--color-border-button);
+      border-radius: var(--radius-action);
+      background-color: var(--color-surface);
+      color: var(--color-ink-button);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease;
+    }
+
+    .btn-outline-list:hover {
+      background-color: var(--color-surface-table-label);
+    }
+
+    .btn-outline-list[aria-pressed="true"] {
+      border-color: var(--color-ink-strong);
+      color: var(--color-ink-strong);
+    }
+
+    /* 도서 리스트 */
+    .book-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .book-row {
+      display: grid;
+      grid-template-columns: 32px 92px minmax(0, 1fr);
+      grid-template-areas:
+        "rank cover info"
+        "actions actions actions";
+      column-gap: 14px;
+      row-gap: 12px;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--color-border-divider);
+      align-items: start;
+    }
+
+    .book-rank-col {
+      grid-area: rank;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .book-rank-num {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--color-ink-strong);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .book-rank-col input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--color-books-cart-aa);
+      cursor: pointer;
+    }
+
+    .book-cover-col {
+      grid-area: cover;
+    }
+
+    .book-cover-frame {
+      width: 100%;
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border-button);
+    }
+
+    .book-cover-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .book-info-col {
+      grid-area: info;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .book-promo {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-price-books);
+      line-height: 1.4;
+      word-break: keep-all;
+    }
+
+    .book-heading-line {
+      margin: 0;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+
+    .book-category-prefix {
+      color: var(--color-ink-body);
+      font-weight: 400;
+      margin-right: 4px;
+    }
+
+    .book-title {
+      font-size: var(--font-size-book-title);
+      font-weight: 700;
+      color: var(--color-ink-strong);
+      letter-spacing: -0.015em;
+    }
+
+    .book-subtitle {
+      color: var(--color-ink-muted);
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    .book-meta {
+      margin: 0;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      line-height: 1.45;
+    }
+
+    .book-price-line {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.45;
+    }
+
+    .book-sale-price {
+      font-size: var(--font-size-books-price);
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-books);
+    }
+
+    /* 동일 판형 정가 대비 할인 절약 표시 (목록·상세 공통 구조) */
+    .savings-label {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border: 1px solid var(--color-border-divider);
+      border-radius: 2px;
+      background-color: var(--color-surface);
+      color: var(--color-price-books);
+      font-size: var(--font-size-savings);
+      font-weight: var(--font-weight-price);
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .books-summary .savings-label {
+      margin-left: 2px;
+    }
+
+    .detail-savings {
+      color: var(--color-price-detail-text-aa);
+    }
+
+    .book-rating-line {
+      margin: 0;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .star-mark {
+      color: var(--color-price-books);
+      font-weight: 700;
+    }
+
+    .book-delivery {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      line-height: 1.45;
+    }
+
+    .book-note {
+      margin: 0;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+      line-height: 1.45;
+    }
+
+    .book-ebook-line {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .book-ebook-line strong {
+      color: var(--color-ink-button);
+      font-weight: 700;
+    }
+
+    .book-actions-col {
+      grid-area: actions;
+      display: flex;
+      flex-direction: row;
+      gap: 6px;
+    }
+
+    .book-actions-col .btn-cart-list {
+      flex: 1 1 auto;
+    }
+
+    .book-actions-col .btn-outline-list {
+      flex: 0 0 88px;
+      height: var(--height-books-cart);
+    }
+
+    /* ==============================
+       #detail: 전자책 상세 화면
+       ============================== */
+    .detail-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .detail-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border: 1px solid var(--color-border-button);
+      border-radius: 2px;
+      background-color: var(--color-surface);
+      color: var(--color-ink-muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .detail-header {
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--color-border-divider);
+      margin-bottom: 24px;
+    }
+
+    .detail-title {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--color-ink-strong);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      word-break: keep-all;
+    }
+
+    .detail-meta {
+      margin: 0;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      line-height: 1.5;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .detail-cover-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .detail-cover-frame {
+      position: relative;
+      width: 100%;
+      max-width: 280px;
+      border: 1px solid var(--color-border-button);
+      background-color: var(--color-surface);
+    }
+
+    .detail-cover-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .detail-cover-badge {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      padding: 5px 10px;
+      border-radius: 2px;
+      background-color: var(--color-ink-button);
+      color: var(--color-surface);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .detail-cover-caption {
+      margin: 0;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+      text-align: center;
+    }
+
+    .detail-info-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* 에디션 전환 탭 (#single / #set) */
+    .edition-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--color-border-divider);
+      border-radius: 999px;
+      background-color: var(--color-surface-table-label);
+    }
+
+    .edition-tab {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 9px 12px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background-color: transparent;
+      color: var(--color-ink-button);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: center;
+      cursor: pointer;
+      word-break: keep-all;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .edition-tab:hover {
+      color: var(--color-ink-strong);
+    }
+
+    .edition-tab[aria-pressed="true"] {
+      background-color: var(--color-surface);
+      border-color: var(--color-border-divider);
+      color: var(--color-ink-strong);
+      font-weight: 700;
+    }
+
+    .edition-tab-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .edition-tab[aria-pressed="true"] .edition-tab-sub {
+      color: var(--color-ink-body);
+    }
+
+    /* 가격 비교표 */
+    .price-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-top: 1px solid var(--color-border-table-top);
+      border-bottom: 1px solid var(--color-border-divider);
+    }
+
+    .price-table th,
+    .price-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--color-border-divider);
+      font-size: 13px;
+      vertical-align: middle;
+      line-height: 1.45;
+    }
+
+    .price-table tr:last-child th,
+    .price-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .price-group-head {
+      width: 64px;
+      background-color: var(--color-surface-table-label);
+      color: var(--color-ink-strong);
+      font-weight: 700;
+      text-align: center;
+      border-right: 1px solid var(--color-border-divider);
+    }
+
+    .price-row-label {
+      width: 108px;
+      color: var(--color-ink-body);
+      font-weight: 400;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .price-row-value {
+      color: var(--color-ink-strong);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-accent-lg {
+      font-size: var(--font-size-detail-price);
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-detail);
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-accent-sm {
+      font-size: 14px;
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-detail-text-aa);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-card-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--color-price-detail-text-aa);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-list-del {
+      color: var(--color-ink-muted);
+      text-decoration: line-through;
+    }
+
+    .price-sub-note {
+      margin-left: 6px;
+      font-size: 12px;
+      color: var(--color-ink-body);
+    }
+
+    .detail-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+      font-size: 13px;
+      color: var(--color-ink-body);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .detail-stats-row strong {
+      color: var(--color-ink-strong);
+    }
+
+    /* 이용 방식 선택 & 상품금액 합계 바 */
+    .usage-summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      padding: 14px 0 6px;
+      border-top: 1px solid var(--color-border-divider);
+    }
+
+    .usage-fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .usage-legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .usage-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: var(--size-radio-target);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--color-ink-button);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .usage-option input[type="radio"] {
+      width: var(--size-radio-target);
+      height: var(--size-radio-target);
+      margin: 0;
+      accent-color: var(--color-detail-cart-aa);
+      cursor: pointer;
+    }
+
+    .detail-total-wrap {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 8px;
+    }
+
+    .detail-total-wrap .savings-label {
+      margin-left: 0;
+    }
+
+    .detail-total-label {
+      font-size: 13px;
+      color: var(--color-ink-body);
+      font-weight: 600;
+    }
+
+    #detail-total {
+      font-size: var(--font-size-detail-price);
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-detail);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    /* 상세 액션 버튼 줄 */
+    .detail-actions {
+      display: flex;
+      align-items: stretch;
+      gap: var(--gap-detail-actions);
+    }
+
+    .btn-detail-cart {
+      appearance: none;
+      flex: 1.25 1 0;
+      height: var(--height-detail-action);
+      padding: 0 16px;
+      border: 1px solid var(--color-detail-cart-aa);
+      border-radius: var(--radius-action);
+      background-color: var(--color-detail-cart-aa);
+      color: var(--color-surface);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 0.12s ease;
+    }
+
+    .btn-buy-preview {
+      appearance: none;
+      flex: 1 1 0;
+      height: var(--height-detail-action);
+      padding: 0 16px;
+      border: 1px solid var(--color-detail-buy-aa);
+      border-radius: var(--radius-action);
+      background-color: var(--color-detail-buy-aa);
+      color: var(--color-surface);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 0.12s ease;
+    }
+
+    .btn-detail-cart:hover,
+    .btn-buy-preview:hover {
+      filter: brightness(0.93);
+    }
+
+    /* 디지털 상품 안내 상자 */
+    .detail-notice {
+      padding: 14px 16px;
+      background-color: var(--color-surface-notice);
+      border: 1px solid var(--color-border-divider);
+    }
+
+    .detail-notice ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .detail-notice li {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--color-notice-text-aa);
+    }
+
+    .detail-notice li.notice-muted {
+      color: var(--color-ink-muted-notice-aa);
+    }
+
+    .detail-notice li.notice-active {
+      font-weight: 700;
+    }
+
+    /* 이용 가능 기기 안내 */
+    .device-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-border-divider);
+      font-size: 12px;
+      color: var(--color-ink-muted);
+    }
+
+    .device-strip-title {
+      color: var(--color-ink-strong);
+      font-weight: 700;
+    }
+
+    .device-chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border: 1px solid var(--color-border-button);
+      border-radius: 2px;
+      background-color: var(--color-surface);
+      color: var(--color-ink-button);
+      font-size: 12px;
+    }
+
+    /* ==============================
+       접근 가능한 장바구니 미리보기 dialog
+       ============================== */
+    #cart-dialog {
+      width: min(520px, calc(100vw - 32px));
+      max-height: calc(100vh - 48px);
+      padding: 0;
+      border: 1px solid var(--color-border-table-top);
+      border-radius: var(--radius-action);
+      background-color: var(--color-surface);
+      color: var(--color-ink-body);
+    }
+
+    #cart-dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.45);
+    }
+
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--color-border-divider);
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--color-ink-strong);
+    }
+
+    .dialog-close-x {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--color-border-button);
+      border-radius: var(--radius-action);
+      background-color: var(--color-surface);
+      color: var(--color-ink-button);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dialog-close-x:hover {
+      background-color: var(--color-surface-table-label);
+    }
+
+    .dialog-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      max-height: calc(100vh - 200px);
+    }
+
+    .dialog-notice {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      background-color: var(--color-surface-notice);
+      border: 1px solid var(--color-border-divider);
+      font-size: 12px;
+      color: var(--color-ink-muted-notice-aa);
+      line-height: 1.45;
+    }
+
+    .dialog-empty {
+      margin: 12px 0;
+      font-size: 14px;
+      color: var(--color-ink-body);
+      text-align: center;
+    }
+
+    .dialog-items {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--color-border-table-top);
+    }
+
+    .dialog-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--color-border-divider);
+      font-size: 13px;
+    }
+
+    .dialog-item-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dialog-item-title {
+      font-weight: 700;
+      color: var(--color-ink-strong);
+      word-break: keep-all;
+    }
+
+    .dialog-item-meta {
+      font-size: 12px;
+      color: var(--color-ink-muted);
+    }
+
+    .dialog-item-price {
+      flex-shrink: 0;
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-books);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .dialog-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-top: 14px;
+      font-size: 14px;
+      color: var(--color-ink-strong);
+      font-weight: 700;
+    }
+
+    .dialog-total-amount {
+      font-size: 20px;
+      font-weight: var(--font-weight-price);
+      color: var(--color-price-books);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dialog-footer {
+      display: flex;
+      justify-content: flex-end;
+      padding: 12px 20px 16px;
+      border-top: 1px solid var(--color-border-divider);
+    }
+
+    .dialog-confirm-btn {
+      appearance: none;
+      height: 40px;
+      padding: 0 22px;
+      border: 1px solid var(--color-tab-active-bg);
+      border-radius: var(--radius-action);
+      background-color: var(--color-tab-active-bg);
+      color: var(--color-surface);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .dialog-confirm-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    /* ==============================
+       반응형 (태블릿·데스크톱)
+       ============================== */
+    @media (min-width: 680px) {
+      .view-nav-inner {
+        padding: 12px 24px;
+      }
+
+      .page-main {
+        padding: 28px 24px 64px;
+      }
+
+      .book-row {
+        grid-template-columns: 44px 132px minmax(0, 1fr) 108px;
+        grid-template-areas: "rank cover info actions";
+        column-gap: 18px;
+        padding: 24px 0;
+      }
+
+      .book-actions-col {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .book-actions-col .btn-cart-list {
+        width: 100%;
+        padding: 0 8px;
+        white-space: normal;
+      }
+
+      .book-actions-col .btn-outline-list {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 32px;
+      }
+
+      .detail-grid {
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 40px;
+      }
+
+      .detail-cover-frame {
+        max-width: 320px;
+      }
+
+      .detail-actions {
+        max-width: 420px;
+      }
+    }
+
+    @media (min-width: 900px) {
+      .detail-grid {
+        grid-template-columns: 360px minmax(0, 1fr);
+        gap: 48px;
+      }
+
+      .detail-cover-frame {
+        max-width: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="view-nav">
+    <nav class="view-nav-inner" aria-label="화면 전환">
+      <button type="button" id="show-books" class="view-switch-btn" aria-pressed="true" aria-controls="books">주간 베스트</button>
+      <button type="button" id="show-detail" class="view-switch-btn" aria-pressed="false" aria-controls="detail">전자책 상세</button>
+    </nav>
+  </header>
+
+  <main class="page-main">
+    <section id="books" aria-labelledby="books-heading">
+      <div class="books-header">
+        <div class="books-title-wrap">
+          <h1 id="books-heading" class="page-heading">베스트셀러</h1>
+          <span class="tab-active">주간 베스트</span>
+        </div>
+        <p id="books-date" class="books-date"></p>
+      </div>
+
+      <p class="books-desc">국내도서 주간 베스트 순위입니다. 도서를 선택해 합계 금액을 확인하고 장바구니에 담을 내용을 미리 볼 수 있습니다.</p>
+
+      <div class="books-toolbar">
+        <div class="books-toolbar-left">
+          <label class="check-label" for="select-all">
+            <input type="checkbox" id="select-all">
+            <span>전체선택</span>
+          </label>
+          <span class="books-summary">
+            <span id="books-selected-count" class="books-summary-count"></span>
+            <span>선택 합계</span>
+            <strong id="books-total" class="books-total-value"></strong>
+            <span id="books-savings" class="savings-label" hidden></span>
+          </span>
+        </div>
+        <button type="button" id="books-cart" class="btn-cart-list">장바구니 담기</button>
+      </div>
+
+      <ol id="book-list" class="book-list" aria-label="주간 베스트 도서 목록"></ol>
+    </section>
+
+    <section id="detail" aria-labelledby="detail-title" hidden>
+      <div class="detail-tags" aria-label="상품 속성">
+        <span class="detail-tag">대여</span>
+        <span class="detail-tag">ePub</span>
+        <span class="detail-tag">소득공제</span>
+      </div>
+
+      <div class="detail-header">
+        <h1 id="detail-title" class="detail-title"></h1>
+        <p id="detail-meta" class="detail-meta"></p>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-cover-col">
+          <div class="detail-cover-frame">
+            <img id="detail-cover" src="" alt="">
+            <span class="detail-cover-badge" aria-hidden="true">eBook</span>
+          </div>
+          <p class="detail-cover-caption">배송되지 않는 디지털 상품으로, 알라딘 뷰어에서 이용할 수 있습니다.</p>
+        </div>
+
+        <div class="detail-info-col">
+          <div class="edition-tabs" role="group" aria-label="전자책 에디션 선택">
+            <button type="button" id="single" class="edition-tab" aria-pressed="true"></button>
+            <button type="button" id="set" class="edition-tab" aria-pressed="false"></button>
+          </div>
+
+          <table class="price-table" aria-label="대여 및 구매 가격 안내">
+            <tbody id="detail-price-tbody"></tbody>
+          </table>
+
+          <div id="detail-stats" class="detail-stats-row"></div>
+
+          <div class="usage-summary-bar">
+            <fieldset class="usage-fieldset">
+              <legend class="usage-legend">전자책 이용 방식 선택</legend>
+              <label class="usage-option" for="rent">
+                <input type="radio" name="usage" id="rent" value="rent">
+                <span id="rent-option-label"></span>
+              </label>
+              <label class="usage-option" for="buy">
+                <input type="radio" name="usage" id="buy" value="buy" checked>
+                <span>구매</span>
+              </label>
+            </fieldset>
+            <div class="detail-total-wrap">
+              <span class="detail-total-label">상품금액</span>
+              <strong id="detail-total"></strong>
+              <span id="detail-savings" class="savings-label detail-savings" hidden></span>
+            </div>
+          </div>
+
+          <div class="detail-actions">
+            <button type="button" id="detail-cart" class="btn-detail-cart">장바구니 담기</button>
+            <button type="button" id="detail-buy-preview" class="btn-buy-preview">구매 미리보기</button>
+          </div>
+
+          <div class="detail-notice" aria-label="전자책 이용 유의사항">
+            <ul id="detail-notice-list"></ul>
+          </div>
+
+          <div class="device-strip" aria-label="이용 가능 환경">
+            <span class="device-strip-title">이용 안내</span>
+            <span class="device-chip">다운로드</span>
+            <span class="device-chip">iOS APP</span>
+            <span class="device-chip">Android APP</span>
+            <span class="device-chip">PC</span>
+            <span class="device-chip">크레마</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="cart-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-header">
+      <h2 id="dialog-title" class="dialog-title">장바구니 담기 미리보기</h2>
+      <button type="button" id="dialog-close-x" class="dialog-close-x" aria-label="닫기">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <p id="dialog-notice" class="dialog-notice"></p>
+      <div id="dialog-content"></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" id="dialog-confirm" class="dialog-confirm-btn">확인</button>
+    </div>
+  </dialog>
+
+  <script src="catalog.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const catalog = window.catalog;
+      if (!catalog || !Array.isArray(catalog.best) || !catalog.editions) {
+        return;
+      }
+
+      const state = {
+        view: "books",
+        selectedRanks: new Set(catalog.best.map((item) => item.rank)),
+        editionKey: "single",
+        usage: "buy",
+        lastTrigger: null
+      };
+
+      const el = {
+        showBooks: document.getElementById("show-books"),
+        showDetail: document.getElementById("show-detail"),
+        booksSection: document.getElementById("books"),
+        detailSection: document.getElementById("detail"),
+        booksDate: document.getElementById("books-date"),
+        selectAll: document.getElementById("select-all"),
+        booksSelectedCount: document.getElementById("books-selected-count"),
+        booksTotal: document.getElementById("books-total"),
+        booksSavings: document.getElementById("books-savings"),
+        booksCart: document.getElementById("books-cart"),
+        bookList: document.getElementById("book-list"),
+        detailTitle: document.getElementById("detail-title"),
+        detailMeta: document.getElementById("detail-meta"),
+        detailCover: document.getElementById("detail-cover"),
+        singleBtn: document.getElementById("single"),
+        setBtn: document.getElementById("set"),
+        detailPriceTbody: document.getElementById("detail-price-tbody"),
+        detailStats: document.getElementById("detail-stats"),
+        rentRadio: document.getElementById("rent"),
+        buyRadio: document.getElementById("buy"),
+        rentOptionLabel: document.getElementById("rent-option-label"),
+        detailTotal: document.getElementById("detail-total"),
+        detailSavings: document.getElementById("detail-savings"),
+        detailCart: document.getElementById("detail-cart"),
+        detailBuyPreview: document.getElementById("detail-buy-preview"),
+        detailNoticeList: document.getElementById("detail-notice-list"),
+        dialog: document.getElementById("cart-dialog"),
+        dialogTitle: document.getElementById("dialog-title"),
+        dialogNotice: document.getElementById("dialog-notice"),
+        dialogContent: document.getElementById("dialog-content"),
+        dialogCloseX: document.getElementById("dialog-close-x"),
+        dialogConfirm: document.getElementById("dialog-confirm")
+      };
+
+      function parseWon(value) {
+        if (typeof value === "number" && Number.isFinite(value)) {
+          return value;
+        }
+        const cleaned = String(value || "0").replace(/[^\d.-]/g, "");
+        const parsed = Number(cleaned);
+        return Number.isFinite(parsed) ? parsed : 0;
+      }
+
+      function formatWon(value) {
+        return parseWon(value).toLocaleString("ko-KR") + "원";
+      }
+
+      function calcDiscount(listPrice, salePrice) {
+        const listNum = parseWon(listPrice);
+        const saleNum = parseWon(salePrice);
+        if (listNum <= 0 || saleNum >= listNum) {
+          return { percent: 0, savings: 0 };
+        }
+        const savings = listNum - saleNum;
+        return {
+          percent: Math.round((savings / listNum) * 100),
+          savings: savings
+        };
+      }
+
+      function formatDiscountSavings(listPrice, salePrice) {
+        const info = calcDiscount(listPrice, salePrice);
+        if (info.savings <= 0) {
+          return "";
+        }
+        return info.percent + "% · " + formatWon(info.savings) + " 절약";
+      }
+
+      function createEl(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) {
+          node.className = className;
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      function switchView(target) {
+        state.view = target === "detail" ? "detail" : "books";
+        const isBooks = state.view === "books";
+        el.booksSection.hidden = !isBooks;
+        el.detailSection.hidden = isBooks;
+        el.showBooks.setAttribute("aria-pressed", String(isBooks));
+        el.showDetail.setAttribute("aria-pressed", String(!isBooks));
+      }
+
+      function renderBooks() {
+        el.booksDate.textContent = catalog.bestDate ? catalog.bestDate + " 기준" : "";
+        el.bookList.textContent = "";
+
+        catalog.best.forEach((item) => {
+          const rank = item.rank;
+          const li = createEl("li", "book-row");
+
+          // 순위 + 체크박스 열
+          const rankCol = createEl("div", "book-rank-col");
+          const rankNum = createEl("span", "book-rank-num", rank + ".");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.id = "pick-" + rank;
+          checkbox.checked = state.selectedRanks.has(rank);
+          checkbox.setAttribute("aria-label", item.title + " 선택");
+          checkbox.dataset.rank = String(rank);
+          checkbox.addEventListener("change", () => {
+            if (checkbox.checked) {
+              state.selectedRanks.add(rank);
+            } else {
+              state.selectedRanks.delete(rank);
+            }
+            updateBooksSelectionUI();
+          });
+          rankCol.append(rankNum, checkbox);
+
+          // 표지 열
+          const coverCol = createEl("div", "book-cover-col");
+          const coverFrame = createEl("div", "book-cover-frame");
+          const img = document.createElement("img");
+          img.src = String(item.cover || "");
+          img.alt = item.title + " 표지";
+          coverFrame.append(img);
+          coverCol.append(coverFrame);
+
+          // 도서 정보 열
+          const infoCol = createEl("div", "book-info-col");
+
+          if (item.promo) {
+            infoCol.append(createEl("p", "book-promo", item.promo));
+          }
+
+          const headingLine = createEl("p", "book-heading-line");
+          headingLine.append(createEl("span", "book-category-prefix", "[국내도서]"));
+          const titleSpan = createEl("span", "book-title", item.title);
+          if (rank === 1) {
+            titleSpan.id = "title-1";
+          }
+          headingLine.append(titleSpan);
+          if (item.subtitle) {
+            headingLine.append(createEl("span", "book-subtitle", " - " + item.subtitle));
+          }
+          infoCol.append(headingLine);
+
+          const metaParts = [];
+          if (item.author) {
+            metaParts.push(item.author + " (지은이)");
+          }
+          const authorText = metaParts.join("") + (item.credit ? ", " + item.credit : "");
+          const metaSegments = [authorText, item.publisher, item.date].filter(Boolean);
+          infoCol.append(createEl("p", "book-meta", metaSegments.join(" | ")));
+
+          const priceLine = createEl("p", "book-price-line");
+          const listNum = parseWon(item.list);
+          const saleNum = parseWon(item.sale);
+          const savingsText = formatDiscountSavings(listNum, saleNum);
+          priceLine.append(document.createTextNode(formatWon(listNum) + " → "));
+          const saleEl = createEl("strong", "book-sale-price", formatWon(saleNum));
+          saleEl.id = "sale-" + rank;
+          priceLine.append(saleEl);
+          if (savingsText) {
+            priceLine.append(createEl("span", "savings-label", savingsText));
+          }
+          if (item.mileage !== undefined) {
+            priceLine.append(document.createTextNode(" · 마일리지 " + formatWon(item.mileage)));
+          }
+          infoCol.append(priceLine);
+
+          const ratingLine = createEl("p", "book-rating-line");
+          const starWrap = createEl("span", "star-mark", "★ " + Number(item.score).toFixed(1));
+          ratingLine.append(starWrap);
+          ratingLine.append(document.createTextNode("(" + parseWon(item.reviews).toLocaleString("ko-KR") + ") | 세일즈포인트 : " + parseWon(item.points).toLocaleString("ko-KR")));
+          infoCol.append(ratingLine);
+
+          if (item.delivery) {
+            infoCol.append(createEl("p", "book-delivery", item.delivery));
+          }
+          if (item.note) {
+            infoCol.append(createEl("p", "book-note", item.note));
+          }
+          if (item.ebook !== undefined) {
+            const ebookP = createEl("p", "book-ebook-line", "이 책의 전자책 : ");
+            ebookP.append(createEl("strong", "", formatWon(item.ebook)));
+            infoCol.append(ebookP);
+          }
+
+          // 우측 액션 열
+          const actionsCol = createEl("div", "book-actions-col");
+          const rowCartBtn = createEl("button", "btn-cart-list", item.reserved ? "예약 장바구니" : "장바구니");
+          rowCartBtn.type = "button";
+          rowCartBtn.setAttribute("aria-label", item.title + " " + (item.reserved ? "예약 장바구니" : "장바구니") + " 미리보기");
+          rowCartBtn.addEventListener("click", () => {
+            openCartDialog({
+              title: "장바구니 담기 미리보기",
+              notice: "로컬 미리보기 화면입니다. 실제 주문, 결제, 계정 저장은 실행되지 않습니다.",
+              items: [{
+                title: item.title,
+                meta: item.reserved ? "국내도서 · 예약도서" : "국내도서",
+                price: saleNum
+              }],
+              trigger: rowCartBtn
+            });
+          });
+
+          const rowToggleBtn = createEl("button", "btn-outline-list", state.selectedRanks.has(rank) ? "선택됨" : "선택");
+          rowToggleBtn.type = "button";
+          rowToggleBtn.dataset.toggleRank = String(rank);
+          rowToggleBtn.setAttribute("aria-pressed", String(state.selectedRanks.has(rank)));
+          rowToggleBtn.addEventListener("click", () => {
+            if (state.selectedRanks.has(rank)) {
+              state.selectedRanks.delete(rank);
+            } else {
+              state.selectedRanks.add(rank);
+            }
+            updateBooksSelectionUI();
+          });
+
+          actionsCol.append(rowCartBtn, rowToggleBtn);
+          li.append(rankCol, coverCol, infoCol, actionsCol);
+          el.bookList.append(li);
+        });
+
+        updateBooksSelectionUI();
+      }
+
+      function updateBooksSelectionUI() {
+        const totalItems = catalog.best.length;
+        const selectedItems = catalog.best.filter((item) => state.selectedRanks.has(item.rank));
+        const sum = selectedItems.reduce((acc, item) => acc + parseWon(item.sale), 0);
+        const totalSavings = selectedItems.reduce((acc, item) => acc + calcDiscount(item.list, item.sale).savings, 0);
+
+        el.selectAll.checked = totalItems > 0 && selectedItems.length === totalItems;
+        el.selectAll.indeterminate = selectedItems.length > 0 && selectedItems.length < totalItems;
+        el.booksSelectedCount.textContent = selectedItems.length + "종";
+        el.booksTotal.textContent = formatWon(sum);
+
+        if (selectedItems.length >= 2 && totalSavings > 0) {
+          el.booksSavings.textContent = "총 " + formatWon(totalSavings) + " 절약";
+          el.booksSavings.hidden = false;
+        } else {
+          el.booksSavings.textContent = "";
+          el.booksSavings.hidden = true;
+        }
+
+        catalog.best.forEach((item) => {
+          const cb = document.getElementById("pick-" + item.rank);
+          const isChecked = state.selectedRanks.has(item.rank);
+          if (cb) {
+            cb.checked = isChecked;
+          }
+          const toggle = el.bookList.querySelector('[data-toggle-rank="' + item.rank + '"]');
+          if (toggle) {
+            toggle.textContent = isChecked ? "선택됨" : "선택";
+            toggle.setAttribute("aria-pressed", String(isChecked));
+          }
+        });
+      }
+
+      function renderEditionTabs() {
+        [
+          { key: "single", btn: el.singleBtn },
+          { key: "set", btn: el.setBtn }
+        ].forEach(({ key, btn }) => {
+          const ed = catalog.editions[key];
+          if (!ed) return;
+          const active = state.editionKey === key;
+          btn.setAttribute("aria-pressed", String(active));
+          btn.textContent = "";
+          btn.append(createEl("span", "", ed.title));
+          btn.append(createEl("span", "edition-tab-sub", "구매 " + formatWon(ed.purchase) + " · 대여 " + ed.period));
+        });
+      }
+
+      function addTableRow(tbody, opts) {
+        const tr = document.createElement("tr");
+        if (opts.groupLabel) {
+          const groupTh = createEl("th", "price-group-head", opts.groupLabel);
+          groupTh.scope = "rowgroup";
+          groupTh.rowSpan = opts.groupSpan;
+          tr.append(groupTh);
+        }
+        const labelTh = createEl("th", "price-row-label", opts.label);
+        labelTh.scope = "row";
+        const valueTd = createEl("td", "price-row-value");
+        if (typeof opts.renderValue === "function") {
+          opts.renderValue(valueTd);
+        } else {
+          valueTd.textContent = String(opts.value);
+        }
+        tr.append(labelTh, valueTd);
+        tbody.append(tr);
+      }
+
+      function renderDetail() {
+        const ed = catalog.editions[state.editionKey];
+        if (!ed) return;
+
+        renderEditionTabs();
+
+        el.detailTitle.textContent = "[eBook] " + ed.title;
+        const metaPieces = [];
+        if (ed.author) {
+          metaPieces.push(ed.author + " (지은이)");
+        }
+        if (ed.translator) {
+          metaPieces.push(ed.translator + " (옮긴이)");
+        }
+        const rightMeta = [ed.publisher, ed.date].filter(Boolean).join(" | ");
+        el.detailMeta.textContent = [metaPieces.join(", "), rightMeta].filter(Boolean).join(" | ");
+
+        el.detailCover.src = String(ed.cover || "");
+        el.detailCover.alt = ed.title + " 전자책 표지";
+
+        // 가격 비교표 구성
+        const tbody = el.detailPriceTbody;
+        tbody.textContent = "";
+
+        const rentNum = parseWon(ed.rental);
+        const rentPointsNum = parseWon(ed.rentPoints);
+        const rentPtsPct = rentNum > 0 ? Math.round((rentPointsNum / rentNum) * 100) : 0;
+
+        addTableRow(tbody, {
+          groupLabel: "대여",
+          groupSpan: 2,
+          label: ed.period,
+          renderValue: (td) => {
+            const rentPrice = createEl("span", "price-accent-lg", formatWon(rentNum));
+            rentPrice.id = "rental-price";
+            td.append(rentPrice);
+            if (rentPointsNum > 0) {
+              td.append(createEl("span", "price-sub-note", "+ " + formatWon(rentPointsNum) + (rentPtsPct > 0 ? "(" + rentPtsPct + "%)" : "")));
+            }
+          }
+        });
+
+        addTableRow(tbody, {
+          label: "카드최대혜택가",
+          renderValue: (td) => {
+            td.append(createEl("span", "price-card-value", formatWon(ed.rentCard)));
+          }
+        });
+
+        const listNum = parseWon(ed.list);
+        const purchaseNum = parseWon(ed.purchase);
+        const discInfo = calcDiscount(listNum, purchaseNum);
+        const buySavingsText = formatDiscountSavings(listNum, purchaseNum);
+        const buyPointsNum = parseWon(ed.points);
+        const buyPtsPct = listNum > 0 ? Math.round((buyPointsNum / listNum) * 100) : 0;
+
+        addTableRow(tbody, {
+          groupLabel: "구매",
+          groupSpan: 4,
+          label: "전자책정가",
+          renderValue: (td) => {
+            if (discInfo.savings > 0) {
+              td.append(createEl("span", "price-list-del", formatWon(listNum)));
+            } else {
+              td.textContent = formatWon(listNum);
+            }
+          }
+        });
+
+        addTableRow(tbody, {
+          label: "판매가",
+          renderValue: (td) => {
+            td.append(createEl("span", "price-accent-sm", formatWon(purchaseNum)));
+            if (buySavingsText) {
+              td.append(createEl("span", "savings-label detail-savings", buySavingsText));
+            }
+          }
+        });
+
+        addTableRow(tbody, {
+          label: "카드최대혜택가",
+          renderValue: (td) => {
+            td.append(createEl("span", "price-card-value", formatWon(ed.buyCard)));
+          }
+        });
+
+        addTableRow(tbody, {
+          label: "마일리지",
+          value: formatWon(buyPointsNum) + (buyPtsPct > 0 ? " (" + buyPtsPct + "%)" : "")
+        });
+
+        // 판매지수 및 소득공제
+        el.detailStats.textContent = "";
+        const sp = createEl("span", "", "Sales Point : ");
+        sp.append(createEl("strong", "", parseWon(ed.sales).toLocaleString("ko-KR")));
+        const ded = createEl("span", "", "소득공제 ");
+        ded.append(createEl("strong", "", formatWon(ed.deduction)));
+        el.detailStats.append(sp, ded);
+
+        // 라디오 및 합계
+        el.rentOptionLabel.textContent = ed.period + " 대여";
+        el.rentRadio.checked = state.usage === "rent";
+        el.buyRadio.checked = state.usage === "buy";
+        updateDetailTotal();
+      }
+
+      function updateDetailTotal() {
+        const ed = catalog.editions[state.editionKey];
+        if (!ed) return;
+        const isBuy = state.usage === "buy";
+        const activePrice = isBuy ? parseWon(ed.purchase) : parseWon(ed.rental);
+        el.detailTotal.textContent = formatWon(activePrice);
+
+        const buySavingsText = isBuy ? formatDiscountSavings(ed.list, ed.purchase) : "";
+        if (buySavingsText) {
+          el.detailSavings.textContent = buySavingsText;
+          el.detailSavings.hidden = false;
+        } else {
+          el.detailSavings.textContent = "";
+          el.detailSavings.hidden = true;
+        }
+
+        const noticeLines = [
+          { text: "대여기간은 다운로드 시작일부터 카운팅됩니다.", emphasize: state.usage === "rent", muted: false },
+          { text: "대여도서는 소득공제 대상이 아닙니다.", emphasize: state.usage === "rent", muted: false },
+          { text: "배송되지 않는 디지털 상품으로, 알라딘 뷰어에서 이용 가능합니다.", emphasize: false, muted: true },
+          { text: "안정적으로 이용할 수 있도록 다운로드 후 독서를 권장합니다.", emphasize: false, muted: true }
+        ];
+        el.detailNoticeList.textContent = "";
+        noticeLines.forEach((line) => {
+          const cls = [
+            line.emphasize ? "notice-active" : "",
+            line.muted ? "notice-muted" : ""
+          ].filter(Boolean).join(" ");
+          el.detailNoticeList.append(createEl("li", cls, line.text));
+        });
+      }
+
+      function openCartDialog(opts) {
+        state.lastTrigger = opts.trigger || document.activeElement;
+        el.dialogTitle.textContent = opts.title;
+        el.dialogNotice.textContent = opts.notice;
+        el.dialogContent.textContent = "";
+
+        if (!opts.items || opts.items.length === 0) {
+          el.dialogContent.append(createEl("p", "dialog-empty", "선택된 도서가 없습니다. 목록에서 도서를 선택해 주세요."));
+        } else {
+          const list = createEl("ul", "dialog-items");
+          let total = 0;
+          opts.items.forEach((item) => {
+            total += parseWon(item.price);
+            const li = createEl("li", "dialog-item");
+            const info = createEl("div", "dialog-item-info");
+            info.append(createEl("span", "dialog-item-title", item.title));
+            if (item.meta) {
+              info.append(createEl("span", "dialog-item-meta", item.meta));
+            }
+            const price = createEl("span", "dialog-item-price", formatWon(item.price));
+            li.append(info, price);
+            list.append(li);
+          });
+          el.dialogContent.append(list);
+
+          const totalRow = createEl("div", "dialog-total-row");
+          totalRow.append(createEl("span", "", "합계 (" + opts.items.length + "종)"));
+          totalRow.append(createEl("span", "dialog-total-amount", formatWon(total)));
+          el.dialogContent.append(totalRow);
+        }
+
+        if (typeof el.dialog.showModal === "function") {
+          el.dialog.showModal();
+        } else {
+          el.dialog.setAttribute("open", "");
+        }
+        el.dialogConfirm.focus();
+      }
+
+      function closeCartDialog() {
+        if (el.dialog.open) {
+          if (typeof el.dialog.close === "function") {
+            el.dialog.close();
+          } else {
+            el.dialog.removeAttribute("open");
+          }
+        }
+      }
+
+      // 이벤트 연결
+      el.showBooks.addEventListener("click", () => switchView("books"));
+      el.showDetail.addEventListener("click", () => switchView("detail"));
+
+      el.selectAll.addEventListener("change", () => {
+        if (el.selectAll.checked) {
+          catalog.best.forEach((item) => state.selectedRanks.add(item.rank));
+        } else {
+          state.selectedRanks.clear();
+        }
+        updateBooksSelectionUI();
+      });
+
+      el.booksCart.addEventListener("click", () => {
+        const selected = catalog.best
+          .filter((item) => state.selectedRanks.has(item.rank))
+          .map((item) => ({
+            title: item.title,
+            meta: item.reserved ? "국내도서 · 예약도서" : "국내도서",
+            price: item.sale
+          }));
+        openCartDialog({
+          title: "선택 도서 장바구니 미리보기",
+          notice: "로컬 미리보기 화면입니다. 실제 주문, 결제, 계정 저장은 실행되지 않습니다.",
+          items: selected,
+          trigger: el.booksCart
+        });
+      });
+
+      el.singleBtn.addEventListener("click", () => {
+        state.editionKey = "single";
+        renderDetail();
+      });
+
+      el.setBtn.addEventListener("click", () => {
+        state.editionKey = "set";
+        renderDetail();
+      });
+
+      el.rentRadio.addEventListener("change", () => {
+        if (el.rentRadio.checked) {
+          state.usage = "rent";
+          updateDetailTotal();
+        }
+      });
+
+      el.buyRadio.addEventListener("change", () => {
+        if (el.buyRadio.checked) {
+          state.usage = "buy";
+          updateDetailTotal();
+        }
+      });
+
+      function openDetailPreview(title, notice, trigger) {
+        const ed = catalog.editions[state.editionKey];
+        if (!ed) return;
+        const isRent = state.usage === "rent";
+        openCartDialog({
+          title: title,
+          notice: notice,
+          items: [{
+            title: "[eBook] " + ed.title,
+            meta: isRent ? ed.period + " 대여 (소득공제 제외)" : "구매 (소득공제 " + formatWon(ed.deduction) + ")",
+            price: isRent ? ed.rental : ed.purchase
+          }],
+          trigger: trigger
+        });
+      }
+
+      el.detailCart.addEventListener("click", () => {
+        openDetailPreview(
+          "전자책 장바구니 담기 미리보기",
+          "로컬 미리보기 화면입니다. 실제 주문, 결제, 계정 저장은 실행되지 않습니다.",
+          el.detailCart
+        );
+      });
+
+      el.detailBuyPreview.addEventListener("click", () => {
+        openDetailPreview(
+          "전자책 구매 내용 미리보기",
+          "결제 전 선택 내용을 확인하는 로컬 미리보기입니다. 실제 구매는 진행되지 않습니다.",
+          el.detailBuyPreview
+        );
+      });
+
+      el.dialogCloseX.addEventListener("click", closeCartDialog);
+      el.dialogConfirm.addEventListener("click", closeCartDialog);
+      el.dialog.addEventListener("click", (event) => {
+        if (event.target === el.dialog) {
+          closeCartDialog();
+        }
+      });
+      el.dialog.addEventListener("close", () => {
+        if (state.lastTrigger && typeof state.lastTrigger.focus === "function") {
+          state.lastTrigger.focus();
+        }
+      });
+
+      // 초기 렌더
+      renderBooks();
+      renderDetail();
+      switchView("books");
+    })();
+  </script>
+</body>
+</html>

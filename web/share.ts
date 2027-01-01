@@ -6,6 +6,7 @@ import {esc} from './escape.ts';
 import {renderOffline} from './study-media.ts';
 import {profiles} from './cases/profile-registry.ts';
 import {colorsFor,frequentAccent} from './color-usage.ts';
+import {aladinSource} from './aladin-palette.ts';
 import {variantFor} from './cases/catalog-registry.ts';
 import {readyForCapture} from './cases/ready-for-capture.ts';
 import {revisionFor} from './cases/revisions.ts';
@@ -49,10 +50,10 @@ try {
   });
   for(const service of includeHome?[undefined,...selected]:selected){
     const slug=service?.slug??'home';
-    const accent=service?frequentAccent(colorsFor(service.slug),revisionFor(service.screens[0].id,'astra')?.color??variantFor(service.slug)?.modelColors.astra??profiles[service.slug].color):'var(--gyol-page-accent)';
+    const accent=slug==='aladin'?aladinSource.cart:service?frequentAccent(colorsFor(service.slug),revisionFor(service.screens[0].id,'astra')?.color??variantFor(service.slug)?.modelColors.astra??profiles[service.slug].color):'var(--gyol-page-accent)';
     const title=service?`${esc(service.screens[0].name)}<br>디자인 시스템`:'디자인 시스템<br>하네스';
     const note=service?service.screens.slice(0,2).map(screenName).map(esc).join('　/　')+
-      (service.screens.length>2?` 외 ${service.screens.length-2}개 화면`:''):'기존 화면의 동작을 기록하고<br>새 시안에서 같은 순서로 검사합니다.';
+      (service.screens.length>2?` 외 ${service.screens.length-2}개 화면`:''):'원본에서 컴포넌트와 토큰을 찾고<br>두 화면에서 함께 쓸 규칙을 확인합니다.';
     const ids=service?service.screens.slice(0,2).map(item=>item.id):homeExamples;
     await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="https://gyol.test/"><link rel="stylesheet" href="/site.css"><style>
       ${proseCSS(dotum)}

@@ -1,0 +1,239 @@
+{
+  "purpose": "알라딘의 국내도서 주간 순위에서 여러 권의 판매가를 합산하고 전자책 한 종의 대여 또는 구매 금액을 확인한다. 절약액은 같은 판형의 정가에서 즉시 구매할 수 있는 판매가를 뺀 양의 차액만 인정한다. 2026년 12월 보관 자료를 사용하며 현재 거래 조건이 아니다. observations.json의 C는 계산된 CSS, D는 DOM 실측, P는 압축 이미지의 영역 최빈색, B는 화면 거리다. 같은 역할에는 C를 우선한다. 빈 출처 배열은 화면 배치를 참고했더라도 측정값이 아닌 구현 제안이다. 표지와 광고는 색의 근거에서 제외한다.",
+  "components": [
+    {
+      "name": "본문 화면 이동",
+      "selector": ".views button",
+      "implementation": "switchView가 두 버튼의 aria-pressed, 본문 두 영역의 hidden과 제목을 함께 갱신한다. 활성 버튼만 높이 40px의 검은 알약 모양으로 표시한다.",
+      "source": "books.png 베스트셀러 제목 아래 주간 베스트 탭, C9·P7. 두 번째 탭을 전자책 상세로 연결한 것은 이번 구성이다.",
+      "reason": "화면을 오가도 선택한 권수와 전자책 이용 방식을 유지한다.",
+      "boundary": "C6의 파란색은 제외한 사이트 상단 서비스 메뉴 전용이다. 본문 탭이나 장바구니에 쓰지 않는다."
+    },
+    {
+      "name": "주간 집계 범위",
+      "selector": "#ranking .period, #ranking .definition",
+      "implementation": "연·월은 bestDate에서 가져오고 원본의 주차와 집계 설명을 나란히 배치한다. .snapshot에는 기준일을 표시한다.",
+      "source": "books.png 종합 오른쪽 2026년 12월 2주와 바로 아래 설명, catalog.js bestDate.",
+      "reason": "보관된 한 주의 순위임을 행 앞에서 알려 준다.",
+      "boundary": "다른 날짜를 조회할 수 있는 드롭다운이나 현재 시점의 순위로 제공하지 않는다."
+    },
+    {
+      "name": "목록 바로가기",
+      "selector": ".rail nav",
+      "implementation": "왼쪽 174px 열에 renderRow가 순위별 페이지 내 링크를 만든다. 대상 행은 고정 선택 줄을 피하도록 scroll-margin-top을 둔다. 835px 이하에서는 이 보조 열을 뺀다.",
+      "source": "books.png 종합 왼쪽의 가는 테두리 분류 열과 본문 위 순위 이동 줄. 네 순위로 줄여 합친 구성은 제안이다.",
+      "reason": "긴 목록에서 표지와 정보 열의 폭을 지키고 원하는 책으로 이동한다.",
+      "boundary": "이동은 체크 상태를 바꾸지 않으며 자료에 없는 분야별 목록을 만들지 않는다."
+    },
+    {
+      "name": "순위 상품 행",
+      "selector": "#rows > .book",
+      "implementation": "renderRow가 순위·표지·정보·동작을 26px 144px 가변폭 66px의 그리드에 놓는다. 기본 최소 높이는 294px, 열 간격은 14px이다. 620px 이하에서는 순위와 표지를 한 열에 놓고 동작을 아래로 옮긴다.",
+      "source": "books.png 1~3위의 반복 배치와 빈 행간, catalog.js best의 네 레코드. 네 번째는 같은 구조에 자료를 바꿔 적용했다.",
+      "reason": "별도 카드 배경 없이 같은 위치에서 가격과 표지를 비교한다.",
+      "boundary": "상세의 큰 표지나 가격표를 이 반복 행에 넣지 않는다."
+    },
+    {
+      "name": "순위별 복수 선택",
+      "selector": ".rank input[type=checkbox]",
+      "implementation": "각 체크박스를 picks에 상품별로 연결한다. 번호와 제목의 label 모두 해당 입력을 토글하고 change 때 syncSelection을 호출한다.",
+      "source": "books.png 각 순위 숫자 바로 아래의 사각 체크박스. 제목으로도 선택하는 동작은 제안이다.",
+      "reason": "작은 체크박스 외에 제목으로도 책을 골라 여러 권을 동시에 비교한다.",
+      "boundary": "표지 확대와 보관, 단일 상품 확인은 다른 책의 체크를 변경하지 않는다."
+    },
+    {
+      "name": "전체선택과 묶음 합계",
+      "selector": ".selection",
+      "implementation": "syncSelection은 #select-all의 checked와 indeterminate를 동기화한다. chosen이 선택한 종이책을 모으면 amount가 판매가를, showGroupSaving이 절약액을 따로 합산한다. output에서 함께 알리며 0권이면 #books-cart를 비활성화한다.",
+      "source": "books.png 첫 행 위 전체선택·장바구니 담기, catalog.js best[].list·sale. 혼합 상태, 고정 줄과 두 합계는 원본에 없는 구성이다.",
+      "reason": "전체를 선택하거나 일부를 해제한 직후 같은 기준으로 합계를 읽는다.",
+      "boundary": "정가·적립금·다른 판형 금액을 더하지 않는다. 전자책 이용 방식과는 별도의 상태다."
+    },
+    {
+      "name": "목록 표지와 확대",
+      "selector": ".jacket button, #enlarge",
+      "implementation": "cover가 허용한 로컬 파일의 원래 비율과 제목 대체문을 사용한다. 목록에만 .binding으로 약한 원근을 주고 enlarge는 평면 표지를 대화상자에 보여 준다.",
+      "source": "books.png 순위 오른쪽 표지와 미리보기, detail.png 왼쪽 표지. catalog.js cover. 표지만 확대하는 동작은 제안이다.",
+      "reason": "책의 외형을 구분하되 제공된 표지 밖의 내용은 만들지 않는다.",
+      "boundary": "표지의 고유색은 UI 토큰이 아니며 내지 미리보기나 구매로 이어지지 않는다."
+    },
+    {
+      "name": "목록 제목과 서지",
+      "selector": ".info h2, .info .meta",
+      "implementation": "printInfo는 분류 다음의 .name만 17px 굵은 검정으로 표시하고 부제는 .sub로 낮춘다. 저자·번역자·출판사·출간월은 별도 줄에서 구분한다.",
+      "source": "books.png 1위 부록 부제와 2위 번역자 줄, C7·C8·C16·D1, catalog.js best[].subtitle 및 credit.",
+      "reason": "정보가 많은 행에서도 제목을 먼저 찾고 없는 필드는 생략한다.",
+      "boundary": "상세 화면 제목이나 강조 문구 전체에 목록 제목의 크기와 색을 강제하지 않는다."
+    },
+    {
+      "name": "종이책 정가·판매가·적립",
+      "selector": ".price-line",
+      "implementation": "printInfo에서 purchaseTerms의 종이책 가격을 사용한다. 할인 시 정가 → 판매가 뒤에 showSaving을 붙이고 마일리지는 그 밖에 둔다. .print-price에만 원 단위까지 14px 700을 적용한다.",
+      "source": "books.png 저자 아래 가격 줄, C3·C12·D2, catalog.js best[].list·sale·mileage.",
+      "reason": "합계에 반영되는 가격만 굵게 읽힌다.",
+      "boundary": "가격 글자색을 버튼 바탕으로 쓰지 않으며 상세의 24px 금액과 구분한다."
+    },
+    {
+      "name": "같은 판형의 구매 절약 표시",
+      "selector": ".price-line .saving, .terms #discount",
+      "implementation": "purchaseTerms(book, format)가 같은 레코드의 list와 종이책 sale 또는 전자책 purchase를 원 단위 정수로 비교한다. 판매가가 정가보다 낮으면 showSaving이 차액을 정가로 나눈 백분율을 반올림하고 ‘할인율 · 차액원 절약’으로 표시한다. 그 외에는 문구를 비우고 숨긴다.",
+      "source": "books.png 저자 아래 정가 → 판매가와 할인율, detail.png 구매 행의 전자책정가와 판매가 옆 할인율·차액. catalog.js best[].list·sale 및 editions.*.list·purchase. 가운데점과 절약 문구는 이번 요청에 따른 변경이다.",
+      "reason": "판매가 옆에서 두 판형을 같은 방식으로 읽되 각 판형 자체의 정가만 기준으로 삼는다.",
+      "boundary": "정가와 같은 세트 구매, 대여, 카드최대혜택가, 마일리지, 공제액, 다른 판형의 전자책 가격에는 붙이지 않는다. 반올림한 비율로 차액을 역산하지 않는다."
+    },
+    {
+      "name": "선택한 종이책의 총 절약액",
+      "selector": "#books-savings, .preview-total .saving",
+      "implementation": "showGroupSaving이 종이책 두 권 이상일 때 각 purchaseTerms의 saved를 더한다. 합이 양수인 경우에만 ‘총 금액원 절약’을 합계 옆에 표시한다. 510px 이하 선택 줄에서는 합계 바로 밑에 놓는다.",
+      "source": "catalog.js best[].list·sale과 books.png 첫 행 위 일괄 선택 위치를 바탕으로 한 신규 표시다. 원본에는 묶음 절약액이 없다.",
+      "reason": "체크된 권수와 동일한 범위에서 실제 판매가 합계와 정가 대비 절약액을 비교한다.",
+      "boundary": "0권·1권이거나 절약액이 없으면 숨긴다. 할인액을 판매가 합계에서 다시 빼지 않으며 전자책 선택과 합산하지 않는다."
+    },
+    {
+      "name": "증정 안내와 독자 평가",
+      "selector": ".info .promo, .info .rating",
+      "implementation": "제목 위에는 promo를 텍스트로 출력하고 가격 아래에는 별 하나와 소수 한 자리 평점, 평가 수, 세일즈포인트를 조합한다.",
+      "source": "books.png 1~3위의 제목 위 문구와 가격 아래 별, catalog.js promo·score·reviews·points.",
+      "reason": "사은 정보와 평가를 분리해 숫자의 성격을 드러낸다.",
+      "boundary": "세일즈포인트는 적립금이 아니다. 증정 문구를 별도 배너로 키우지 않는다."
+    },
+    {
+      "name": "배송과 연관 가격 안내",
+      "selector": ".info .delivery, .info .extra",
+      "implementation": "delivery 앞의 여백을 늘리고 양탄자배송일 때만 .fast를 붙인다. note와 ebook은 값이 있을 때만 보조 줄을 만든다.",
+      "source": "books.png 1위 예약 발송 설명, 2위 전자책 금액, 3위 양탄자배송 표식. catalog.js delivery·note·ebook.",
+      "reason": "출고 예정과 다른 형식의 가격을 본 판매 조건에서 구별한다.",
+      "boundary": "보관 당시 배송 문구를 현재 날짜로 환산하지 않으며 관련 없는 상세 도서로 연결하지 않는다."
+    },
+    {
+      "name": "목록 장바구니",
+      "selector": "#books .print-cart",
+      "implementation": "행 버튼은 printItem 한 건, #books-cart는 chosen 전체를 review로 보낸다. 4px 모서리이며 .reserved에서는 예약 문구를 덧붙여 높이 41px로 표시한다.",
+      "source": "books.png 1위 예약과 2위 일반 장바구니, C1·C10·B1. P1·P2는 압축 화면 대조에만 사용했다. 묶음 버튼에 행 강조색을 확장했다.",
+      "reason": "수량 범위가 달라도 담을 내역 확인이라는 공통 동작을 알아본다.",
+      "boundary": "혼자 확인한 행을 전체선택에 추가하지 않는다. 상세 장바구니 C2와 미세한 색 차이를 유지한다."
+    },
+    {
+      "name": "목록 보조 동작",
+      "selector": ".row-actions .print-now, .row-actions .keep",
+      "implementation": "일반 버튼의 흰 바탕과 회색 글씨를 공유하고 바로구매에만 진한 분홍 윤곽을 준다. 예약 여부를 반영해 review의 단일 내역 또는 toggleSaved를 호출한다.",
+      "source": "books.png 오른쪽 세로 버튼의 두 번째와 세 번째, C13·C14·C15. 바로구매 윤곽 색은 구현용 조정이다.",
+      "reason": "장바구니가 행 안에서 유일한 채움 버튼으로 남는다.",
+      "boundary": "상세 바로구매의 붉은 바탕을 목록에 이식하지 않고 결제를 실행하지 않는다."
+    },
+    {
+      "name": "임시 보관함",
+      "selector": ".keep, .shelf",
+      "implementation": "toggleSaved가 메모리 Set을 변경하고 syncSaved가 상품별 aria-pressed와 이름을 바꾼다. updateShelf는 넓은 화면의 바로가기만 다시 만든다.",
+      "source": "books.png 각 행 보관함, detail.png 보관함 +. 현재 화면에만 유지하는 토글과 왼쪽 목록은 제안이다.",
+      "reason": "담을 책 선택과 별도로 다시 볼 책을 표시한다.",
+      "boundary": "보관은 합계에 영향을 주지 않는다. 계정·브라우저 저장소·서버에 기록하지 않는다."
+    },
+    {
+      "name": "전자책 서지와 대표 표지",
+      "selector": ".bibliography, .digital-cover",
+      "implementation": "selectEdition이 제목·저자·역자·출판사·날짜·표지를 교체한다. 넓은 화면은 500px 표지와 조건 열 사이 60px, 700px 이하에서는 전자책 선택 아래로 표지를 배치한다.",
+      "source": "detail.png 대여·ePub·소득공제 표시와 서지 아래의 좌우 두 열, catalog.js editions.",
+      "reason": "이용 조건을 보기 전에 어떤 책인지 확인할 수 있다.",
+      "boundary": "목록의 순위와 배송 정보를 전자책의 속성으로 표시하지 않는다."
+    },
+    {
+      "name": "전자책 전환",
+      "selector": ".editions button",
+      "implementation": "#single과 #set 중 선택한 버튼에만 aria-pressed=true와 흰 선택면을 준다. selectEdition은 이용 방식을 유지하며 조건과 금액, 보관 상태를 함께 갱신한다.",
+      "source": "detail.png 가격표 위 전자책·종이책 분할 선택의 외형. catalog.js editions.single과 editions.set을 고르는 기능으로 바꾼 것은 제안이다.",
+      "reason": "두 책의 제목을 노출하고 현재 조건이 적용되는 대상을 구분한다.",
+      "boundary": "단권과 세트는 서로 다른 도서다. 대여·구매 선택이나 사이트 화면 이동과 합치지 않는다."
+    },
+    {
+      "name": "대여·구매 조건표",
+      "selector": ".terms",
+      "implementation": "displayRate는 두 행의 숫자와 원을 나눠 표시한다. selectEdition이 purchaseTerms로 구매 정가 취소선을 결정한다. .rent-benefit은 대여 전용 정가가 없어 기간과 대여료만 표시하고 구매 정가와 비교하지 않는다.",
+      "source": "detail.png 대여 기간과 구매 정가·판매가·카드최대혜택가, C4·D3·P6·P9·P10. catalog.js editions의 기간·가격·적립 필드.",
+      "reason": "대여 기간과 조건부 카드 가격을 둘 다 보이면서 실제로 선택할 수 있는 가격과 대조한다.",
+      "boundary": "카드 가격, 정가, 마일리지를 결제 기준 금액으로 대체하지 않는다."
+    },
+    {
+      "name": "전자책 판매 지표와 공제",
+      "selector": ".metrics",
+      "implementation": "selectEdition에서 sales는 숫자로, deduction은 구매 조건을 붙인 원화로 나란히 갱신한다.",
+      "source": "detail.png 가격표 아래 Sales Point와 소득공제, catalog.js editions의 sales·deduction.",
+      "reason": "가격표와 주문 영역 사이에서 선택한 책의 보조 수치를 확인한다.",
+      "boundary": "소득공제를 대여에 적용하거나 현재 상품금액에서 빼지 않는다."
+    },
+    {
+      "name": "이용 방식과 상품금액",
+      "selector": ".order",
+      "implementation": "같은 이름의 20px 라디오 #rent와 #buy를 사용한다. 구매가 초기값이다. currentItem은 구매 시 purchaseTerms를, 대여 시 rental만 반환한다. syncMethod가 판형 또는 방식 변경 때 #detail-total과 즉시 동작 문구를 갱신하고 대여 선택 시 구매 절약 문구를 지운다.",
+      "source": "detail.png 구매가 선택된 라디오와 오른쪽 상품금액, C4·C11·D4, catalog.js editions의 period·rental·purchase.",
+      "reason": "상호 배타적인 이용 방식 하나만 가격과 대화상자에 반영한다.",
+      "boundary": "종이책처럼 여러 조건을 동시에 합산하지 않는다. 대여 기간은 판을 바꿀 때 함께 바뀐다."
+    },
+    {
+      "name": "상세 장바구니와 즉시 동작",
+      "selector": ".detail-actions",
+      "implementation": "57px 높이의 각진 버튼을 4px 간격으로 놓는다. #detail-cart와 #detail-now는 같은 currentItem을 각각 담기 또는 즉시 내역으로 review에 넘긴다. 보관함은 윤곽만 표시한다.",
+      "source": "detail.png 상품금액 아래 가로 버튼, C2·C5·C17·B2~B5. P3·P4는 화면 대조용이다. 선물 동작은 생략했다.",
+      "reason": "담기와 즉시 구매의 다른 바탕색 및 동작 우선순위를 유지한다.",
+      "boundary": "붉은색은 상세 즉시 동작에만 사용한다. 버튼은 주문·결제·다운로드를 실행하지 않는다."
+    },
+    {
+      "name": "이용 안내",
+      "selector": ".guide",
+      "implementation": "연회색 면에서 대여 기산일·공제 제외·뷰어 안내를 14px의 짧은 문단으로 분리한다.",
+      "source": "detail.png 구매 동작 아래 네 줄 안내, P5.",
+      "reason": "이용 조건을 상품금액과 분리하면서 버튼 가까이에 둔다.",
+      "boundary": "조건표 왼쪽 셀의 P6와 바탕색을 합치지 않고 광고 영역으로 사용하지 않는다."
+    },
+    {
+      "name": "담을 내역 확인창",
+      "selector": "dialog#preview",
+      "implementation": "review가 표지·제목·예약 또는 이용 방식·가격과 amount 합계를 만든다. 종이책 묶음은 선택 줄과 같은 showGroupSaving으로 절약액을 덧붙인다. preview는 제목이 연결된 네이티브 dialog를 showModal로 연다. 닫기 또는 Esc로 종료하면 호출 위치에 초점을 돌린다.",
+      "source": "신규 제안. 두 원본의 장바구니 버튼에서 시작해 catalog.js의 선택 레코드만 사용한다. 원본에 열린 확인창은 없다.",
+      "reason": "실제 거래 없이 선택한 내역과 금액을 키보드로도 검토한다.",
+      "boundary": "열 때마다 내용을 교체한다. 이전 미리보기와 누적하거나 닫을 때 선택을 초기화하지 않는다."
+    }
+  ],
+  "tokens": [
+    {"name":"--paper","value":"#FFFFFF","source":["P8"],"reason":"목록 행 사이 흰 여백을 본문 바탕으로 유지한다."},
+    {"name":"--book-ink","value":"#444444","source":["C8"],"reason":"목록 서지와 본문을 제목보다 한 단계 낮춘다."},
+    {"name":"--book-muted","value":"#737373","source":["C16"],"reason":"목록 부제와 보조 설명에 쓰는 글자색이다."},
+    {"name":"--title-ink","value":"#000000","source":["C7"],"reason":"목록의 책 이름을 식별한다. 선택 탭의 검정과 역할을 분리한다."},
+    {"name":"--title-size","value":"17px","source":["D1"],"reason":"한 줄 안의 분류·부제보다 도서명을 크게 표시한다."},
+    {"name":"--tab-on","value":"#000000","source":["C9","P7"],"reason":"주간 베스트를 나타낸 본문 활성 탭의 바탕이다. 상단 서비스 바와 구별한다."},
+    {"name":"--print-sale","value":"#DD2483","source":["C3"],"reason":"할인 후 종이책 판매가 글자의 계산값이다. 담기 버튼 색과 분리한다."},
+    {"name":"--print-sale-size","value":"14px","source":["D2"],"reason":"목록에서 정가와 함께 읽히는 판매가 크기다."},
+    {"name":"--print-sale-weight","value":"700","source":["C12"],"reason":"판매가 숫자와 원을 정가보다 굵게 한다."},
+    {"name":"--print-cart","value":"#DF2F7F","source":["C1"],"reason":"일반·예약 목록 장바구니 바탕이다. P1·P2의 근삿값 대신 계산값을 따른다."},
+    {"name":"--print-radius","value":"4px","source":["C10"],"reason":"목록 장바구니의 작은 모서리를 같은 줄의 보조 버튼까지 확장한다."},
+    {"name":"--reserved-height","value":"41px","source":["B1"],"reason":"예약 문구가 추가되는 1위 버튼의 색 영역 높이다."},
+    {"name":"--plain-fill","value":"#FFFFFF","source":["C13"],"reason":"보관함 등 일반 버튼 바탕은 강조 동작과 구분한다."},
+    {"name":"--plain-line","value":"#E1E1E1","source":["C14"],"reason":"일반 버튼의 얇은 경계다. 목록의 가벼운 구분선에도 사용한다."},
+    {"name":"--plain-ink","value":"#333333","source":["C15"],"reason":"일반 버튼의 중립 글자색이다. 상세 일반 문구에 재사용한 것은 구현 선택이다."},
+    {"name":"--ebook-price","value":"#EB217C","source":["C4"],"reason":"전자책 판매가 숫자색을 같은 열의 대여료와 상품금액에도 적용한다."},
+    {"name":"--ebook-amount-size","value":"24px","source":["C11","D3"],"reason":"상품금액과 대여료 숫자를 큰 크기로 정렬한다."},
+    {"name":"--ebook-cart","value":"#DF307F","source":["C2"],"reason":"상세 장바구니의 계산된 바탕색이다. P3의 압축색이나 C1로 통합하지 않는다."},
+    {"name":"--ebook-buy","value":"#E24457","source":["C5","P4"],"reason":"상세 바로구매를 장바구니와 구별하는 바탕이다."},
+    {"name":"--ebook-action-height","value":"57px","source":["C17","B2","B3"],"reason":"상세 장바구니와 즉시 동작 높이를 맞춘다."},
+    {"name":"--ebook-action-gap","value":"4px","source":["B4","B5"],"reason":"상세 가로 동작 사이의 짧은 간격이다. 목록 모서리와는 별도 규칙이다."},
+    {"name":"--method-size","value":"20px","source":["D4"],"reason":"대여와 구매 라디오의 크기다. 클릭 가능한 레이블은 더 넓다."},
+    {"name":"--guide-fill","value":"#F6F6F6","source":["P5"],"reason":"상세 하단 안내 상자의 이미지 영역 최빈색이다."},
+    {"name":"--term-fill","value":"#FAFAFA","source":["P6"],"reason":"대여 행 왼쪽 셀의 바탕을 구매 행에도 이어 쓴다."},
+    {"name":"--offer-rule","value":"#E0E0E0","source":["P9"],"reason":"대여와 구매 사이의 구분선은 바깥 선보다 옅게 한다."},
+    {"name":"--offer-edge","value":"#CCCCCC","source":["P10"],"reason":"가격표 윗선의 이미지 측정값을 아랫선에도 반복한다."},
+    {"name":"--small-pink","value":"#B91F6C","source":[],"reason":"대비 조정 제안이다. 흰색·연회색 위 사은 문구, 적립 숫자, 안내와 윤곽 글자는 같은 분홍 계열의 어두운 톤으로 조정했다. 관찰값이 아니며 판매가나 채움 버튼을 바꾸지 않는다."},
+    {"name":"--saving-ink","value":"#B91F6C","source":[],"reason":"새 절약 문구 전용으로 기존 작은 글자용 분홍 대비 조정색을 재사용한다. 원본 실측이 아니며 C3·C4 판매가, 카드 혜택, 적립 표기의 스타일과 독립적이다."},
+    {"name":"--saving-size","value":"13px","source":[],"reason":"두 화면의 판매가 옆 보조 문구를 목록 본문 밀도로 맞춘 제안이다. 판매가 자체의 D2·C11을 변경하지 않는다. 좁은 화면의 묶음 절약 문구만 12px로 줄인다."},
+    {"name":"--rank-check","value":"#333333","source":[],"reason":"새 선택 표시의 중립색 제안이다. 검은 활성 탭과 의미를 분리한다."},
+    {"name":"--rating-mark","value":"#DD2483","source":[],"reason":"목록의 작은 별에 같은 계열의 분홍을 재사용하는 제안이다. 평가 아이콘 색의 별도 실측값은 없다."},
+    {"name":"--method-dot","value":"#DF307F","source":[],"reason":"상세 하단의 분홍 선택점을 네이티브 라디오로 표현하기 위한 제안이다. 바탕 버튼의 관찰값으로 간주하지 않는다."},
+    {"name":"--delivery-label","value":"#995100","source":[],"reason":"3위 양탄자배송의 작은 글자에 적용한 주황 계열의 어두운 대비 조정안이다. 실측값은 아니다."},
+    {"name":"--delivery-fill","value":"#FFF3D6","source":[],"reason":"목록의 양탄자배송 표식에 한정한 옅은 바탕 제안이다."},
+    {"name":"--edition-track","value":"#F1F1F1","source":[],"reason":"상세의 분할 선택에서 흰 활성 면을 받치는 중립 바탕 제안이다."},
+    {"name":"--reading-font","value":"Arial, 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', sans-serif","source":[],"reason":"두 화면의 숫자와 한글 고딕체 폭을 맞추는 로컬 대체 서체 순서다. 실제 글꼴 이름은 측정되지 않았다."},
+    {"name":"--list-copy","value":"13px","source":[],"reason":"목록 저자·배송 문구의 촘촘한 줄바꿈을 재현하는 본문 크기 제안이다."},
+    {"name":"--detail-copy","value":"15px","source":[],"reason":"가격표와 이용 방식 레이블을 목록 정보보다 넓게 읽기 위한 제안이다."},
+    {"name":"--list-width","value":"914px","source":[],"reason":"books.png 분류 열 왼쪽에서 행 버튼 오른쪽까지의 비례를 따른 데스크톱 최대 폭 제안이다."},
+    {"name":"--detail-width","value":"1060px","source":[],"reason":"detail.png 좌우 열의 비례를 큰 표지와 가격표 두 열로 구현한 최대 폭 제안이다."}
+  ]
+}

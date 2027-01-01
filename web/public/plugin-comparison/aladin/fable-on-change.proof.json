@@ -1,0 +1,968 @@
+{
+  "components": [
+    {
+      "name": "화면 전환 내비게이션 · Navigation",
+      "screens": [],
+      "invalidSelector": false
+    },
+    {
+      "name": "순위 도서 행",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "도서 선택 체크박스 · Checkbox",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "전체선택 체크박스 · Checkbox(묶음)",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "종이책 가격 줄",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "즉시 할인 표기",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "평점·세일즈포인트 표기",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "예약판매 배지 · Badge",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "선택 합계 바",
+      "screens": [
+        "books"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "장바구니 버튼 · Button(장바구니)",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "일반 버튼 · Button(기본)",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "전자책 선택 · 토글 버튼 묶음",
+      "screens": [
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "이용 방식 라디오 · Radio",
+      "screens": [
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "이용 방식별 가격 표",
+      "screens": [
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "상품금액 표시",
+      "screens": [
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "전자책 상품 머리말",
+      "screens": [
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "이용 안내 상자",
+      "screens": [
+        "detail"
+      ],
+      "invalidSelector": false
+    },
+    {
+      "name": "담을 내용 대화상자 · Dialog",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "invalidSelector": false
+    }
+  ],
+  "tokens": [
+    {
+      "name": "--color-cart-list-bg",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "C1"
+      ],
+      "unknown": [],
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "name": "--color-cart-detail-bg",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "C2"
+      ],
+      "unknown": [],
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "name": "--color-price-print",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "C3"
+      ],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--color-price-ebook",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "C4"
+      ],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--color-saving",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C8"
+      ],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--color-nav-selected-bg",
+      "screens": [],
+      "matched": [],
+      "unknown": [],
+      "properties": []
+    },
+    {
+      "name": "--color-title",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C7"
+      ],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--color-text",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C8"
+      ],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--color-text-sub",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C16"
+      ],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--color-button-bg",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C13"
+      ],
+      "unknown": [],
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "name": "--color-button-border",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C14"
+      ],
+      "unknown": [],
+      "properties": [
+        "border-bottom-color",
+        "border-left-color",
+        "border-right-color",
+        "border-top-color"
+      ]
+    },
+    {
+      "name": "--color-button-text",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "C15"
+      ],
+      "unknown": [],
+      "properties": [
+        "border-bottom-color",
+        "border-left-color",
+        "border-right-color",
+        "border-top-color",
+        "box-shadow",
+        "color"
+      ]
+    },
+    {
+      "name": "--radius-cart-list",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "C10"
+      ],
+      "unknown": [],
+      "properties": [
+        "border-bottom-left-radius",
+        "border-bottom-right-radius",
+        "border-top-left-radius",
+        "border-top-right-radius"
+      ]
+    },
+    {
+      "name": "--height-cart-list",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "B1"
+      ],
+      "unknown": [],
+      "properties": [
+        "min-height"
+      ]
+    },
+    {
+      "name": "--height-cart-detail",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "C17",
+        "B2"
+      ],
+      "unknown": [],
+      "properties": [
+        "min-height"
+      ]
+    },
+    {
+      "name": "--size-book-title",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "D1"
+      ],
+      "unknown": [],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "name": "--size-price-print",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "D2"
+      ],
+      "unknown": [],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "name": "--weight-price-print",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "C12"
+      ],
+      "unknown": [],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "name": "--size-price-ebook",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "C11",
+        "D3"
+      ],
+      "unknown": [],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "name": "--size-usage-radio",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "D4"
+      ],
+      "unknown": [],
+      "properties": [
+        "height",
+        "width"
+      ]
+    },
+    {
+      "name": "--color-page-bg",
+      "screens": [
+        "books"
+      ],
+      "matched": [
+        "P8"
+      ],
+      "unknown": [],
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "name": "--color-notice-bg",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "P5"
+      ],
+      "unknown": [],
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "name": "--color-rowhead-bg",
+      "screens": [
+        "detail"
+      ],
+      "matched": [
+        "P6"
+      ],
+      "unknown": [],
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "name": "--color-divider",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "P9"
+      ],
+      "unknown": [],
+      "properties": [
+        "border-bottom-color",
+        "border-left-color",
+        "border-right-color",
+        "border-top-color"
+      ]
+    },
+    {
+      "name": "--color-table-rule",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [
+        "P10"
+      ],
+      "unknown": [],
+      "properties": [
+        "border-bottom-color",
+        "border-top-color"
+      ]
+    },
+    {
+      "name": "--color-on-fill",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "name": "--size-cart-label",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "name": "--size-total-print",
+      "screens": [
+        "books"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "name": "--size-body",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "name": "--radius-control",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "border-bottom-left-radius",
+        "border-bottom-right-radius",
+        "border-top-left-radius",
+        "border-top-right-radius"
+      ]
+    },
+    {
+      "name": "--radius-nav",
+      "screens": [],
+      "matched": [],
+      "unknown": [],
+      "properties": []
+    },
+    {
+      "name": "--color-focus",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "outline-color"
+      ]
+    },
+    {
+      "name": "--font-family",
+      "screens": [
+        "books",
+        "detail"
+      ],
+      "matched": [],
+      "unknown": [],
+      "properties": [
+        "font-family"
+      ]
+    },
+    {
+      "name": "--page-max",
+      "screens": [],
+      "matched": [],
+      "unknown": [],
+      "properties": []
+    },
+    {
+      "name": "--page-pad",
+      "screens": [],
+      "matched": [],
+      "unknown": [],
+      "properties": []
+    }
+  ],
+  "unlisted": [],
+  "levels": [
+    {
+      "width": 1280,
+      "guardResults": {
+        "catalog": true,
+        "select": true,
+        "all": true,
+        "purchase": true,
+        "rental": true,
+        "bundle": true,
+        "return": true,
+        "keyboard": true,
+        "fit": true
+      },
+      "ruleResults": {
+        "savingList": true,
+        "savingDetail": true,
+        "selected": true,
+        "deselect": true,
+        "palette": true
+      },
+      "targets": {
+        "title": {
+          "property": "font-size",
+          "actual": "17px",
+          "variables": [
+            {
+              "name": "--size-book-title",
+              "value": "17px"
+            }
+          ]
+        },
+        "sale": {
+          "property": "font-size",
+          "actual": "14px",
+          "variables": [
+            {
+              "name": "--size-price-print",
+              "value": "14px"
+            }
+          ]
+        },
+        "saleInk": {
+          "property": "color",
+          "actual": "#dd2483",
+          "variables": [
+            {
+              "name": "--color-price-print",
+              "value": "#DD2483"
+            }
+          ]
+        },
+        "fee": {
+          "property": "font-size",
+          "actual": "24px",
+          "variables": [
+            {
+              "name": "--size-price-ebook",
+              "value": "24px"
+            }
+          ]
+        },
+        "feeInk": {
+          "property": "color",
+          "actual": "#eb217c",
+          "variables": [
+            {
+              "name": "--color-price-ebook",
+              "value": "#EB217C"
+            }
+          ]
+        },
+        "booksTotal": {
+          "property": "color",
+          "actual": "#dd2483",
+          "variables": [
+            {
+              "name": "--color-price-print",
+              "value": "#DD2483"
+            }
+          ]
+        },
+        "detailTotal": {
+          "property": "color",
+          "actual": "#eb217c",
+          "variables": [
+            {
+              "name": "--color-price-ebook",
+              "value": "#EB217C"
+            }
+          ]
+        },
+        "booksAction": {
+          "property": "background-color",
+          "actual": "#df2f7f",
+          "variables": [
+            {
+              "name": "--color-cart-list-bg",
+              "value": "#DF2F7F"
+            }
+          ]
+        },
+        "detailAction": {
+          "property": "background-color",
+          "actual": "#df307f",
+          "variables": [
+            {
+              "name": "--color-cart-detail-bg",
+              "value": "#DF307F"
+            }
+          ]
+        }
+      },
+      "totals": {
+        "one": "22,500원",
+        "two": "39,150원",
+        "second": "16,650원",
+        "all": "66,150원",
+        "three": "58,950원",
+        "four": "66,150원",
+        "buy": "18,000원",
+        "rent": "10,000원",
+        "setRent": "19,600원",
+        "setBuy": "39,200원",
+        "back": "18,000원"
+      }
+    },
+    {
+      "width": 390,
+      "guardResults": {
+        "catalog": true,
+        "select": true,
+        "all": true,
+        "purchase": true,
+        "rental": true,
+        "bundle": true,
+        "return": true,
+        "keyboard": true,
+        "fit": true
+      },
+      "ruleResults": {
+        "savingList": true,
+        "savingDetail": true,
+        "selected": true,
+        "deselect": true,
+        "palette": true
+      },
+      "targets": {
+        "title": {
+          "property": "font-size",
+          "actual": "17px",
+          "variables": [
+            {
+              "name": "--size-book-title",
+              "value": "17px"
+            }
+          ]
+        },
+        "sale": {
+          "property": "font-size",
+          "actual": "14px",
+          "variables": [
+            {
+              "name": "--size-price-print",
+              "value": "14px"
+            }
+          ]
+        },
+        "saleInk": {
+          "property": "color",
+          "actual": "#dd2483",
+          "variables": [
+            {
+              "name": "--color-price-print",
+              "value": "#DD2483"
+            }
+          ]
+        },
+        "fee": {
+          "property": "font-size",
+          "actual": "24px",
+          "variables": [
+            {
+              "name": "--size-price-ebook",
+              "value": "24px"
+            }
+          ]
+        },
+        "feeInk": {
+          "property": "color",
+          "actual": "#eb217c",
+          "variables": [
+            {
+              "name": "--color-price-ebook",
+              "value": "#EB217C"
+            }
+          ]
+        },
+        "booksTotal": {
+          "property": "color",
+          "actual": "#dd2483",
+          "variables": [
+            {
+              "name": "--color-price-print",
+              "value": "#DD2483"
+            }
+          ]
+        },
+        "detailTotal": {
+          "property": "color",
+          "actual": "#eb217c",
+          "variables": [
+            {
+              "name": "--color-price-ebook",
+              "value": "#EB217C"
+            }
+          ]
+        },
+        "booksAction": {
+          "property": "background-color",
+          "actual": "#df2f7f",
+          "variables": [
+            {
+              "name": "--color-cart-list-bg",
+              "value": "#DF2F7F"
+            }
+          ]
+        },
+        "detailAction": {
+          "property": "background-color",
+          "actual": "#df307f",
+          "variables": [
+            {
+              "name": "--color-cart-detail-bg",
+              "value": "#DF307F"
+            }
+          ]
+        }
+      },
+      "totals": {
+        "one": "22,500원",
+        "two": "39,150원",
+        "second": "16,650원",
+        "all": "66,150원",
+        "three": "58,950원",
+        "four": "66,150원",
+        "buy": "18,000원",
+        "rent": "10,000원",
+        "setRent": "19,600원",
+        "setBuy": "39,200원",
+        "back": "18,000원"
+      }
+    },
+    {
+      "width": 320,
+      "guardResults": {
+        "catalog": true,
+        "select": true,
+        "all": true,
+        "purchase": true,
+        "rental": true,
+        "bundle": true,
+        "return": true,
+        "keyboard": true,
+        "fit": true
+      },
+      "ruleResults": {
+        "savingList": true,
+        "savingDetail": true,
+        "selected": true,
+        "deselect": true,
+        "palette": true
+      },
+      "targets": {
+        "title": {
+          "property": "font-size",
+          "actual": "17px",
+          "variables": [
+            {
+              "name": "--size-book-title",
+              "value": "17px"
+            }
+          ]
+        },
+        "sale": {
+          "property": "font-size",
+          "actual": "14px",
+          "variables": [
+            {
+              "name": "--size-price-print",
+              "value": "14px"
+            }
+          ]
+        },
+        "saleInk": {
+          "property": "color",
+          "actual": "#dd2483",
+          "variables": [
+            {
+              "name": "--color-price-print",
+              "value": "#DD2483"
+            }
+          ]
+        },
+        "fee": {
+          "property": "font-size",
+          "actual": "24px",
+          "variables": [
+            {
+              "name": "--size-price-ebook",
+              "value": "24px"
+            }
+          ]
+        },
+        "feeInk": {
+          "property": "color",
+          "actual": "#eb217c",
+          "variables": [
+            {
+              "name": "--color-price-ebook",
+              "value": "#EB217C"
+            }
+          ]
+        },
+        "booksTotal": {
+          "property": "color",
+          "actual": "#dd2483",
+          "variables": [
+            {
+              "name": "--color-price-print",
+              "value": "#DD2483"
+            }
+          ]
+        },
+        "detailTotal": {
+          "property": "color",
+          "actual": "#eb217c",
+          "variables": [
+            {
+              "name": "--color-price-ebook",
+              "value": "#EB217C"
+            }
+          ]
+        },
+        "booksAction": {
+          "property": "background-color",
+          "actual": "#df2f7f",
+          "variables": [
+            {
+              "name": "--color-cart-list-bg",
+              "value": "#DF2F7F"
+            }
+          ]
+        },
+        "detailAction": {
+          "property": "background-color",
+          "actual": "#df307f",
+          "variables": [
+            {
+              "name": "--color-cart-detail-bg",
+              "value": "#DF307F"
+            }
+          ]
+        }
+      },
+      "totals": {
+        "one": "22,500원",
+        "two": "39,150원",
+        "second": "16,650원",
+        "all": "66,150원",
+        "three": "58,950원",
+        "four": "66,150원",
+        "buy": "18,000원",
+        "rent": "10,000원",
+        "setRent": "19,600원",
+        "setBuy": "39,200원",
+        "back": "18,000원"
+      }
+    }
+  ]
+}

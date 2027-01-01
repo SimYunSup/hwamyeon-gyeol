@@ -1,0 +1,378 @@
+{
+  "method": "C: 2027.01.01 알라딘 공개 목록·상세 브라우저에서 확인한 CSS 계산값. 해당 역할에는 캡처 픽셀보다 CSS 우선. P: 저장된 압축 이미지의 사각형 [좌,상,우,하) 안의 최빈 RGB로 CSS와 미세하게 다를 수 있음. D: 원본 저장 시점의 DOM 측정값. B: 저장된 이미지의 영역 간 거리, CSS 선언이 아님. 목록 상품 정보는 2026.12.16, 상세 상품 정보는 2026.12.15 당시의 기록으로 오늘의 판매·대여 가능 여부가 아님. 색은 버튼·가격·선택·본문 역할별로 구분. 책 표지·광고·삽화는 UI 색 근거가 아님.",
+  "urls": {
+    "books": "https://www.aladin.co.kr/shop/common/wbest.aspx?BranchType=1",
+    "detail": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=107968907"
+  },
+  "observations": [
+    {
+      "id": "C1",
+      "screen": "books",
+      "location": "목록 장바구니 바탕",
+      "kind": "background-color",
+      "value": "#DF2F7F",
+      "selector": ".button_search_cart_new a"
+    },
+    {
+      "id": "C2",
+      "screen": "detail",
+      "location": "상세 장바구니 담기 바탕",
+      "kind": "background-color",
+      "value": "#DF307F",
+      "selector": ".Ere_btn_e_cart a"
+    },
+    {
+      "id": "C3",
+      "screen": "books",
+      "location": "종이책 판매가 글자",
+      "kind": "color",
+      "value": "#DD2483",
+      "selector": ".ss_book_box .ss_p2"
+    },
+    {
+      "id": "C4",
+      "screen": "detail",
+      "location": "전자책 판매가 글자",
+      "kind": "color",
+      "value": "#EB217C",
+      "selector": ".Ere_fs24.samnung_pink"
+    },
+    {
+      "id": "C5",
+      "screen": "detail",
+      "location": "상세 바로구매 바탕",
+      "kind": "background-color",
+      "value": "#E24457",
+      "selector": ".Ere_btn_e_buyitnow a"
+    },
+    {
+      "id": "C6",
+      "screen": "books",
+      "location": "상단 서비스 메뉴 바탕 (본문에서 제외)",
+      "kind": "background-color",
+      "value": "#33AFE9",
+      "selector": ".headertop"
+    },
+    {
+      "id": "C7",
+      "screen": "books",
+      "location": "목록 책 제목 글자",
+      "kind": "color",
+      "value": "#000000",
+      "selector": ".ss_book_box .bo3"
+    },
+    {
+      "id": "C8",
+      "screen": "books",
+      "location": "목록 저자·서지 글자",
+      "kind": "color",
+      "value": "#444444",
+      "selector": ".ss_book_list li"
+    },
+    {
+      "id": "C9",
+      "screen": "books",
+      "location": "주간 베스트 선택 탭 바탕",
+      "kind": "background-color",
+      "value": "#000000",
+      "selector": ".swiper-slide.on a"
+    },
+    {
+      "id": "C10",
+      "screen": "books",
+      "location": "목록 장바구니 모서리",
+      "kind": "border-radius",
+      "value": "4px",
+      "selector": ".button_search_cart_new a"
+    },
+    {
+      "id": "C11",
+      "screen": "detail",
+      "location": "상세 상품금액 글자 크기",
+      "kind": "font-size",
+      "value": "24px",
+      "selector": ".Ere_fs24.samnung_pink"
+    },
+    {
+      "id": "C12",
+      "screen": "books",
+      "location": "목록 판매가 글자 굵기",
+      "kind": "font-weight",
+      "value": "700",
+      "selector": ".ss_book_box .ss_p2"
+    },
+    {
+      "id": "C13",
+      "screen": "books",
+      "location": "목록 일반 버튼 바탕",
+      "kind": "background-color",
+      "value": "#FFFFFF",
+      "selector": ".button_search_storage a"
+    },
+    {
+      "id": "C14",
+      "screen": "books",
+      "location": "목록 일반 버튼 테두리",
+      "kind": "border-color",
+      "value": "#E1E1E1",
+      "selector": ".button_search_storage a"
+    },
+    {
+      "id": "C15",
+      "screen": "books",
+      "location": "목록 일반 버튼 글자",
+      "kind": "color",
+      "value": "#333333",
+      "selector": ".button_search_storage a"
+    },
+    {
+      "id": "C16",
+      "screen": "books",
+      "location": "목록 보조 문구",
+      "kind": "color",
+      "value": "#737373",
+      "selector": ".ss_f_g2"
+    },
+    {
+      "id": "C17",
+      "screen": "detail",
+      "location": "상세 장바구니 높이",
+      "kind": "height",
+      "value": "57px",
+      "selector": ".Ere_btn_e_cart a"
+    },
+    {
+      "id": "P1",
+      "screen": "books",
+      "location": "목록 1위 예약 장바구니 바탕",
+      "kind": "background-color",
+      "value": "#DF2E7E",
+      "rect": [
+        1107,
+        626,
+        1118,
+        654
+      ],
+      "samples": 189
+    },
+    {
+      "id": "P2",
+      "screen": "books",
+      "location": "목록 2위 장바구니 바탕",
+      "kind": "background-color",
+      "value": "#DF2E7E",
+      "rect": [
+        1107,
+        923,
+        1117,
+        953
+      ],
+      "samples": 155
+    },
+    {
+      "id": "P3",
+      "screen": "detail",
+      "location": "상세 장바구니 담기 바탕",
+      "kind": "background-color",
+      "value": "#DF3080",
+      "rect": [
+        875,
+        1205,
+        885,
+        1249
+      ],
+      "samples": 379
+    },
+    {
+      "id": "P4",
+      "screen": "detail",
+      "location": "상세 바로구매 바탕",
+      "kind": "background-color",
+      "value": "#E24457",
+      "rect": [
+        1002,
+        1204,
+        1097,
+        1215
+      ],
+      "samples": 891
+    },
+    {
+      "id": "P5",
+      "screen": "detail",
+      "location": "상세 안내 상자 바탕",
+      "kind": "background-color",
+      "value": "#F6F6F6",
+      "rect": [
+        1324,
+        1279,
+        1361,
+        1373
+      ],
+      "samples": 3478
+    },
+    {
+      "id": "P6",
+      "screen": "detail",
+      "location": "상세 대여 행 왼쪽 바탕",
+      "kind": "background-color",
+      "value": "#FAFAFA",
+      "rect": [
+        875,
+        566,
+        906,
+        605
+      ],
+      "samples": 1209
+    },
+    {
+      "id": "P7",
+      "screen": "books",
+      "location": "주간 베스트 선택 바탕",
+      "kind": "background-color",
+      "value": "#000000",
+      "rect": [
+        280,
+        310,
+        331,
+        318
+      ],
+      "samples": 408
+    },
+    {
+      "id": "P8",
+      "screen": "books",
+      "location": "주간 베스트 목록 배경",
+      "kind": "background-color",
+      "value": "#FFFFFF",
+      "rect": [
+        617,
+        871,
+        749,
+        885
+      ],
+      "samples": 1840
+    },
+    {
+      "id": "P9",
+      "screen": "detail",
+      "location": "상세 구분선",
+      "kind": "border-color",
+      "value": "#E0E0E0",
+      "rect": [
+        1010,
+        696,
+        1313,
+        697
+      ],
+      "samples": 303
+    },
+    {
+      "id": "P10",
+      "screen": "detail",
+      "location": "상세 가격 표 상단 선",
+      "kind": "border-color",
+      "value": "#CCCCCC",
+      "rect": [
+        997,
+        557,
+        1310,
+        558
+      ],
+      "samples": 158
+    },
+    {
+      "id": "D1",
+      "screen": "books",
+      "location": "도서명 글자 크기",
+      "kind": "font-size",
+      "value": "17px"
+    },
+    {
+      "id": "D2",
+      "screen": "books",
+      "location": "판매가 글자 크기",
+      "kind": "font-size",
+      "value": "14px"
+    },
+    {
+      "id": "D3",
+      "screen": "detail",
+      "location": "대여료 글자 크기",
+      "kind": "font-size",
+      "value": "24px"
+    },
+    {
+      "id": "D4",
+      "screen": "detail",
+      "location": "대여 선택 영역 높이",
+      "kind": "height",
+      "value": "20px"
+    },
+    {
+      "id": "B1",
+      "screen": "books",
+      "location": "1위 예약 장바구니 색 영역 높이",
+      "kind": "height",
+      "value": "41px",
+      "rect": [
+        1102,
+        621,
+        1168,
+        662
+      ]
+    },
+    {
+      "id": "B2",
+      "screen": "detail",
+      "location": "장바구니 담기 색 영역 높이",
+      "kind": "height",
+      "value": "57px",
+      "rect": [
+        870,
+        1198,
+        993,
+        1255
+      ]
+    },
+    {
+      "id": "B3",
+      "screen": "detail",
+      "location": "바로구매 색 영역 높이",
+      "kind": "height",
+      "value": "57px",
+      "rect": [
+        997,
+        1198,
+        1085,
+        1255
+      ]
+    },
+    {
+      "id": "B4",
+      "screen": "detail",
+      "location": "장바구니와 바로구매 사이",
+      "kind": "gap",
+      "value": "4px",
+      "rect": [
+        993,
+        1198,
+        997,
+        1255
+      ]
+    },
+    {
+      "id": "B5",
+      "screen": "detail",
+      "location": "바로구매와 선물하기 사이",
+      "kind": "gap",
+      "value": "4px",
+      "rect": [
+        1085,
+        1198,
+        1089,
+        1255
+      ]
+    }
+  ]
+}

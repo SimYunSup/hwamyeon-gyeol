@@ -86,19 +86,7 @@ npm run gyol -- probe https://example.org/checklist --task selection --out out/i
 <a id="unit-conversion"></a>
 ### 연결과 계산을 구분하기
 
-```sh
-npm run gyol -- probe --example temperature --out out/temperature
-```
-
-`out/temperature/original.html`은 화면결에 포함된 연습용 원본입니다. 실제 서비스와 같은 검사 과정을 거치되 네트워크를 사용하지 않습니다. 원본과 생성한 보드에서 다음 값을 각각 입력해 보세요. 각 행에서 굵게 표시한 값이 직접 입력한 칸입니다.
-
-| 화씨 (°F) | 섭씨 (°C) | 켈빈 (K) |
-| ---: | ---: | ---: |
-| 77.00 | **25** | 298.15 |
-| **32** | 0.00 | 273.15 |
-| 212.00 | 100.00 | **373.15** |
-
-세 칸이 모두 25로 바뀌면 입력 관계는 맞지만 환산 결과는 틀립니다. 보드에서 **계산 기능 → 원본 범위와 환산식 보기**로 단위, 원본에 선언된 최솟값·최댓값·입력 간격, 방향별 환산식과 표시 자릿수를 확인하세요. 처음에는 비어 있습니다. 한 칸을 지우면 연결된 칸도 비워집니다.
+원본의 입력 두 칸이 함께 바뀌어도 계산이 맞는지는 따로 확인해야 합니다. 예를 들어 길이 입력에서 1m를 1cm로 그대로 복사하면 연결은 동작해도 계산은 틀립니다. 보드의 **계산 기능 → 원본 범위와 환산식 보기**에서 단위, 최솟값·최댓값·입력 간격, 방향별 환산식과 표시 자릿수를 확인하세요.
 
 1. 서로 다른 모든 칸 사이의 직접 반응과 원상복구를 확인한 숫자 입력 묶음만 추가로 검사합니다. 레이블·접근 가능한 이름·입력 힌트에서 인식한 온도, 길이, 질량, 속도 단위를 후보로 삼습니다. 소수 입력용 텍스트 칸은 힌트만으로 단위를 정하지 않고 레이블이나 접근 가능한 이름을 확인합니다. 임의의 웹사이트 코드를 가져오지 않습니다.
 2. 각 칸에 원본의 선언 범위 안에서 값을 입력합니다. 표준 단위 환산과 일치하는지 확인하고 소수 자릿수와 끝자리 0 표시 방식을 고릅니다. 이때 쓰지 않은 값으로 모든 방향을 다시 시험합니다. 한 화면에서 추가 시험은 최대 48회입니다.
@@ -113,17 +101,13 @@ npm run gyol -- probe --example temperature --out out/temperature
 
 정상 환산을 확인한 뒤 원본이 명시한 최솟값·최댓값·입력 간격을 각각 시험합니다. 한 화면에 최대 16개 절차를 실행합니다. 각 절차는 **모두 비운 상태 → 정상 입력 → 잘못된 입력 → 처음과 다른 정상 입력** 순서입니다. 정상 입력 사이에 초기화하거나 초점을 강제로 되돌리지 않습니다.
 
-예를 들어 섭씨 `25 → -300 → 20`에서 화씨가 `77.00`으로 남았다면 마지막 입력을 반영하지 못한 겁니다. 검토 보드의 **입력 오류와 복구**에서 단위를 펼치면 원본과 설계안의 값, 초점, 오류가 난 칸과 안내가 연결된 칸을 함께 볼 수 있습니다.
+마지막에 처음과 다른 정상값을 입력해야 오류 전 결과가 남은 경우를 발견할 수 있습니다. 검토 보드의 **입력 오류와 복구**에서 원본과 설계안의 값, 초점, 오류가 난 칸과 안내가 연결된 칸을 함께 볼 수 있습니다.
 
 - **검사 전에 정하는 차이:** 설계안은 잘못된 값으로 환산하지 않습니다. 다른 칸에는 이전 결과를 남기고 해당 사실과 수정 방법을 오류가 난 입력란에 연결합니다. 키보드로 값을 고치면 초점은 유지되고 오류는 사라져야 합니다. 이 기준을 지켰지만 원본이 다르게 반응하면 `intentional`(의도한 개선)로 구분합니다. 사람이 승인했다는 뜻은 아닙니다.
 - **판정:** `match`는 기록한 동작 일치, `mismatch`는 값·초점·오류 안내 등의 불일치, `invalid`는 조작이나 관찰 중단, `unverified`는 범위가 없거나 이전 관찰이라 비교할 수 없는 경우입니다. 범위가 없는 칸에 임의의 한계를 만들지 않습니다. 정상 환산이 틀리거나, 시험할 수 있는 오류 절차를 끝내지 못했거나, 복구에 실패하면 환산 코드와 설정을 내보내지 않습니다.
 - **기록:** `screens.json`의 `inputProbes[].effects.units[].recovery`에 입력 순서와 관찰을, `inventory.json`의 `inputDesigns[].replay.recovery`에 새 모듈과 대조한 결과를 남깁니다. 원래 입력돼 있던 개인 값이나 페이지의 안내 문구는 검사 기록에 복사하지 않습니다. 시험값이나 계산으로 확인할 수 없는 값은 `?`로 가립니다. 원본을 복구할 수 없으면 그 화면의 추가 검사를 멈춥니다.
 
-저장한 절차를 다시 실행할 때는 새 폴더에 결과를 만드세요. 다음 명령은 위 온도 예제의 원본을 다시 방문하지 않고, 현재 버전의 컴포넌트를 생성해 같은 값으로 대조합니다.
-
-```sh
-npm run gyol -- review out/temperature/1/screens.json --static --out out/temperature-replay
-```
+저장한 절차를 다시 실행할 때는 새 폴더에 결과를 만드세요. [저장과 검토](#review)의 첫 명령은 원본을 다시 방문하지 않고 현재 버전의 컴포넌트를 생성해 같은 값으로 대조합니다.
 
 <a id="input-designs"></a>
 ### 설계안 사용하기
@@ -138,7 +122,7 @@ npm run gyol -- review out/temperature/1/screens.json --static --out out/tempera
 import { linkedInputs } from './linkedInputs.js';
 
 const converter = linkedInputs({
-  label: '온도 변환',
+  label: '길이 환산',
   onChange: (source, values) => console.log(source, values),
 });
 document.body.append(converter.element);
@@ -282,11 +266,23 @@ npm run -s gyol -- review --image out/examples/copy-before.png --image out/examp
 <a id="web"></a>
 공개 사례 웹은 로컬 검토와 별개입니다. `web/`에서 `bun install --frozen-lockfile` 후 `bun run build`로 비공개 R2의 [사례 자료](../web/cases/assets.json)를 복원하고 번들링합니다. Wrangler 인증이 필요합니다. [운영 명령](../web/package.json)에서 `assets:verify`로 원격 자료를 대조하세요. `upload:cases`는 기본 로컬 대상이고 `--remote`는 운영 발행입니다.
 
+**[디자인 시스템 추출 비교](https://gyol.ethansup.net/#plugin-comparison)** · `web/`에서 `bun run recheck:extraction`을 실행하면 저장된 알라딘 목록·상세의 처음 시안과 변경 후 시안을 오프라인으로 다시 검사합니다. 한 조건만 보려면 `bun run recheck:extraction astra-on`처럼 지정하세요. 모델을 다시 호출하거나 결과를 덮어쓰지 않습니다.
+
+[평점과 평가 수](https://gyol.ethansup.net/plugin-comparison/aladin/?model=opus&part=rating)나 [예약 도서의 출고 예외](https://gyol.ethansup.net/plugin-comparison/aladin/?model=astra&part=dispatch)는 화면에 나오는 것과 설계 기록에서 역할을 설명한 것을 구분합니다. 한 상품 행에 포함됐다는 사실만으로 안쪽 규칙까지 찾았다고 보지 않습니다. 반대로 별도 이름이 없어도 상위 부품이 조건과 예외를 설명했다면 그 근거를 인정합니다.
+
+처음 선택된 책을 기록한 뒤 체크박스로 선택을 비우고 『매거진 조이』와 『가호』를 고릅니다. [선택 합계](https://gyol.ethansup.net/plugin-comparison/aladin/?model=astra&part=books-total&tab=tokens)의 색과 판매가의 색을 정한 변수가 같은지 대조합니다. 처음에 네 권 모두 체크된 시안에서 두 번 누른 결과를 처음부터 비어 있던 시안과 비교하지 않습니다.
+
+[다른 한 권의 담기](https://gyol.ethansup.net/plugin-comparison/aladin/?part=row-cart)를 지원하는 시안에서는 확인창에 『싯다르타』 7,200원만, 창을 닫은 목록에는 처음 두 권과 39,150원이 남아야 합니다. 개별 담기 버튼이 없는 시안은 미제공으로 구분합니다. [선택 묶음](https://gyol.ethansup.net/plugin-comparison/aladin/?model=opus&part=books-dialog)과 전자책 상세도 각각 책과 금액을 대조합니다. 실제 주문은 하지 않습니다.
+
+[장바구니의 공통 스타일](https://gyol.ethansup.net/plugin-comparison/aladin/?model=sol&part=detail-cart)은 목록·상세에서 같은 설계 항목으로 기록한 경우와 실제로 장바구니 전용 클래스를 공유한 경우를 나눕니다. [서지와 속성 배지](https://gyol.ethansup.net/plugin-comparison/aladin/?model=astra&part=edition-badges&edition=set)는 『듄』과 『버지니아 울프 산문선』을 오가며 옮긴이와 ePub 표시를 확인합니다. [할인 변경 후](https://gyol.ethansup.net/plugin-comparison/aladin/?model=opus&phase=change&part=books-dialog)에는 확인창의 책별·합계·전자책 구매 절약액과 대여 시 표시 여부도 대조합니다.
+
+같은 목록에서 네 번 그린 부품은 한 화면에서 쓴 것입니다. 두 화면에 같은 선택자가 있어도 공통 구현인지는 코드를 따로 확인해야 합니다. 토큰도 변수의 선언과 실제 쓰임을 구분합니다. 예를 들어 목록 판매가가 원본과 같은 크기인지 보려면 본문의 아무 글자나 찾지 말고, 판매가를 그린 요소의 글자 크기와 그 값을 정한 변수를 확인해야 합니다.
+
 **공개 시안 재검사:** `web/`에서 빌드한 뒤 `bun run recheck`를 실행합니다. 특정 모델만 확인하려면 `bun run recheck aladin opus`처럼 서비스와 모델을 지정하세요. 일부만 실행하면 공개 검사 기록을 덮어쓰지 않습니다.
 
 새 시안을 만들 때는 **처음 생성한 파일을 고치기 전에** `bun run recheck --draft aladin opus`처럼 검사합니다. 기록된 생성물과 파일이 다르면 초안으로 받지 않습니다. 단독 표본과 두 과업을 따로 시도해 한 곳에서 막혀도 다른 화면의 결과를 남깁니다. 처음 다른 값이 나오면 조작과 기대값·관찰값을, 값을 읽지 못하면 검사 중단 사유를 `out/recheck-drafts/`에 한 번만 저장합니다. 실패 시 종료 코드는 0이 아니며 공개 기록은 바뀌지 않습니다.
 
-교정 후 `bun run bundle`과 `bun run recheck`를 실행하세요. 전체 검사를 통과해야 [공개본의 검사 결과](https://gyol.ethansup.net/#rechecks)가 갱신됩니다. 초안과 검사 기준이 같은 기록만 연결하며, 다른 기준으로 다시 검사한 결과와 비교하지 않습니다. 공개된 시안은 교정본일 수 있으므로 이를 새 초안으로 다시 기록하지 마세요.
+교정 후 `bun run bundle`과 `bun run recheck`를 실행하세요. 전체 검사를 통과해야 각 시안의 [변경 근거](https://gyol.ethansup.net/?case=books&view=proof)에 표시되는 검사 결과가 갱신됩니다. 초안과 검사 기준이 같은 기록만 연결하며, 다른 기준으로 다시 검사한 결과와 비교하지 않습니다. 공개된 시안은 교정본일 수 있으므로 이를 새 초안으로 다시 기록하지 마세요.
 
 [알라딘 가격](https://gyol.ethansup.net/components/aladin#price), [따릉이 갤러리](https://gyol.ethansup.net/components/bikeseoul#imageGallery), [KAMIS 비교표](https://gyol.ethansup.net/components/kamis#comparisonTable)는 단독 표본에서 먼저 시험합니다. 같은 모델의 두 과업에서 같은 부품을 쓰고 화면마다 달라야 할 결과까지 맞아야 두 사용처의 검사 기록을 함께 표시합니다. 한 목록의 반복 행이나 다른 화면 폭은 별도 사용처로 세지 않습니다. 원래 서비스의 소스 코드나 사용자 조사 결과를 확인했다는 뜻은 아닙니다.
 

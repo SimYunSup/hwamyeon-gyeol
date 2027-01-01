@@ -2,6 +2,7 @@ import {html,render,nothing} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {buildScales,type ObservedToken,type Scale} from '../src/screen/screen-scales.ts';
 import {componentTokens} from './component-tokens.ts';
+import {aladinPalette,aladinSource} from './aladin-palette.ts';
 
 const families:Record<string,string>={
   색상:'color','글자 크기':'size','글꼴 굵기':'weight','줄 높이':'leading',
@@ -55,7 +56,7 @@ function brandScale(scope:Element){
     const name=`--scale-brand-${String(index+1).padStart(2,'0')}`;
     return {name,value:style.getPropertyValue(name).trim(),observed:false};
   });
-  return {name:'brand',title:'대표 색상',steps,base};
+  return {name:'brand',title:scope.closest('[data-service=aladin]')?'원본 장바구니 색 기준':'시안의 강조색',steps,base};
 }
 
 function preview(kind:string,value:string){
@@ -96,7 +97,9 @@ function scaleRow({name,title,steps,base}:Palette,{colors,actions}:ReturnType<ty
 
 function sharedSheet(scope:Element){
   const measured=commonScales(scope);
-  return html`<p>버튼과 링크 등에서 확인한 강조색 중 여러 컴포넌트에 자주 쓰인 색을 고릅니다. 반복된 강조색이 없으면 서비스의 지정색을 유지합니다.</p>
+  const aladin=scope.closest('[data-service=aladin]');
+  return html`${aladin?html`<p>알라딘 원본에서 장바구니는 목록 ${aladinSource.listCart}, 상세 ${aladinSource.cart}입니다. 아래 단계는 상세 버튼의 배경색을 기준으로 만든 제안입니다. 여섯 시안의 작은 흰 글자는 대비를 위해 장바구니 바탕을 ${aladinPalette.cart}, 바로구매 바탕을 ${aladinPalette.direct}로 조정했습니다. <a href="/#plugin-comparison">원본과 적용값 비교 ↗</a></p>`:
+    html`<p>시안의 버튼과 링크 등에서 여러 부품에 쓰인 강조색을 고릅니다. 반복된 색이 없으면 지정색을 유지합니다. 원본 사이트의 공식 색상은 아닙니다.</p>`}
     ${scaleRow(brandScale(scope),measured)}
     ${measured.scales.length?html`<p class="token-key">자주 쓰인 색부터 보여 줍니다. <strong>밑줄</strong>은 두 종류 이상의 컴포넌트에서 확인한 값이고, 나머지는 생성한 값입니다.</p>
       ${repeat(measured.scales,scale=>scale.name,scale=>scaleRow(scale,measured))}`:html`<p>현재 목록에서 두 예시 이상에 공통으로 쓰인 실측값이 없습니다.</p>`}`;

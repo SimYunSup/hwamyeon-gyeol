@@ -50,6 +50,58 @@ class Workflow extends HTMLElement {
 }
 customElements.define('gyol-workflow',Workflow);
 
+class Trial extends HTMLElement {
+  private sheets!:NodeListOf<Element>;
+  private stories!:NodeListOf<Element>;
+  private active=-1;
+  private frame=0;
+  private resize=new ResizeObserver(()=>this.layout());
+  connectedCallback(){
+    this.sheets=this.querySelectorAll('.trial-stage');
+    this.stories=this.querySelectorAll('.trial-story');
+    this.resize.observe(this);
+    window.addEventListener('resize',this.layout);
+    window.addEventListener('pageshow',this.layout);
+    this.layout();
+  }
+  disconnectedCallback(){
+    this.resize.disconnect();
+    window.removeEventListener('scroll',this.schedule);
+    window.removeEventListener('resize',this.layout);
+    window.removeEventListener('pageshow',this.layout);
+    cancelAnimationFrame(this.frame);
+    this.frame=0;
+  }
+  private layout=()=>{
+    // In the stacked layout each sheet stays in its own article, in reading order.
+    if(getComputedStyle(this.sheets[0]).position==='sticky'){
+      window.addEventListener('scroll',this.schedule,{passive:true});
+      this.schedule();
+    }else{
+      window.removeEventListener('scroll',this.schedule);
+      cancelAnimationFrame(this.frame);
+      this.frame=0;
+      this.sheets[this.active]?.removeAttribute('data-visible');
+      this.active=-1;
+    }
+  };
+  private schedule=()=>{
+    if(this.frame)return;
+    this.frame=requestAnimationFrame(()=>{
+      this.frame=0;
+      const box=this.sheets[0].getBoundingClientRect();
+      const line=box.top+box.height*.5;
+      let current=0;
+      while(current+1<this.stories.length&&this.stories[current+1].getBoundingClientRect().top<=line)current++;
+      if(current===this.active)return;
+      this.sheets[this.active]?.removeAttribute('data-visible');
+      this.sheets[current].setAttribute('data-visible','');
+      this.active=current;
+    });
+  };
+}
+customElements.define('gyol-trial',Trial);
+
 const clamp=(value:number,max=1)=>Math.max(0,Math.min(value,max));
 
 class StudyScroll extends HTMLElement {
@@ -57,8 +109,22 @@ class StudyScroll extends HTMLElement {
   private link!:HTMLAnchorElement;
   private slides!:HTMLElement[];
   private chapters!:HTMLElement[];
+  private previews!:NodeListOf<HTMLIFrameElement>;
   private reduced=matchMedia('(prefers-reduced-motion: reduce)');
   private resize=new ResizeObserver(()=>this.measure());
+  private content=new ResizeObserver(entries=>{
+    // The document scroll height includes unused viewport space. Measure the
+    // actual page instead, including changes to the active offer and its notes.
+    for(const entry of entries){
+      const frame=entry.target.ownerDocument.defaultView?.frameElement;
+      if(frame instanceof HTMLIFrameElement){
+        frame.height=String(Math.ceil(entry.borderBoxSize[0].blockSize));
+        this.fit(frame);
+      }
+    }
+  });
+  private width=0;
+  private height=0;
   private frame=0;
   private active=-1;
   private stops:number[]=[];
@@ -70,6 +136,7 @@ class StudyScroll extends HTMLElement {
     this.stage=this.querySelector('.study-stage')!;
     this.link=this.stage.querySelector('a')!;
     this.slides=[...this.stage.querySelectorAll<HTMLElement>('[data-slide]')];
+    this.previews=this.stage.querySelectorAll('iframe');
     this.chapters=[...this.querySelectorAll<HTMLElement>('.chapter')];
     for(const [index,chapter] of this.chapters.entries()){
       const frame=this.slides[index].querySelector('iframe');
@@ -84,7 +151,14 @@ class StudyScroll extends HTMLElement {
         const control=choices?.[specimen.hasAttribute('renting')?0:1];
         if(control&&!control.checked)control.click();
       };
-      frame.onload=sync;
+      const attach=()=>{
+        const body=frame.contentDocument?.body;
+        if(!body?.firstElementChild)return;
+        this.content.observe(body,{box:'border-box'});
+        sync();
+      };
+      frame.onload=attach;
+      attach();
       // Lit reflects the selected option at the end of the current update.
       specimen.addEventListener('offer-change',()=>queueMicrotask(sync));
     }
@@ -97,6 +171,7 @@ class StudyScroll extends HTMLElement {
   }
   disconnectedCallback(){
     this.resize.disconnect();
+    this.content.disconnect();
     window.removeEventListener('scroll',this.schedule);
     window.removeEventListener('resize',this.measure);
     window.removeEventListener('pageshow',this.measure);
@@ -104,13 +179,19 @@ class StudyScroll extends HTMLElement {
     cancelAnimationFrame(this.frame);
     this.frame=0;
   }
+  private fit(frame:HTMLIFrameElement){
+    const scale=Math.min(this.width/Number(frame.width),this.height/Number(frame.height));
+    frame.style.transform=`scale(${scale})`;
+  }
   private measure=()=>{
     const mobile=getComputedStyle(this).getPropertyValue('--stacked').trim()==='1';
     const height=this.stage.offsetHeight;
-    const frame=this.stage.querySelector('iframe')!;
-    const bounds=this.slides[0].getBoundingClientRect();
-    const scale=Math.min(bounds.width/Number(frame.width),bounds.height/Number(frame.height));
-    this.stage.style.setProperty('--preview-scale',String(scale));
+    const bounds=this.link.getBoundingClientRect();
+    if(this.width!==bounds.width||this.height!==bounds.height){
+      this.width=bounds.width;
+      this.height=bounds.height;
+      for(const frame of this.previews)if(frame.height)this.fit(frame);
+    }
     // Let the mobile compositor pin the frame during touch scrolling. The same
     // chapter boundaries still drive the fade, including after a rotation.
     this.offset=mobile?null:Math.max(16,(innerHeight-height)/2);

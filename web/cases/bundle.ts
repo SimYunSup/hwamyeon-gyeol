@@ -8,7 +8,7 @@ import {extractMedia} from '../study-media.ts';
 import {revisionFor} from './revisions.ts';
 
 writeFileSync('public/prose.css',proseCSS(existsSync(`public${dotumPath}`)));
-const entries=new Set(['site.ts','catalog-client.ts','gallery-client.ts','landing-client.ts']);
+const entries=new Set(['site.ts','catalog-client.ts','gallery-client.ts','landing-client.ts','extraction-inspector.ts','extraction-frame.ts']);
 const mediaScripts=new Set<string>();
 for(const service of services){
   const {slug,screens}=service;

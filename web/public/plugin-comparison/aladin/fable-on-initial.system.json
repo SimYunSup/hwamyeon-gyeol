@@ -1,0 +1,347 @@
+{
+  "purpose": "알라딘에서 책을 고르는 독자가 목록에서 여러 권을 비교해 고르고, 상세에서 책과 이용 방식(대여·구매)을 바꿔 보고, 장바구니에 담기 직전까지 '지금 내가 낼 금액'과 '담기는 대상'을 같은 표기와 같은 역할 색으로 읽을 수 있게 한다. 반복되는 어긋남은 정가·카드혜택가·대여료·판매가가 한 줄에 섞여 실제 합계가 무엇으로 계산되는지 흐려지는 것이다. 그래서 (1) 실제로 내는 값만 판매가 색을 쓰고 합계는 그 값만 더하며, (2) 담기 동작은 화면별로 관찰된 장바구니 색만 쓰고, (3) 화면 이동은 검정 선택 표시만 쓴다는 세 규칙을 화면이 달라져도 유지한다. 이 시스템은 2027.01.01 관찰값(observations.json)과 두 장의 원본 화면만을 근거로 한 재구성 작성자의 제안이며 알라딘의 공식 디자인 시스템이 아니다. 확인 범위는 주간 베스트 목록과 전자책 상세 두 화면뿐이고, 주문·결제·보관함·검색 같은 다른 화면에는 검증되지 않았다.",
+  "components": [
+    {
+      "name": "화면 전환 내비게이션 · Navigation",
+      "selector": "nav.view-nav .view-tab",
+      "implementation": "main 바깥 nav 안의 네이티브 button 두 개(#show-books, #show-detail). showView()가 두 section의 hidden 속성과 aria-current=page를 함께 바꾼다. CSS .view-tab, 선택 상태는 --color-nav-selected-bg 바탕에 --color-on-fill 글자, 알약 모양.",
+      "source": "books.png 본문 상단의 '주간 베스트' 선택 탭(검정 알약, 관찰 C9·P7)과 옆의 선택되지 않은 글자 탭.",
+      "reason": "원본에서 같은 수준의 다른 목록으로 옮겨 가는 역할은 검정 채움 하나로만 표시된다. 목록과 상세를 오가는 이동에 같은 표시를 써서 담기·가격과 이동을 색으로 구분한다.",
+      "boundary": "전자책 선택(#single, #set)이나 이용 방식 라디오처럼 화면 안의 값을 바꾸는 조작에는 쓰지 않는다. 상단 서비스 메뉴의 파란 바탕(C6)은 사이트 공통 머리말이므로 가져오지 않았고, 장바구니·판매가 분홍도 쓰지 않는다."
+    },
+    {
+      "name": "순위 도서 행",
+      "selector": "#book-list > .book",
+      "implementation": "renderBooks()가 window.catalog.best를 rank 순으로 정렬해 ol 안에 li.book을 만든다. CSS grid 3열(선택·표지·정보), 720px 이상에서 열 너비만 넓힌다. 제목은 h2 안의 .book-title(17px, #000000), 서지는 .biblio(#444444), 부제·사은품·안내는 보조 문구색.",
+      "source": "books.png 순위 목록 1~3위 행(순번·체크박스, 표지, 사은품 문구, [국내도서] 제목, 저자·출판사·출간월, 가격, 평점, 배송 문구). 관찰 C7·C8·C16·D1·P8.",
+      "reason": "한 권에 대한 판단 재료(순위, 표지, 제목, 가격, 배송)를 원본과 같은 읽기 순서와 밀도로 묶어야 여러 권을 위아래로 비교할 수 있다.",
+      "boundary": "전자책 상세의 상품 머리말·가격 표와 행 구조를 공유하지 않는다. 표지는 부품이 아니라 콘텐츠(로컬 파일, 대체 텍스트 포함)이며 표지에서 색을 가져오지 않는다. 원본 행 오른쪽의 바로구매·보관함은 실제 결제·계정 동작이라 만들지 않았고, 미리보기·전자책 보러 가기 링크도 이동할 곳이 없어 넣지 않았다."
+    },
+    {
+      "name": "도서 선택 체크박스 · Checkbox",
+      "selector": "#book-list .pick input[type=checkbox]",
+      "implementation": "네이티브 input type=checkbox(#pick-1~#pick-4, 순위 순). label.pick이 순번과 체크박스를 감싸고 숨김 문구로 'N위 제목 선택' 이름을 준다. #book-list의 change 이벤트에서 updateBooksTotal()을 호출한다.",
+      "source": "books.png 각 행 왼쪽의 순번 아래 체크박스(1.·2.·3. 아래).",
+      "reason": "여러 권을 독립적으로 고르고 되돌릴 수 있어야 합계가 의미를 가진다. 네이티브 컨트롤이라 Space 조작과 상태 읽기가 그대로 된다.",
+      "boundary": "행 전체를 누르는 선택 카드가 아니다. 제목·표지를 눌러도 선택되지 않으며, 체크만으로 장바구니에 담기지 않는다. 색은 브라우저 기본값을 두고 분홍을 입히지 않았다(원본 CSS 관찰 없음)."
+    },
+    {
+      "name": "전체선택 체크박스 · Checkbox(묶음)",
+      "selector": "#select-all",
+      "implementation": "네이티브 input type=checkbox. change에서 모든 #pick-N을 같은 값으로 맞추고, updateBooksTotal()이 일부만 선택되면 indeterminate, 전부면 checked로 되돌려 맞춘다.",
+      "source": "books.png 목록 위 오른쪽의 '전체선택' 버튼. 원본은 버튼 모양이고 여기서는 같은 일을 하는 체크박스로 바꿨다(형태 변경은 제안).",
+      "reason": "전체 선택 여부와 일부 선택 상태를 한 컨트롤에서 읽고 되돌릴 수 있게 한다.",
+      "boundary": "개별 체크박스와 달리 자신의 값이 합계에 더해지지 않는다. 원본 같은 줄의 '보관함 담기', '마이리스트 담기'는 계정 동작이라 만들지 않았다."
+    },
+    {
+      "name": "종이책 가격 줄",
+      "selector": "#book-list .price-line",
+      "implementation": "renderBooks() 안에서 조립. discountOf(list, sale)로 같은 책의 정가와 판매가가 다를 때만 '정가 → 판매가 (N%, N원 할인)'을 만들고, 판매가 숫자(#sale-N, strong.price-print)만 --color-price-print, 14px, 700으로 표시한다. won()이 천 단위 쉼표와 '원'을 붙인다.",
+      "source": "books.png 각 행의 '25,000원 → 22,500원 (10%할인), 마일리지 1,250원' 줄. 관찰 C3·C12·D2. 할인액 병기는 detail.png '판매가 18,000원 (10%, 2,000원 할인)' 표기를 따랐다.",
+      "reason": "실제로 내는 값 하나만 강조색을 가져야 아래 합계가 어느 숫자의 합인지 바로 대응된다.",
+      "boundary": "정가, 할인율, 마일리지, '이 책의 전자책' 가격에는 판매가 색을 쓰지 않는다(이 값들의 원본 색은 CSS 관찰이 없어 본문색으로 두었다). 전자책 가격(C4)과 색·크기를 섞지 않는다. 정가와 판매가가 같으면 할인 문구를 만들지 않는다."
+    },
+    {
+      "name": "평점·세일즈포인트 표기",
+      "selector": "#book-list .rating",
+      "implementation": "읽기 전용 p. 별 글리프(aria-hidden)와 숨김 문구 '평점', score.toFixed(1), (리뷰 수), 세일즈포인트 숫자. 조작 없음.",
+      "source": "books.png 각 행의 '★ 10.0 (2) | 세일즈포인트 : 82,750' 줄.",
+      "reason": "원본이 가격 바로 아래에 두는 비교 정보라 같은 자리에 같은 순서로 남긴다.",
+      "boundary": "입력할 수 있는 별점이 아니고 진행 막대도 아니다. 원본의 분홍 별 그림은 색 관찰값과 자산이 없어 글자 별(본문색)로 대신했으며, 이 차이는 원본 그대로가 아니다."
+    },
+    {
+      "name": "예약판매 배지 · Badge",
+      "selector": "#book-list .badge",
+      "implementation": "span.badge. reserved가 true인 책의 배송 줄 앞과 대화상자 항목 앞에만 붙는다. 일반 버튼과 같은 흰 바탕·#E1E1E1 테두리·#333333 글자, 12px.",
+      "source": "books.png 1위 행의 '예약 장바구니', '예약 바로구매' 버튼 문구(예약 상태가 버튼 이름으로만 드러남). 배지 모양 자체는 detail.png 제목 위의 회색 테두리 표식(대여·ePub·소득공제)을 참고한 제안이다.",
+      "reason": "행별 장바구니 버튼을 두지 않으므로 예약 상품이라는 상태를 글자로 따로 남겨야 담기 전에 구별된다.",
+      "boundary": "누를 수 없는 상태 표시다. 선택 칩이나 필터가 아니며 장바구니 색을 쓰지 않는다."
+    },
+    {
+      "name": "선택 합계 바",
+      "selector": "#books .summary",
+      "implementation": "div.summary(position: sticky; bottom: 0, 흰 바탕). 안의 p[role=status]가 '선택 N권 합계 N원'을 알리고, updateBooksTotal()이 선택된 책의 sale만 더해 #books-total을 갱신한다. 합계 숫자는 --color-price-print, --size-total-print, 700.",
+      "source": "원본에 없음. '목록에서 책을 골라 합계를 본다'는 요청 과업을 위한 새 제안이며 관찰된 부품이 아니다. 숫자 색·굵기만 목록 판매가(C3·C12)에서 가져왔다.",
+      "reason": "체크를 바꾸는 동안 합계와 담기 버튼이 계속 보여야 고친 결과를 바로 확인할 수 있다.",
+      "boundary": "전자책 상세의 상품금액과 계산을 공유하지 않는다(상세는 한 권의 대여료 또는 판매가 하나). 정가·마일리지·전자책 가격은 합계에 들어가지 않는다."
+    },
+    {
+      "name": "장바구니 버튼 · Button(장바구니)",
+      "selector": "#books-cart, #detail-cart",
+      "implementation": "네이티브 button.btn-cart. 목록형 .btn-cart--list는 --color-cart-list-bg, 4px 모서리, 최소 높이 41px. 상세형 .btn-cart--detail은 --color-cart-detail-bg, 최소 높이 57px, 모서리 없음. 글자는 흰색 19px 700. 클릭하면 각 화면의 현재 선택을 다시 읽어 openCartPreview()로 대화상자를 연다.",
+      "source": "books.png 행 오른쪽 '장바구니', '예약 장바구니' 버튼(관찰 C1·C10·B1), detail.png '장바구니 담기' 버튼(관찰 C2·C17·B2).",
+      "reason": "담기는 두 화면에서 가장 중요한 다음 동작이고 원본도 채운 분홍 버튼 하나로 구별한다. 두 화면의 계산값이 한 단계 다르므로 합치지 않고 화면별 값을 그대로 쓴다.",
+      "boundary": "화면 전환, 전자책 선택, 닫기에는 쓰지 않는다. 바로구매(C5)는 실제 결제 동작이라 만들지 않았고 그 색도 쓰지 않는다. 글자 크기 19px·굵게는 관찰값이 아니라 흰 글자와 관찰된 바탕의 대비(약 4.3:1)를 큰 글자 기준으로 맞추기 위한 조정이다. 실제 장바구니·서버에는 아무것도 보내지 않는다."
+    },
+    {
+      "name": "일반 버튼 · Button(기본)",
+      "selector": "#cart-dialog-close",
+      "implementation": "네이티브 button.btn. 흰 바탕(--color-button-bg), 1px --color-button-border, 글자 --color-button-text. 클릭하면 closeCartPreview().",
+      "source": "books.png 행 오른쪽 '보관함' 버튼과 목록 위 '전체선택', '장바구니 담기' 등 흰 버튼(관찰 C13·C14·C15).",
+      "reason": "담기가 아닌 보조 동작은 원본처럼 흰 바탕 버튼으로 낮춰 장바구니 버튼과 위계를 나눈다.",
+      "boundary": "담기 동작에는 쓰지 않는다. 모서리 4px과 높이 36px은 CSS 관찰이 없는 제안값이다."
+    },
+    {
+      "name": "전자책 선택 · 토글 버튼 묶음",
+      "selector": "#detail .edition",
+      "implementation": "role=group 안의 네이티브 button 두 개(#single, #set)와 aria-pressed. setEdition(key)가 window.catalog.editions의 해당 기록으로 renderDetail()을 다시 실행해 제목·표지·가격 표·상품금액을 함께 바꾼다. 선택 상태는 진한 테두리, 굵은 제목, 체크 표시로 나타낸다.",
+      "source": "detail.png 가격 표 위의 '전자책 | 종이책 27,000원' 전환 컨트롤(같은 책의 다른 형태로 바꾸는 자리). 두 전자책(단권·세트)을 오가는 쓰임과 선택 표시 모양은 제안이다.",
+      "reason": "책이 바뀌면 값 전체가 바뀌므로 상품 제목보다 위에 두어, 무엇에 대한 가격인지 먼저 정하게 한다.",
+      "boundary": "이용 방식 라디오와 다르다. 이 컨트롤은 상품 기록 전체를 바꾸고 라디오는 같은 책 안에서 낼 금액만 바꾼다. 화면 전환의 검정 채움과 장바구니 분홍을 쓰지 않는다. 책을 바꿔도 고른 이용 방식은 유지된다."
+    },
+    {
+      "name": "이용 방식 라디오 · Radio",
+      "selector": "#detail .usage input[type=radio]",
+      "implementation": "fieldset.usage(숨김 legend '이용 방식') 안의 네이티브 input type=radio 두 개(#rent, #buy, name=usage), 크기 --size-usage-radio. change에서 updateDetailTotal()이 상품금액과 가격 표의 '선택' 표식을 바꾼다.",
+      "source": "detail.png 가격 표 아래의 '90일 대여 / 구매' 라디오(관찰 D4).",
+      "reason": "대여와 구매는 둘 중 하나만 고르는 값이라 네이티브 라디오가 화살표 키 이동과 상태 읽기를 그대로 제공한다.",
+      "boundary": "체크박스처럼 여러 개를 고를 수 없고, 고른다고 바로 담기지 않는다. 원본의 분홍 점은 CSS 관찰이 없어 브라우저 기본 모양을 두었다."
+    },
+    {
+      "name": "이용 방식별 가격 표",
+      "selector": "#detail .price-table",
+      "implementation": "네이티브 table(숨김 caption, th scope=row '대여'·'구매')과 칸 안의 dl. renderDetail()이 대여료(#rental-price), 정가, 판매가, 카드최대혜택가, 마일리지, 소득공제를 채운다. 대여료와 판매가만 --color-price-ebook, 24px. 정가가 판매가보다 높을 때만 취소선과 '(N%, N원 할인)'을 붙인다.",
+      "source": "detail.png 대여/구매 두 행 가격 표(왼쪽 회색 머리 칸, 위아래 선, 행 사이 구분선). 관찰 C4·D3·P6·P9·P10.",
+      "reason": "대여와 구매를 행 머리말로 묶어 두면 좁은 화면에서도 어느 값이 어느 이용 방식의 것인지 잃지 않는다.",
+      "boundary": "카드최대혜택가는 조건부 값이라 판매가 색을 쓰지 않고 상품금액에도 더하지 않는다. 대여료를 판매가 대비 할인으로 바꿔 표시하지 않는다. 마일리지 적립률, 쿠폰, 시리즈 할인 문구는 근거 자료가 없어 넣지 않았다."
+    },
+    {
+      "name": "상품금액 표시",
+      "selector": "#detail .order-total",
+      "implementation": "p[role=status] 안의 strong#detail-total(.price-ebook, 24px). updateDetailTotal()이 라디오 상태에 따라 현재 책의 rental 또는 purchase 값을 won()으로 넣는다.",
+      "source": "detail.png 라디오 오른쪽의 '상품금액 18,000'(관찰 C4·C11).",
+      "reason": "이용 방식을 바꾸는 자리 바로 옆에서 결과 금액이 바뀌어야 고친 내용을 확인할 수 있다.",
+      "boundary": "목록의 선택 합계처럼 여러 권을 더하지 않는다. 원본은 '원' 없이 숫자만 쓰지만 여기서는 단위를 붙였다."
+    },
+    {
+      "name": "전자책 상품 머리말",
+      "selector": "#detail .product-head",
+      "implementation": "header 안의 h1('[eBook]' + 제목)과 서지 p. renderDetail()이 저자(지은이), 옮긴이, 출판사, 출간일을 채운다.",
+      "source": "detail.png 상단의 '[eBook] 듄 1부 : 듄' 제목과 그 아래 저자·옮긴이·출판사·날짜 줄.",
+      "reason": "책을 바꿨을 때 가장 먼저 바뀐 대상을 확인하는 자리다.",
+      "boundary": "목록의 행 제목(17px 굵게)과 크기를 공유하지 않는다. 제목 크기는 CSS 관찰이 없는 제안값이고, 공유 아이콘·원제·표식(ePub 등)은 자료가 없어 넣지 않았다."
+    },
+    {
+      "name": "이용 안내 상자",
+      "selector": "#detail .notice",
+      "implementation": "ul.notice, 바탕 --color-notice-bg, 글자 --color-text. 고정 문구 네 줄, 조작 없음.",
+      "source": "detail.png 버튼 아래 회색 안내 상자(관찰 P5)의 대여기간·소득공제·뷰어·다운로드 안내 네 줄.",
+      "reason": "대여를 고를 때 달라지는 조건(기간 시작, 소득공제 제외)을 담기 버튼 가까이에서 읽게 한다.",
+      "boundary": "오류나 상태 알림이 아니며 닫거나 누를 수 없다. 원본 글자는 분홍이지만 색 관찰값이 없고 회색 바탕 위 작은 글자라 본문색을 썼다. 판매가 색을 안내문에 쓰지 않는다."
+    },
+    {
+      "name": "담을 내용 대화상자 · Dialog",
+      "selector": "#cart-dialog",
+      "implementation": "네이티브 dialog와 showModal(), aria-labelledby로 제목 연결. openCartPreview(nodes, trigger)가 내용을 채우고, Esc·닫기 버튼·바깥 클릭으로 닫히면 close 이벤트에서 연 버튼으로 초점을 돌려준다. 목록에서는 고른 책과 합계, 상세에서는 책·이용 방식·상품금액을 보여 주고, 고른 책이 없으면 안내 문구만 보여 준다.",
+      "source": "원본 화면에 대화상자는 찍혀 있지 않다. '담을 내용을 확인한다'는 요청 과업을 위한 새 제안이며 관찰된 부품이 아니다.",
+      "reason": "담기 직전에 대상과 금액을 한 번 더 같은 표기로 확인시키고, 확인 뒤 하던 자리로 돌아오게 한다.",
+      "boundary": "실제 장바구니, 저장, 전송, 결제와 연결되지 않는다. 안에서 선택이나 이용 방식을 고치지 않으며 고칠 때는 닫고 원래 컨트롤에서 바꾼다."
+    }
+  ],
+  "tokens": [
+    {
+      "name": "--color-cart-list-bg",
+      "value": "#DF2F7F",
+      "source": ["C1"],
+      "reason": "목록 화면 장바구니 버튼 바탕. 이미지 추정값이 아니라 CSS 계산값을 쓴다."
+    },
+    {
+      "name": "--color-cart-detail-bg",
+      "value": "#DF307F",
+      "source": ["C2"],
+      "reason": "상세 화면 장바구니 담기 버튼 바탕. 목록 값과 한 단계 달라 합치지 않는다."
+    },
+    {
+      "name": "--color-price-print",
+      "value": "#DD2483",
+      "source": ["C3"],
+      "reason": "종이책 판매가 글자와 그 합계. 흰 바탕에서 대비 약 4.51:1이라 작은 글자에도 조정 없이 쓴다."
+    },
+    {
+      "name": "--color-price-ebook",
+      "value": "#EB217C",
+      "source": ["C4"],
+      "reason": "전자책 대여료·판매가·상품금액 글자. 흰 바탕 대비가 약 4.17:1이라 24px 큰 글자에만 쓰고 작은 글자에는 쓰지 않는다."
+    },
+    {
+      "name": "--color-nav-selected-bg",
+      "value": "#000000",
+      "source": ["C9"],
+      "reason": "선택된 화면 전환 탭 바탕."
+    },
+    {
+      "name": "--color-title",
+      "value": "#000000",
+      "source": ["C7"],
+      "reason": "책 제목 글자. 상세 제목과 대화상자 항목 이름에도 같은 역할로 쓴다."
+    },
+    {
+      "name": "--color-text",
+      "value": "#444444",
+      "source": ["C8"],
+      "reason": "저자·서지와 본문 글자."
+    },
+    {
+      "name": "--color-text-sub",
+      "value": "#737373",
+      "source": ["C16"],
+      "reason": "부제·사은품·안내 같은 보조 문구. 흰 바탕에서만 쓴다."
+    },
+    {
+      "name": "--color-button-bg",
+      "value": "#FFFFFF",
+      "source": ["C13"],
+      "reason": "일반 버튼 바탕."
+    },
+    {
+      "name": "--color-button-border",
+      "value": "#E1E1E1",
+      "source": ["C14"],
+      "reason": "일반 버튼 테두리."
+    },
+    {
+      "name": "--color-button-text",
+      "value": "#333333",
+      "source": ["C15"],
+      "reason": "일반 버튼 글자."
+    },
+    {
+      "name": "--radius-cart-list",
+      "value": "4px",
+      "source": ["C10"],
+      "reason": "목록 장바구니 버튼 모서리."
+    },
+    {
+      "name": "--height-cart-list",
+      "value": "41px",
+      "source": ["B1"],
+      "reason": "목록 장바구니 버튼 최소 높이. CSS 선언이 아니라 이미지에서 잰 예약 장바구니 색 영역 높이다."
+    },
+    {
+      "name": "--height-cart-detail",
+      "value": "57px",
+      "source": ["C17", "B2"],
+      "reason": "상세 장바구니 담기 버튼 높이."
+    },
+    {
+      "name": "--size-book-title",
+      "value": "17px",
+      "source": ["D1"],
+      "reason": "목록 도서명 글자 크기."
+    },
+    {
+      "name": "--size-price-print",
+      "value": "14px",
+      "source": ["D2"],
+      "reason": "목록 판매가 글자 크기."
+    },
+    {
+      "name": "--weight-price-print",
+      "value": "700",
+      "source": ["C12"],
+      "reason": "목록 판매가 글자 굵기."
+    },
+    {
+      "name": "--size-price-ebook",
+      "value": "24px",
+      "source": ["C11", "D3"],
+      "reason": "상세 상품금액과 대여료 글자 크기."
+    },
+    {
+      "name": "--size-usage-radio",
+      "value": "20px",
+      "source": ["D4"],
+      "reason": "대여·구매 라디오 크기. 관찰된 선택 영역 높이에 맞췄다."
+    },
+    {
+      "name": "--color-page-bg",
+      "value": "#FFFFFF",
+      "source": ["P8"],
+      "reason": "목록과 상세의 바탕. CSS 관찰이 없어 이미지 최빈값을 쓴다."
+    },
+    {
+      "name": "--color-notice-bg",
+      "value": "#F6F6F6",
+      "source": ["P5"],
+      "reason": "상세 안내 상자 바탕. CSS 관찰이 없어 이미지 최빈값을 쓴다."
+    },
+    {
+      "name": "--color-rowhead-bg",
+      "value": "#FAFAFA",
+      "source": ["P6"],
+      "reason": "가격 표 행 머리 칸 바탕. CSS 관찰이 없어 이미지 최빈값을 쓴다."
+    },
+    {
+      "name": "--color-divider",
+      "value": "#E0E0E0",
+      "source": ["P9"],
+      "reason": "행과 구역 사이 구분선. CSS 관찰이 없어 이미지 최빈값을 쓴다."
+    },
+    {
+      "name": "--color-table-rule",
+      "value": "#CCCCCC",
+      "source": ["P10"],
+      "reason": "가격 표 위아래 선. 합계 바 윗선과 대화상자 테두리에도 쓴다. CSS 관찰이 없어 이미지 최빈값을 쓴다."
+    },
+    {
+      "name": "--color-on-fill",
+      "value": "#FFFFFF",
+      "source": [],
+      "reason": "제안. 장바구니 버튼과 선택 탭의 채운 바탕 위 글자. 글자색 자체는 관찰값에 없다."
+    },
+    {
+      "name": "--size-cart-label",
+      "value": "19px",
+      "source": [],
+      "reason": "조정값(관찰값 아님). 관찰된 장바구니 바탕을 바꾸지 않고 흰 글자 대비를 큰 글자 기준(3:1 이상)에 맞추려고 굵은 19px로 키웠다."
+    },
+    {
+      "name": "--size-total-print",
+      "value": "17px",
+      "source": [],
+      "reason": "제안. 원본에 없는 선택 합계 숫자의 크기."
+    },
+    {
+      "name": "--size-body",
+      "value": "13px",
+      "source": [],
+      "reason": "제안. 원본 목록의 촘촘한 본문 밀도를 화면에서 읽어 맞춘 값이며 CSS 관찰값은 아니다."
+    },
+    {
+      "name": "--radius-control",
+      "value": "4px",
+      "source": [],
+      "reason": "제안. 일반 버튼·전자책 선택·배지 모서리. 이 역할의 CSS 관찰은 없다."
+    },
+    {
+      "name": "--radius-nav",
+      "value": "999px",
+      "source": [],
+      "reason": "제안. 선택 탭의 알약 모양을 화면에서 읽어 맞춘 값이며 CSS 관찰값은 아니다."
+    },
+    {
+      "name": "--color-focus",
+      "value": "#000000",
+      "source": [],
+      "reason": "제안. 키보드 초점 테두리 2px."
+    },
+    {
+      "name": "--font-family",
+      "value": "\"Malgun Gothic\", \"맑은 고딕\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", Dotum, \"돋움\", sans-serif",
+      "source": [],
+      "reason": "제안. 외부 글꼴 없이 기기에 있는 한글 고딕을 쓴다. 원본 글꼴 이름은 관찰값에 없다."
+    },
+    {
+      "name": "--page-max",
+      "value": "960px",
+      "source": [],
+      "reason": "제안. 본문 최대 너비."
+    },
+    {
+      "name": "--page-pad",
+      "value": "16px",
+      "source": [],
+      "reason": "제안. 좁은 화면의 좌우 여백."
+    }
+  ]
+}

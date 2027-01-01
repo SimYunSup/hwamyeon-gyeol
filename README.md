@@ -1,14 +1,25 @@
-[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270101-replay)](https://gyol.ethansup.net/)
+[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270102-components)](https://gyol.ethansup.net/)
 
 # 화면결 · Gyol
 
-화면결은 기존 웹 화면의 동작을 분석해 재사용할 컴포넌트와 사용 코드를 제안하는 **Codex·Claude Code 플러그인**입니다.
+화면결은 기존 웹 화면에서 **컴포넌트를 역할별로 분류하고 디자인 토큰을 추출해 디자인 시스템을 제안하는** Codex·Claude Code 플러그인입니다. 각 부품이 맡은 일과 예외를 원본에서 찾고, 실제 화면에서 확인합니다.
 
-[시작하기](#시작하기) · [전체 과정](#화면결의-작동-과정) · [알라딘 적용 예시](#알라딘-적용-예시) · [공개 사례](https://gyol.ethansup.net/) · [로드맵](docs/roadmap.md)
+[시작하기](#시작하기) · [컴포넌트 비교](#알라딘-컴포넌트-설계-비교) · [전체 과정](#화면결의-작동-과정) · [알라딘 적용 예시](#알라딘-적용-예시) · [로드맵](docs/roadmap.md)
 
 **하네스의 목표**는 팀이 한 번 짚은 문제를 다음 작업에서는 에이전트가 먼저 찾아 고칠 수 있게 하는 것입니다.
 
-**지금은** 단위 환산과 오류 복구, 숫자 합계, 항목 선택·해제에 따른 개수와 안내를 자동으로 대조합니다. 웹 주소와 확인할 동작을 알려 주면 에이전트가 원본을 조작해 검사 기록과 컴포넌트를 만듭니다. 이후에는 원본을 다시 열지 않고도 같은 검사를 실행할 수 있습니다.
+## 알라딘 컴포넌트 설계 비교
+
+책 옆에서는 한 권만, 목록 위에서는 체크한 책을, 전자책 상세에서는 선택한 판본과 이용 방식을 담습니다. **장바구니 버튼의 모양은 공유해도 담을 대상은 다릅니다.**
+
+| 부품 | 플러그인 없이 | 화면결 사용 |
+| --- | --- | --- |
+| [장바구니 버튼 · Opus](https://gyol.ethansup.net/plugin-comparison/aladin/?model=opus&part=detail-cart) | 세 버튼의 스타일을 따로 정의 | `CartButton`의 공통 스타일과 세 가지 변형 |
+| [두 권의 합계 · Astra](https://gyol.ethansup.net/plugin-comparison/aladin/?model=astra&part=books-total&tab=tokens) | 제목 색 `--title-ink` | 판매가 색 `--print-sale` |
+| [전자책 배지 · Astra](https://gyol.ethansup.net/plugin-comparison/aladin/?model=astra&part=edition-badges&edition=set) | 두 책 모두 `ePub` 표시 | 파일 형식이 명시된 『듄』에만 표시 |
+| [장바구니 확인창 · Opus](https://gyol.ethansup.net/plugin-comparison/aladin/?model=opus&phase=change&part=books-dialog) | 두 권 합계 39,150원 | 책별 절약액 2,500원·1,850원과 총 절약액 4,350원도 표시 |
+
+[여섯 모델 전체 비교](https://gyol.ethansup.net/#plugin-comparison) · [부품 검사기](https://gyol.ethansup.net/plugin-comparison/aladin/?model=opus&part=row-cart)
 
 ## 화면결의 작동 과정
 
@@ -18,7 +29,7 @@
   <img src="docs/harness-flow.svg" width="100%" alt="서비스 목표와 과업을 정한 뒤 원본의 조작 순서, 값, 오류와 초점을 기록합니다. 사용처와 반례를 대조해 공통 동작과 화면별 규칙을 나눕니다. 새 설계안에서 같은 검사를 실행하고 유지한 동작과 의도한 개선을 구분합니다. 불일치하면 수정 후 재검사하고, 미확인이면 원본에서 근거를 보완합니다.">
 </picture>
 
-**그림 1. 전체 과정**　실선은 작업 순서입니다. 점선은 **불일치**와 **미확인**의 차이를 보여 줍니다. 값이 달랐다면 처음 어긋난 단계부터 설계안을 고칩니다. 입력란이 가려져 조작하지 못했다면 오류로 단정하지 않고 원본을 다시 확인합니다.
+**그림 1. 전체 과정**　값이 다르면 설계안을 고치고, 근거가 부족하면 원본으로 돌아갑니다.
 
 ### 알라딘 적용 예시
 
@@ -28,13 +39,11 @@
   <img src="docs/workflow.svg" width="100%" alt="알라딘 전자책 상세 원본에서 떨어져 있던 가격과 선택지를 설계안에서 한곳에 모았습니다. 90일 대여, 구매, 다시 대여를 고르면 상품금액과 버튼이 10,000원 바로대여, 18,000원 바로구매, 10,000원 바로대여로 함께 바뀝니다. 불일치는 수정 후 재검사하고, 근거가 부족하면 원본을 다시 확인합니다.">
 </picture>
 
-**그림 2. 알라딘 『듄』 전자책 상세**　[원본과 화면결의 시안](https://gyol.ethansup.net/?case=aladin&view=compare)을 간추린 그림입니다. 구매를 선택했을 때 버튼만 `바로구매`로 바뀌고 상품금액이 대여료인 `10,000원`으로 남으면 검사에 실패합니다.
-
-검토 보드에서 **유지한 동작**과 **바꾼 동작**을 근거와 함께 확인할 수 있습니다. 검사할 수 없었던 경우는 불일치와 구분합니다. 실제 제품에 어떤 변경을 적용할지는 팀이 결정합니다.
+**그림 2. [알라딘 『듄』 전자책 상세](https://gyol.ethansup.net/?case=aladin&view=compare)**　구매에서 대여로 돌아가면 상품금액은 `10,000원`, 주문 버튼은 `바로대여`로 함께 바뀝니다.
 
 ### 같은 과업, 여섯 가지 설계
 
-Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2, Neon, Helium이 서비스마다 같은 원본 두 장과 데이터로 **처음부터 따로 설계**했습니다. 이전 시안이나 다른 모델의 코드는 제공하지 않았습니다. 사이트의 머리글과 메뉴는 공통으로 두고, 본문과 컴포넌트를 비교합니다.
+[모델별 화면 비교](https://gyol.ethansup.net/#designs)에서 Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2, Neon, Helium의 이전 시안을 볼 수 있습니다. 대여와 구매를 바꾸면 선택한 부품과 전체 화면이 함께 바뀝니다.
 
 | 사용처 | 함께 쓰는 부품 | 화면에 남긴 규칙 |
 | --- | --- | --- |
@@ -42,11 +51,7 @@ Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2, Neon, Helium이 서비스마다 같은 
 | [따릉이 · 추가요금 결제와 안전 수칙](https://gyol.ethansup.net/components/bikeseoul#imageGallery) | 그림·설명·현재 순서를 함께 바꾸는 갤러리 | 안전 수칙은 마지막에서 처음으로 돌아가지만 결제 절차는 마지막에서 멈춥니다. |
 | [KAMIS · 주간 가격과 유통비용](https://gyol.ethansup.net/components/kamis#comparisonTable) | 행과 열의 기준을 유지하는 비교표 | 지역 변경은 즉시 적용합니다. 품목을 바꾸면 검색을 누르기 전까지 직전 조사 결과를 유지합니다. |
 
-**첫 시도와 공개본을 구분합니다.** [도서 네 권을 모두 고른 뒤 『싯다르타』만 해제](https://gyol.ethansup.net/?case=books&view=proof)하면 3권에 58,950원입니다. 같은 자리에서 Space를 다시 누르면 4권에 66,150원으로 돌아와야 합니다. 금액이 달랐던 경우와 조작을 끝내지 못한 경우를 구분하고, 같은 순서로 다시 검사합니다.
-
-**‘이전 시안’은 당시 설계를 그대로 둔 사례입니다.** 설계할 때 사용한 플러그인 버전과 나중에 동작을 재검사한 버전을 따로 표시합니다. 설계 버전은 기록이 있을 때만 표시합니다. [신청한 사이트의 최근 분석](https://gyol.ethansup.net/#reports)은 원본에서 관찰한 결과이며, 시안을 새로 만들었다는 뜻은 아닙니다.
-
-[모델별 시안](https://gyol.ethansup.net/#designs) · [조작과 검사 결과](https://gyol.ethansup.net/#rechecks) · [참고한 하네스와 감사의 말](docs/roadmap.md#참고한-하네스와-감사의-말)
+[도서 목록 변경 근거](https://gyol.ethansup.net/?case=books&view=proof) · [전자책 상세 변경 근거](https://gyol.ethansup.net/?case=aladin&view=proof) · [신청 사이트 분석](https://gyol.ethansup.net/#reports) · [참고한 하네스](docs/roadmap.md#참고한-하네스와-감사의-말)
 
 ## 시작하기
 
@@ -105,7 +110,7 @@ https://gyol.ethansup.net/#astra
 | 하고 싶은 일 | 에이전트에게 보낼 요청 |
 | --- | --- |
 | [공통 컴포넌트 찾기](https://gyol.ethansup.net/components/aladin#price) | “목록과 상세 화면에서 가격을 표시하는 부분을 비교해 줘. 함께 쓸 수 있는 코드와 각 화면에서 따로 정해야 할 규칙을 나눠 줘.” |
-| [입력 오류와 복구](docs/cli.md#unit-recovery) | “오프라인 단위 변환 예제에서 범위를 벗어난 값을 넣었다가 고쳐 봐. 이전 결과가 새 결과처럼 보이지 않는지 확인해 줘.” |
+| [디자인 토큰 검증](https://gyol.ethansup.net/#plugin-comparison) | “두 화면의 가격 색과 글자 크기는 어디서 가져왔어? 원본에서 읽은 값과 새로 정한 값, 실제로 두 화면에서 쓰인 값을 나눠 줘.” |
 | [키보드 조작 확인](docs/cli.md#standards) | “마우스 없이 입력 오류를 고쳐 봐. 어느 칸이 잘못됐는지 알 수 있는지, 수정한 뒤 초점이 어디에 있는지 알려 줘.” |
 | [예제로 오류 찾기](docs/cli.md#behavior) | “사이트를 열지 말고 복사 예제로 보여 줘. 복사 권한을 거절했을 때 잠깐이라도 ‘복사 완료’가 뜨는지 확인해 줘.” |
 | 저장한 결과 다시 보기 | “원본 사이트를 다시 열지 말고 저장한 기록으로 검토해 줘. 기록만으로 확인할 수 없는 동작은 따로 알려 줘.” |

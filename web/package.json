@@ -8,6 +8,7 @@
     "check:cases": "node check-cases.ts",
     "check:studies": "node cases/check-study-flow.ts",
     "recheck": "node recheck.ts",
+    "recheck:extraction": "node recheck-extraction.ts",
     "assets:pull": "node example-assets.ts pull",
     "assets:push": "node example-assets.ts push",
     "assets:verify": "node example-assets.ts verify",

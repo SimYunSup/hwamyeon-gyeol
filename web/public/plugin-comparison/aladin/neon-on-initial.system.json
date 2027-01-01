@@ -1,0 +1,269 @@
+{
+  "purpose": "국내도서 목록 탐색부터 전자책 판본·이용 방식 결정과 장바구니 확인까지 이어지는 서점 구매 흐름에서, 판매가·장바구니·바로구매·활성 내비게이션의 역할별 시각 위계와 계산 근거를 일관되게 유지하기 위한 제안 디자인 시스템이다. 관찰 범위는 알라딘 주간 베스트 목록과 전자책 상세 두 화면이며, 동일한 역할 경계를 신간·검색 결과·종이책 상세 등 후속 도서 화면으로 확장하는 것을 목표로 한다.",
+  "components": [
+    {
+      "name": "화면 전환 내비게이션",
+      "selector": ".view-nav button",
+      "implementation": "외부 <nav aria-label=\"도서 화면 전환\"> 내부의 네이티브 <button type=\"button\" aria-pressed> 전환기(#show-books, #show-detail)와 switchView() 함수로 <main> 내 활성 섹션(#books, #detail)의 hidden 속성을 전환한다. 활성 버튼은 흑색(#000000) 필 바탕, 비활성 버튼은 흰 바탕과 #E1E1E1 테두리를 사용한다.",
+      "source": "books.png 주간 베스트 선택 탭(.swiper-slide.on a, C9, P7) 및 목록 일반 버튼 경계(C13, C14, C15)",
+      "reason": "상단 사이트 헤더(.headertop, C6 #33AFE9)를 제외하고도 현재 보고 있는 상품 화면을 알라딘 고유의 흑백 선택 탭 규약으로 명확히 구분하기 위함이다.",
+      "boundary": "장바구니(#DF2F7F/#DF307F)·바로구매(#E24457) 전환 액션이나 전자책 판본 선택(#single, #set), 이용 방식 라디오(#rent, #buy)와 상태 및 시각 역할을 공유하지 않는다."
+    },
+    {
+      "name": "장바구니 액션 버튼",
+      "selector": ".btn-cart",
+      "implementation": "네이티브 <button type=\"button\">으로 #books-cart(목록 합계 바탕 #DF2F7F, 높이 41px, 19px 굵은 흰 글자), #detail-cart(상세 바탕 #DF307F, 높이 57px, 19px 굵은 흰 글자), .row-cart-btn(행별 13px 소형 버튼, 대비 보정 #C61F6E)을 제공하며 클릭 시 로컬 <dialog> 미리보기를 연다.",
+      "source": "books.png 목록 장바구니(.button_search_cart_new a, C1, C10, P1, P2, B1), detail.png 상세 장바구니 담기(.Ere_btn_e_cart a, C2, C17, P3, B2)",
+      "reason": "목록과 상세 두 화면에서 공통으로 쓰이는 핵심 장바구니 담기 역할을 알라딘의 마젠타 계열과 4px 모서리로 일관되게 식별시키고, 소형 글자에서만 동일 계열 어두운 톤으로 WCAG AA 대비를 확보하기 위함이다.",
+      "boundary": "바로구매(.btn-buynow, C5 #E24457)나 일반 보조 버튼(.btn-secondary)과 색·역할을 합치지 않으며, 실제 결제·저장·폼 제출을 수행하지 않는다."
+    },
+    {
+      "name": "바로구매 미리보기 버튼",
+      "selector": ".btn-buynow",
+      "implementation": "네이티브 <button type=\"button\">(#detail-buynow)으로 #detail-cart 옆에 4px 간격(B4), 57px 높이(B3), #E24457 바탕(C5), 19px 굵은 흰 글자로 배치되며 클릭 시 실제 결제 없는 로컬 확인 대화상자를 연다.",
+      "source": "detail.png 상세 바로구매(.Ere_btn_e_buyitnow a, C5, P4, B3, B4)",
+      "reason": "전자책 상세에서 장바구니 담기와 즉시 구매 의사를 원본의 코럴 레드 바탕과 동일 높이·간격으로 구분하기 위함이다.",
+      "boundary": "장바구니 담기(#DF307F)와 색상을 통합하지 않으며, 목록의 선택 도구막대나 실제 외부 결제 제출로 확장하지 않는다."
+    },
+    {
+      "name": "일반 보조 버튼",
+      "selector": ".btn-secondary",
+      "implementation": "네이티브 <button type=\"button\">으로 흰 바탕(#FFFFFF, C13), 1px #E1E1E1 테두리(C14), #333333 글자(C15), 4px 모서리(C10)를 적용해 목록 선택 해제(#reset-books)와 대화상자 닫기에 사용한다.",
+      "source": "books.png 목록 일반 버튼(.button_search_storage a, C13, C14, C15, C10)",
+      "reason": "비핵심 보조 조작의 시각 비중을 낮춰 판매가와 장바구니 버튼의 우선순위를 방해하지 않기 위함이다.",
+      "boundary": "장바구니·바로구매 같은 주 전환 액션이나 활성 탭 상태를 대체하지 않는다."
+    },
+    {
+      "name": "목록 선택·합계 도구막대",
+      "selector": ".selection-bar",
+      "implementation": "상단 고정(.selection-bar) 영역에 네이티브 전체선택 체크박스(#select-all), 선택 해제 버튼, aria-live=\"polite\" 합계 표시(#books-total, 권수, 예상 마일리지), #books-cart를 배치하고 syncBooksSelection()으로 개별 체크박스(#pick-1~#pick-4)의 checked·indeterminate 상태와 종이책 결제 합계를 실시간 동기화한다.",
+      "source": "books.png 목록 상단 전체선택·장바구니 담기 영역(C1, C3, C14, P8)",
+      "reason": "여러 순위 도서를 고르면서 스크롤할 때도 전체 선택 상태와 실제 결제 합계를 시야에 유지하고 즉시 장바구니 내역을 확인할 수 있게 하기 위함이다.",
+      "boundary": "전자책 상세의 배타적 라디오 선택(.usage-bar)과 달리 복수 도서 합산만 담당하며, 전자책 참고가나 마일리지를 종이책 결제 합계에 섞지 않는다."
+    },
+    {
+      "name": "순위 도서 행",
+      "selector": ".book-row",
+      "implementation": "window.catalog.best를 순위순으로 순회해 <li class=\"book-row\">를 생성하며 순위·네이티브 체크박스(#pick-1~#pick-4), 로컬 표지 <img>, 사은품 안내, 도서명(#title-1 포함, 17px D1), 서지 정보(#444444 C8), 정가·판매가(#sale-1~#sale-4, #DD2483 C3, 14px D2, 700 C12)·즉시 할인율/절약액·별도 마일리지, 읽기 전용 평점/세일즈포인트, 배송·전자책 참고가, 행별 장바구니 버튼을 구성한다.",
+      "source": "books.png 국내도서 주간 베스트 도서 행(.ss_book_box, .bo3, .ss_book_list li, .ss_p2, .ss_f_g2, C3, C7, C8, C12, C16, D1, D2, P8)",
+      "reason": "한국 서점 목록 특유의 조밀한 서지·가격·배송 정보 밀도를 유지하면서도 표지·프로모션·판매가·행별 조작의 경계를 분명히 하기 위함이다.",
+      "boundary": "행 전체를 단일 클릭 카드로 묶지 않아 체크박스와 장바구니 버튼의 독립 조작을 보장하며, 평점·세일즈포인트·전자책 참고가는 읽기 전용으로 유지해 종이책 할인 계산에 섞지 않는다."
+    },
+    {
+      "name": "전자책 판본 전환기",
+      "selector": ".edition-switcher button",
+      "implementation": "role=\"group\" 내부의 네이티브 <button type=\"button\" aria-pressed> 버튼(#single, #set)과 renderDetail()로 window.catalog.editions의 두 전자책(단행본/산문선) 데이터를 전환하며, 표지·서지·가격표·대여기간·활성 합계를 갱신한다.",
+      "source": "detail.png 우측 상단 도서 형식 전환부 및 선택 상태 규약(C9, C13, C14, C15)",
+      "reason": "동일한 상세 구조 안에서 두 전자책의 대여기간(90일 vs 50년)과 정가 판매/할인 판매 차이를 즉시 대조할 수 있게 하기 위함이다.",
+      "boundary": "최상위 화면 전환(.view-nav)이나 동일 도서 내부의 대여/구매 이용 방식 선택(#rent, #buy)과 상태를 혼동하지 않는다."
+    },
+    {
+      "name": "전자책 가격·조건 비교표",
+      "selector": ".price-table",
+      "implementation": "네이티브 <table>과 th[scope=\"rowgroup\"]('대여', '구매', #FAFAFA P6), 상단 선(#CCCCCC P10), 내부 구분선(#E0E0E0 P9), 24px #EB217C(C4, C11, D3) 대여가(#rental-price)·판매가를 사용해 조건을 나란히 제시한다. 정가가 판매가보다 클 때만 즉시 할인율과 절약액을 계산하며 정가 동일 시 '정가 판매'로 표기한다.",
+      "source": "detail.png 전자책 대여·구매 가격 표(.Ere_fs24.samnung_pink, C4, C11, D3, P6, P9, P10)",
+      "reason": "행·열 제목 구조만으로 대여와 구매의 가격·적립·별도 카드혜택가 관계를 좁은 화면까지 보존하고, 카드혜택가나 대여가를 즉시 할인으로 오인하지 않게 하기 위함이다.",
+      "boundary": "직접 이용 방식을 바꾸는 입력 컨트롤을 대신하지 않으며, 카드최대혜택가·마일리지를 즉시 할인율로 환산하지 않는다."
+    },
+    {
+      "name": "이용 방식 선택·상품금액 바",
+      "selector": ".usage-bar",
+      "implementation": "<fieldset> 내 네이티브 라디오(#rent, #buy, name=\"usage-mode\")와 aria-live=\"polite\" 활성 상품금액(#detail-total, 24px #EB217C)으로 구성되며 updateDetailTotal()이 대여/구매 전환에 따라 상품금액과 소득공제 적용 여부를 함께 갱신한다.",
+      "source": "detail.png 하단 90일 대여/구매 라디오 및 상품금액 영역(C4, C11, D4)",
+      "reason": "한 권의 전자책에서 대여와 구매 중 하나를 배타적으로 고르고, 장바구니 담기 직전에 실제 결제 금액과 소득공제 조건을 확인하게 하기 위함이다.",
+      "boundary": "목록의 복수 선택 체크박스(.selection-bar)와 달리 단일 선택만 허용하며, 대여 선택 시 소득공제 금액을 적용 가능한 것처럼 표시하지 않는다."
+    },
+    {
+      "name": "전자책 이용 안내 상자",
+      "selector": ".notice-box",
+      "implementation": "<aside class=\"notice-box\">에 #F6F6F6 바탕(P5)과 12px 대비 보정 마젠타 글자(#B81A68) 목록을 배치해 대여기간 산정, 소득공제 제외, 디지털 다운로드 안내를 표시한다.",
+      "source": "detail.png 하단 안내 상자(P5)",
+      "reason": "대여·구매 결정 직후 반드시 확인해야 하는 디지털 상품 제약을 본문과 구분되는 옅은 회색 상자로 묶되 소형 글자의 가독성을 보장하기 위함이다.",
+      "boundary": "프로모션 배너나 동적 입력 오류 알림 영역으로 전용하지 않는다."
+    },
+    {
+      "name": "장바구니 미리보기 대화상자",
+      "selector": "#cart-dialog",
+      "implementation": "네이티브 <dialog>를 showModal()로 열고 aria-labelledby·aria-describedby·Esc 닫기·배경 클릭 닫기·close 이벤트 포커스 복귀를 구현한다. 목록 선택 도서, 행별 단일 도서, 전자책 판본+이용 방식 내역을 동적으로 렌더링한다.",
+      "source": "신규 제안 (목록·상세 장바구니 담기 결과를 외부 전송이나 저장 없이 확인하는 로컬 접근성 대화상자)",
+      "reason": "실제 주문·계정·저장소 없이도 사용자가 고른 책과 이용 방식, 예상 마일리지, 최종 합계를 키보드와 스크린 리더로 안전하게 검증할 수 있게 하기 위함이다.",
+      "boundary": "실제 결제·서버 전송·브라우저 저장소 기록을 수행하지 않으며, 메인 화면의 선택 상태나 실시간 합계 표시를 대체하지 않는다."
+    }
+  ],
+  "tokens": [
+    {
+      "name": "--color-cart-books",
+      "value": "#DF2F7F",
+      "source": ["C1", "P1", "P2"],
+      "reason": "목록 장바구니 버튼 바탕의 브라우저 CSS 계산값(압축 이미지 P1·P2보다 C1 우선). #books-cart의 19px 굵은 흰 글자와 함께 사용해 대형 텍스트 WCAG AA 대비(4.33:1)를 충족한다."
+    },
+    {
+      "name": "--color-cart-detail",
+      "value": "#DF307F",
+      "source": ["C2", "P3"],
+      "reason": "전자책 상세 장바구니 담기 버튼 바탕의 브라우저 CSS 계산값(P3보다 C2 우선). #detail-cart의 19px 굵은 흰 글자와 함께 사용해 대형 텍스트 AA 대비(4.33:1)를 충족한다."
+    },
+    {
+      "name": "--color-cart-small-adjusted",
+      "value": "#C61F6E",
+      "source": [],
+      "reason": "소형 텍스트 대비 보정 제안(관찰값 아님): C1(#DF2F7F)은 흰 글자 대비 4.33:1로 13px 행별 장바구니 버튼에서 WCAG AA 4.5:1에 미달하므로 동일 마젠타 계열(약 332°)의 어두운 톤으로 보정해 5.49:1을 확보했다."
+    },
+    {
+      "name": "--color-price-book",
+      "value": "#DD2483",
+      "source": ["C3"],
+      "reason": "주간 베스트 목록 종이책 판매가(#sale-1~#sale-4) 및 합계(#books-total) 글자색. 흰 배경 대비 4.51:1로 14px 굵은 글자 기준 WCAG AA를 충족한다."
+    },
+    {
+      "name": "--color-price-ebook",
+      "value": "#EB217C",
+      "source": ["C4"],
+      "reason": "전자책 상세 대여가(#rental-price), 판매가, 활성 상품금액(#detail-total) 글자색. 24px 대형 글자에서 흰 배경 대비 4.17:1로 WCAG AA 대형 텍스트 기준을 충족한다."
+    },
+    {
+      "name": "--color-accent-text-adjusted",
+      "value": "#B81A68",
+      "source": [],
+      "reason": "소형 텍스트 대비 보정 제안(관찰값 아님): C3·C4 마젠타 계열을 12~13px 소형 사은품 안내, 별점 표식, #F6F6F6 이용 안내 문구에 그대로 쓰면 대비가 부족하므로 동일 계열의 어두운 톤으로 보정했다(흰 배경 6.20:1, #F6F6F6 5.74:1)."
+    },
+    {
+      "name": "--color-buynow",
+      "value": "#E24457",
+      "source": ["C5", "P4"],
+      "reason": "전자책 상세 바로구매 버튼 바탕색. 장바구니 마젠타와 역할을 구분하며 19px 굵은 흰 글자와 함께 사용해 대형 텍스트 AA 대비(4.04:1)를 충족한다."
+    },
+    {
+      "name": "--color-nav-active",
+      "value": "#000000",
+      "source": ["C9", "P7"],
+      "reason": "주간 베스트 선택 탭 및 활성 판본 전환기의 바탕색. 사이트 전역 헤더색(C6 #33AFE9)을 본문에 끌어오지 않고 알라딘의 본문 내비게이션 선택 역할을 그대로 따른다."
+    },
+    {
+      "name": "--color-text-title",
+      "value": "#000000",
+      "source": ["C7"],
+      "reason": "목록 도서명과 상세 제목 등 최상위 서지 제목의 글자색."
+    },
+    {
+      "name": "--color-text-body",
+      "value": "#444444",
+      "source": ["C8"],
+      "reason": "저자·옮긴이·출판사·출간일 등 기본 서지 본문 글자색."
+    },
+    {
+      "name": "--color-text-button",
+      "value": "#333333",
+      "source": ["C15"],
+      "reason": "일반 보조 버튼, 비활성 전환 버튼, 가격표 행 제목의 글자색."
+    },
+    {
+      "name": "--color-text-muted",
+      "value": "#737373",
+      "source": ["C16"],
+      "reason": "발송 참고, 기준일, 정가 취소선 등 보조 문구 글자색(흰 배경 대비 4.74:1)."
+    },
+    {
+      "name": "--color-bg-surface",
+      "value": "#FFFFFF",
+      "source": ["C13", "P8"],
+      "reason": "주간 베스트 목록·전자책 상세 기본 페이지와 일반 버튼의 바탕색."
+    },
+    {
+      "name": "--color-bg-table-head",
+      "value": "#FAFAFA",
+      "source": ["P6"],
+      "reason": "전자책 상세 대여·구매 가격 표 좌측 구분 셀과 대화상자 요약 영역의 연한 회색 바탕색."
+    },
+    {
+      "name": "--color-bg-notice",
+      "value": "#F6F6F6",
+      "source": ["P5"],
+      "reason": "전자책 상세 하단 이용 주의사항 상자의 바탕색."
+    },
+    {
+      "name": "--color-border-button",
+      "value": "#E1E1E1",
+      "source": ["C14"],
+      "reason": "일반 버튼, 비활성 전환 버튼, 속성 배지의 외곽 테두리색."
+    },
+    {
+      "name": "--color-border-divider",
+      "value": "#E0E0E0",
+      "source": ["P9"],
+      "reason": "목록 도서 행 구분선과 상세 가격 표 내부 구분선 색."
+    },
+    {
+      "name": "--color-border-table-top",
+      "value": "#CCCCCC",
+      "source": ["P10"],
+      "reason": "전자책 상세 가격 표 상단과 섹션 헤더 하단의 기준 경계선 색."
+    },
+    {
+      "name": "--color-focus-ring",
+      "value": "#000000",
+      "source": [],
+      "reason": "신규 제안: 키보드 탐색 시 모든 버튼·체크박스·라디오에 명확한 포커스 표시(WCAG 2.2 AA)를 제공하기 위한 고대비 아웃라인 색."
+    },
+    {
+      "name": "--radius-control",
+      "value": "4px",
+      "source": ["C10"],
+      "reason": "장바구니, 바로구매, 일반 보조 버튼과 안내 상자의 공통 모서리 반경."
+    },
+    {
+      "name": "--font-size-book-title",
+      "value": "17px",
+      "source": ["D1"],
+      "reason": "주간 베스트 목록 도서명(#title-1 포함)의 원본 DOM 측정 글자 크기."
+    },
+    {
+      "name": "--font-size-book-price",
+      "value": "14px",
+      "source": ["D2"],
+      "reason": "주간 베스트 목록 종이책 판매가(#sale-1~#sale-4)의 원본 DOM 측정 글자 크기."
+    },
+    {
+      "name": "--font-size-detail-price",
+      "value": "24px",
+      "source": ["C11", "D3"],
+      "reason": "전자책 상세 대여가(#rental-price), 판매가, 상품금액(#detail-total)의 글자 크기."
+    },
+    {
+      "name": "--font-weight-price",
+      "value": "700",
+      "source": ["C12"],
+      "reason": "목록 판매가와 상세 상품금액의 강조 글자 굵기."
+    },
+    {
+      "name": "--height-cart-books",
+      "value": "41px",
+      "source": ["B1"],
+      "reason": "목록 장바구니 버튼 영역의 최소 높이 기준."
+    },
+    {
+      "name": "--height-cta-detail",
+      "value": "57px",
+      "source": ["C17", "B2", "B3"],
+      "reason": "전자책 상세 장바구니 담기·바로구매 버튼의 높이 기준."
+    },
+    {
+      "name": "--height-radio-row",
+      "value": "20px",
+      "source": ["D4"],
+      "reason": "전자책 상세 대여·구매 선택 영역의 최소 기준 높이."
+    },
+    {
+      "name": "--gap-cta-detail",
+      "value": "4px",
+      "source": ["B4", "B5"],
+      "reason": "전자책 상세 장바구니 담기와 바로구매 버튼 사이의 간격."
+    },
+    {
+      "name": "--font-family-base",
+      "value": "-apple-system, BlinkMacSystemFont, \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Noto Sans KR\", sans-serif",
+      "source": [],
+      "reason": "신규 제안: 외부 웹폰트 요청 없이 한국어 서점 고딕 가독성과 밀도를 유지하는 시스템 기본 산세리프 서체 스택."
+    }
+  ]
+}

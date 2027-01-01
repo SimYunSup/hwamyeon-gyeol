@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,writeFileSync}from'node:fs';
 import {colorsFor,frequentAccent,rankColors,type PaletteUsage} from './color-usage.ts';
+import {aladinSource} from './aladin-palette.ts';
 import {profiles} from './cases/profile-registry.ts';
 import {variantFor} from './cases/catalog-registry.ts';
 import {revisionFor} from './cases/revisions.ts';
@@ -331,7 +332,7 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
     const accent=await brand.locator('[data-base] .token-color').evaluate(n=>getComputedStyle(n).backgroundColor);
     const hex='#'+accent.match(/\d+/g)!.map(n=>Number(n).toString(16).padStart(2,'0')).join('');
     const configured=revision?.color??variantFor(slug)?.modelColors[model]??profiles[slug].color;
-    assert.equal(hex,frequentAccent(usage,configured),`${help}: 자주 쓰인 강조색이 아닙니다.`);
+    assert.equal(hex,slug==='aladin'?aladinSource.cart.toLowerCase():frequentAccent(usage,configured),`${help}: 강조색의 출처가 다릅니다.`);
   }
   await brand.locator('[data-step=\"12\"]').click();
   assert.match(await brand.locator('.token-readout:visible').innerText(),/--scale-brand-12/);

@@ -1,10 +1,9 @@
 import {esc} from './escape.ts';
 import {harnessDiagram} from './harness-diagram.ts';
+import {pluginComparison} from './plugin-comparison.ts';
 import {frame,libraryPath,repository,services} from './library.ts';
 import {requestStarter} from './requests.ts';
 import {designLabel,studyModels,modelLabel,modelQuery,modelFor,latestRunAt,type ScreenModel as Model} from './cases/models.ts';
-import {recheckOverview} from './recheck-view.ts';
-import {review} from './cases/model-reviews.ts';
 import {analysisStamp} from './cases/run-dates.ts';
 import {componentRole} from './component-index.ts';
 
@@ -45,15 +44,15 @@ function diagram(){
 function introduction(){
   return `<section class="landing-intro" aria-labelledby="lead-title">
     <div class="welcome"><div><h1 id="lead-title">디자인 시스템 하네스</h1>
-      <p>화면결은 기존 웹 화면의 동작을 분석해 재사용할 컴포넌트와 사용 코드를 제안하는 Codex·Claude Code 플러그인입니다.</p></div>
+      <p>기존 화면에서 컴포넌트를 역할별로 분류하고, 각 부품에 쓰인 디자인 토큰을 찾아 디자인 시스템을 제안하는 Codex·Claude Code 플러그인입니다.</p></div>
       <div class="welcome-actions"><a href="${libraryPath(1)}">사례 둘러보기 ↗</a>${repository}${requestStarter()}</div></div>
+    ${pluginComparison}
     <section class="harness-overview" aria-labelledby="harness-goal">
       <div class="harness-goal">
         <h2 id="harness-goal">하네스의 목표</h2>
-        <p>팀이 한 번 짚은 문제를 다음 작업에서는 에이전트가 먼저 찾아 고치도록 합니다.</p>
+        <p>각 컴포넌트가 맡은 일과 예외를 원본에서 찾아, 다음 화면을 만들 때 같은 실수를 반복하지 않게 합니다.</p>
         <a href="https://github.com/SimYunSup/hwamyeon-gyeol/blob/main/docs/roadmap.md">로드맵 ↗</a>
       </div>
-      <p class="harness-now"><strong>지금은</strong> 단위 환산과 오류 복구, 숫자 합계, 항목 선택·해제에 따른 개수와 안내를 자동으로 대조합니다. 저장한 기록으로 원본을 다시 열지 않고 검사할 수 있습니다.</p>
       ${harnessDiagram}
       <aside class="harness-credits" id="credits" aria-labelledby="credit-title">
         <div><h2 id="credit-title">참고한 하네스</h2>
@@ -74,19 +73,19 @@ function chapter(model:Model){
   const tag=`gyol-aladin-${model}-offers`;
   const label=modelLabel(model);
   return `<article class="chapter" id="${model}" aria-labelledby="${model}-title"><div>
-    <h3 id="${model}-title">${label}</h3><p>${esc(review('aladin',model).title)}</p>
+    <h3 id="${model}-title">${label}</h3>
     <div class="live-part"><${tag}></${tag}></div>
     <nav aria-label="${label} 시안"><a href="/components/aladin?model=${model}#radio">컴포넌트</a><a href="${link(model)}">전후 비교</a><a href="${link(model,'live')}">미리보기</a><a href="${link(model,'proof')}">변경 근거</a></nav>
   </div></article>`;
 }
 export function landing(){
   const slides=studyModels.map(key=>`<div class="study-slide" data-slide="${key}" data-link="${link(key)}" aria-hidden="true">
-    <iframe src="/preview/aladin?model=${key}" title="${modelLabel(key)} 알라딘 전자책 상세" width="${sourceWidth}" height="${sourceHeight}" loading="lazy" inert tabindex="-1" scrolling="no"></iframe>
+    <iframe src="/preview/aladin?model=${key}" title="${modelLabel(key)} 알라딘 전자책 상세" width="1440" loading="lazy" inert tabindex="-1" scrolling="no"></iframe>
   </div>`).join('');
   return `<div class="landing">${introduction()}
     <section id="designs" aria-labelledby="designs-title">
       <div class="study-head"><h2 id="designs-title">모델별 화면 비교</h2><span>알라딘 · 전자책 상세 · ${esc(designLabel('aladin','astra',true))}　${analysisStamp('aladin',latestRunAt('aladin'))}</span></div>
-      <p class="study-method">같은 원본과 상품 자료를 주고 각 모델이 처음부터 따로 설계했습니다. 이전 시안의 코드는 제공하지 않았습니다.</p>
+      <p class="study-method">이전 시안 · <a href="#plugin-comparison">최신 컴포넌트 비교 ↑</a></p>
       <nav class="study-cases" aria-label="다른 과업의 모델 비교">
         <a href="/?case=books&amp;view=compare">알라딘 도서 목록 ↗</a>
         <a href="/?case=bikepass&amp;view=compare">따릉이 이용권 ↗</a>
@@ -100,14 +99,13 @@ export function landing(){
           <div class="study-slide" data-slide="original" data-link="${link('astra')}"><img src="${original}" alt="알라딘 전자책 상세 원본" width="${sourceWidth}" height="${sourceHeight}"></div>${slides}
         </a></div>
         <div class="study-steps">
-          <article class="chapter brief" id="original"><div><h3>원본 화면</h3><p>대여료와 판매가는 표에 있고, 이용 방식을 고르는 버튼은 평점 아래에 있습니다.</p>
+          <article class="chapter brief" id="original"><div><h3>원본 화면</h3>
             <div class="live-part">${cropSvg('864 1140 514 123','원본의 대여·구매 선택과 상품금액')}</div>
             <nav><a href="${link('astra')}">전후 비교</a></nav></div></article>
           ${studyModels.map(chapter).join('')}
         </div>
       </gyol-study-scroll>
     </section>
-    ${recheckOverview()}
   </div>`;
 }
 
