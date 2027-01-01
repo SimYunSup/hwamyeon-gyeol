@@ -139,6 +139,34 @@ test('열린 섀도 트리의 슬롯에 넣은 그림은 바깥 카드가 아니
   assert.equal((await page.locator('#card').evaluate(measureAction)).state, 'partial');
 });
 
+test('중첩된 섀도 버튼의 슬롯 글자도 눌리지만 다른 요소가 가린 글자는 예외다', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({offline:true});
+  await page.setContent('<div id="tools"></div>');
+  await page.locator('#tools').evaluate(tools => {
+    const root = tools.attachShadow({mode:'open'});
+    root.innerHTML = '<div id="action">포맷 (2space)</div>';
+    const host = root.querySelector('#action')!;
+    host.attachShadow({mode:'open'}).innerHTML =
+      '<button style="width:120px;height:38px;font-size:14px"><slot></slot></button>';
+    host.addEventListener('click', event => {
+      if (event.composedPath().includes(host.shadowRoot!.querySelector('button')!)) tools.textContent = 'formatted';
+    });
+  });
+  const action = page.getByRole('button',{name:'포맷 (2space)'});
+  assert.equal((await action.evaluate(measureAction)).state,'hit');
+  await action.click();
+  assert.equal(await page.locator('#tools').textContent(),'formatted');
+  await action.evaluate(button => {
+    const cover = document.createElement('div');
+    const {x,y,width} = button.getBoundingClientRect();
+    cover.style.cssText = `position:fixed;top:${y+13}px;left:${x}px;width:${width}px;height:12px;background:white`;
+    document.body.append(cover);
+  });
+  assert.equal((await action.evaluate(measureAction)).state,'partial');
+});
+
 test('같은 스타일의 버튼도 위치별로 도달을 검사하고 원본에서 내부 그림과 조작 범위를 함께 보여 준다', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());

@@ -188,7 +188,18 @@ export function measureAction(target: Element | Element[], bounds?: Box): Action
     let hit = document.elementFromPoint(x, y);
     while (hit?.shadowRoot) {
       const next = hit.shadowRoot.elementFromPoint(x, y);
-      if (!next || next === hit) break;
+      if (!next) break;
+      if (next === hit) {
+        // A bare text node in a slot can retarget to the host, even when
+        // its padding hits the inner button. Never look through an overlay.
+        const surface = hit.shadowRoot.elementsFromPoint(x, y)[0];
+        if (surface && surface.getRootNode() === hit.shadowRoot) {
+          for (const child of hit.childNodes) {
+            if (child instanceof Text && child.assignedSlot && surface.contains(child.assignedSlot)) return surface;
+          }
+        }
+        break;
+      }
       hit = next;
     }
     return hit;

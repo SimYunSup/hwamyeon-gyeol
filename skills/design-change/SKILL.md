@@ -1,7 +1,7 @@
 ---
 name: design-change
 metadata:
-  version: "2.23.0"
+  version: "2.23.1"
 description: "화면결(Gyol)로 공개 웹 화면에서 디자인 시스템과 컴포넌트를 추출·검증하거나, 단위 변환기의 입력 오류와 복구, 여러 입력의 합계, 항목 선택·해제에 따른 개수와 안내를 원본과 대조할 때 사용합니다. 컴포넌트 검토, 저장한 관찰의 재실행, ‘화면결 판단 읽어’ 요청으로 피드백을 반영할 때도 사용합니다. Inspect web UI, verify input recovery, replay sums and selections and check independent call sites."
 compatibility: "A local coding agent with file and process access. Live probes require Node.js 22.18+, npm and Playwright Chromium."
 ---
