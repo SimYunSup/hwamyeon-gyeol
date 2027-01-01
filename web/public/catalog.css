@@ -35,6 +35,15 @@
 .catalog-tabs a:hover,.catalog-tabs [aria-selected=true] {color:var(--gyol-ink);text-decoration:none}
 .catalog-tabs [aria-selected=true] {border-color:var(--gyol-ink);font-weight:750}
 .catalog-tabs b {display:none}
+.catalog-tabs:has([data-model=helium]) {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;max-width:none}
+.catalog-tabs:has([data-model=helium]) a {text-align:center;font-size:clamp(14px,1.12vw,17px)}
+@media(max-width:1279px){
+  .catalog-tabs:has([data-model=helium]) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .catalog-tabs:has([data-model=helium]) a {font-size:15px}
+}
+@media(max-width:370px){
+  .catalog-tabs:has([data-model=helium]) a {font-size:13px}
+}
 .catalog-tabs a:focus-visible {outline-offset:3px}
 gyol-catalog[aria-busy=true] .catalog-tabs {cursor:progress}
 @media(max-width:1020px){

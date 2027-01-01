@@ -1,5 +1,5 @@
 import measured from './cases/color-usage.json' with {type:'json'};
-import type {Model} from './cases/models.ts';
+import type {ScreenModel as Model} from './cases/models.ts';
 
 export type ColorUses=Record<string,number>;
 export type PaletteUsage={counts:ColorUses;actions:string[]};

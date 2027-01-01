@@ -7,7 +7,7 @@ import {esc} from './escape.ts';
 import {previewDocument} from './preview-document.ts';
 import {analysisStamp} from './cases/run-dates.ts';
 import {revisionFor} from './cases/revisions.ts';
-import {isFourWay,isPaired,modelFor,screenQuery,type Model} from './cases/models.ts';
+import {isModelStudy,isPaired,modelFor,latestRunAt,screenQuery,type ScreenModel as Model} from './cases/models.ts';
 import type {ProfileId} from './cases/profile-registry.ts';
 import {additional,studies,type Example} from './cases/screens-registry.ts';
 
@@ -59,7 +59,7 @@ export function catalogScripts({slug,screens}:Service,active?:Model) {
     if(active!=='astra'&&screens.some(screen=>screen.entry==='extra'))scripts.push(`${site}-extra-parts`);
     return scripts;
   }
-  const scripts=isFourWay(first)
+  const scripts=isModelStudy(first)
     ? [...new Set(screens.filter(screen=>!screen.model).map(scriptFor)),`${site}-specimens`]
     : [`${site}-${screens[0].model??'astra'}-parts`];
   if(screens.some(screen=>screen.entry==='extra'))scripts.push(`${site}-extra-parts`);
@@ -73,7 +73,7 @@ export function previewParts(item:Example,requestedModel:string|null=null) {
   const site=siteNames[serviceFor(item).slug];
   const model=modelFor(id,requestedModel);
   if(revisionFor(id,model)||isPaired(id)&&model==='astra')return {markup:element,scripts:[`${site}-additional-${model}`]};
-  if(!isFourWay(id))return {markup:element,scripts:[scriptFor(item)]};
+  if(!isModelStudy(id))return {markup:element,scripts:[scriptFor(item)]};
   return {
     markup:`<gyol-${site}-context screen="${id}" data-model="${model}">${element}</gyol-${site}-context>`,
     scripts:[`${site}-context`,`${site}-${model}`],
@@ -91,7 +91,7 @@ function tile({slug,screens:[item]}:Service,position:number) {
   return `<article class="tile">
     <div class="tile-heading"><span class="serial">${String(position).padStart(2,'0')}</span>
       <h2><a href="${href}">${esc(item.name)}</a></h2>
-      <small>${host===item.name?'':esc(host)}${analysisStamp(slug,revisionFor(item.id)?.run.analyzedAt)}</small></div>
+      <small>${host===item.name?'':esc(host)}${analysisStamp(slug,latestRunAt(item.id)??revisionFor(item.id)?.run.analyzedAt)}</small></div>
     <div class="preview"><div class="canvas">${frame(item,true)}</div><div class="preview-cover" aria-hidden="true"></div></div>
     <div class="caption"><a href="${href}&amp;view=live">화면 보기 <span aria-hidden="true">↗</span></a>
       <a href="${href}">전후 비교</a><a href="${href}&amp;view=proof">변경 근거</a>

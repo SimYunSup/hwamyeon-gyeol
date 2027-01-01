@@ -15,7 +15,7 @@ import {analysisStamp} from './cases/run-dates.ts';
 import {samples,type SampleSite} from './cases/system-samples.ts';
 import {sampleTypes} from './cases/system-briefs.ts';
 import {systems} from './cases/design-systems.ts';
-import {models,isFourWay,modelFor,screenModels,screenQuery,screenLabel,screenVersion,type Model} from './cases/models.ts';
+import {models,isModelStudy,modelFor,modelRunAt,latestRunAt,screenModels,screenQuery,screenLabel,screenVersion,type ScreenModel as Model} from './cases/models.ts';
 import {hasRedesign} from './cases/ux-briefs.ts';
 import {revisionFor} from './cases/revisions.ts';
 import {navigationReason} from './cases/navigation-reasons.ts';
@@ -49,7 +49,7 @@ function inventory({slug,screens}:Service,model:Model){
   if(variant){
     const pair=sampleTypes[slug as SampleSite];
     const role=componentRole(componentId(pair.role));
-    specs.set(role.id,{...role,description:pair.intro,sources:screens.filter(item=>isFourWay(item.id)).map(item=>item.id)});
+    specs.set(role.id,{...role,description:pair.intro,sources:screens.filter(item=>isModelStudy(item.id)).map(item=>item.id)});
   }
   const specimens=revision?.parts??variant?.modelParts[model];
   if(specimens){
@@ -165,7 +165,8 @@ function modelTabs(slug:Service['slug'],first:string,active:Model,desktop:boolea
     if(desktop)params.set('desktop','1');
     const url=`/components/${slug}${params.size?'?'+params:''}`;
     const label=screenLabel(first,key);
-    return `<a id="tab-${key}" role="tab" aria-label="${label}" aria-controls="catalog-panel" aria-selected="${key===active}" tabindex="${key===active?'0':'-1'}" data-model="${key}" href="${esc(url)}"><span>${label}</span><b>${models[key].name} ${screenVersion(first,key)}</b></a>`;
+    const short=models[key].family==='Gemini'?models[key].name:`${models[key].name} ${screenVersion(first,key)}`;
+    return `<a id="tab-${key}" role="tab" aria-label="${label}" aria-controls="catalog-panel" aria-selected="${key===active}" tabindex="${key===active?'0':'-1'}" data-model="${key}" href="${esc(url)}"><span>${label}</span><b>${short}</b></a>`;
   }).join('')}</div>`;
 }
 
@@ -175,7 +176,7 @@ function serviceOption({slug,screens}:Service,current:Service['slug']){
   const count=screenModels(screen.id).length;
   return `<a href="/components/${slug}" title="${esc(credits.join(' · '))}"${slug===current?' aria-current="page"':''}>
     <span class="service-name"><strong>${esc(screen.name)}</strong>${count>1?`<span class="model-count">${count}개 모델 비교</span>`:''}</span>
-    <small>${esc(new URL(screen.url).hostname)}</small>${analysisStamp(slug,revisionFor(screen.id)?.run.analyzedAt)}
+    <small>${esc(new URL(screen.url).hostname)}</small>${analysisStamp(slug,latestRunAt(screen.id)??revisionFor(screen.id)?.run.analyzedAt)}
   </a>`;
 }
 function navigationNote(slug:Service['slug'],model:Model,items:Spec[]){
@@ -216,7 +217,7 @@ export function catalog(service:Service,model:Model,desktop:boolean) {
   <div class="manual" style="${theme};--ds-button-radius:${button}px;--ds-field-radius:${field}px;--ds-badge-radius:${badge}px;--ds-group-radius:${group}px">
     <aside><button id="choose-service" type="button" aria-haspopup="dialog" aria-controls="service-picker" aria-label="${esc(name)} · 서비스 변경">${esc(name)}<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
       <nav aria-label="컴포넌트 목록"><a href="#overview" aria-current="page">전체 보기</a><a href="#tokens">공통 토큰</a>${list}</nav></aside>
-    <div class="docs"><div class="catalog-heading"><h1 id="overview">${esc(name)} 디자인 시스템</h1>${analysisStamp(slug,revision?.run.analyzedAt??screens[0].analyzedAt)}</div>
+    <div class="docs"><div class="catalog-heading"><h1 id="overview">${esc(name)} 디자인 시스템</h1>${analysisStamp(slug,modelRunAt(first,model)??revision?.run.analyzedAt??screens[0].analyzedAt)}</div>
       ${compare?modelTabs(slug,first,model,desktop)+`<div role="tabpanel" tabindex="0" id="catalog-panel" aria-labelledby="tab-${model}">`:`<p class="model-credit">제안 모델 <strong>${screenLabel(first,model)}</strong>${screens.some(s=>s.model&&s.model!==model)?' · 신규 과업 GPT-6 Sol':''}</p>`}
       <section class="catalog-purpose" aria-label="디자인 시스템 제안의 목적">
         <h2>어떤 문제를 해결하나요?</h2>

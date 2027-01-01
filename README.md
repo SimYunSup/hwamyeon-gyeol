@@ -1,10 +1,10 @@
-[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 KBO 구단 소개 화면](https://gyol.ethansup.net/og/home.jpg)](https://gyol.ethansup.net/)
+[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270101)](https://gyol.ethansup.net/)
 
 # 화면결 · Gyol
 
 화면결은 기존 웹 화면의 동작을 분석해 재사용할 컴포넌트와 사용 코드를 제안하는 **Codex·Claude Code 플러그인**입니다.
 
-[시작하기](#시작하기) · [작동 과정](#화면결의-작동-과정) · [공개 사례](https://gyol.ethansup.net/) · [2027년 1분기 로드맵](docs/roadmap.md)
+[시작하기](#시작하기) · [전체 과정](#화면결의-작동-과정) · [알라딘 적용 예시](#알라딘-적용-예시) · [공개 사례](https://gyol.ethansup.net/) · [로드맵](docs/roadmap.md)
 
 **하네스의 목표**는 팀이 한 번 짚은 문제를 다음 작업에서는 에이전트가 먼저 찾아 고칠 수 있게 하는 것입니다.
 
@@ -13,14 +13,28 @@
 ## 화면결의 작동 과정
 
 <picture>
+  <source media="(max-width: 639px), (min-width: 768px) and (max-width: 919px)" srcset="docs/harness-flow-mobile.svg">
+  <source media="(max-width: 1279px)" srcset="docs/harness-flow-paired.svg">
+  <img src="docs/harness-flow.svg" width="100%" alt="서비스 목표와 과업을 정한 뒤 원본의 조작 순서, 값, 오류와 초점을 기록합니다. 사용처와 반례를 대조해 공통 동작과 화면별 규칙을 나눕니다. 새 설계안에서 같은 검사를 실행하고 유지한 동작과 의도한 개선을 구분합니다. 불일치하면 수정 후 재검사하고, 미확인이면 원본에서 근거를 보완합니다.">
+</picture>
+
+**그림 1. 전체 과정**　실선은 작업 순서입니다. 점선은 **불일치**와 **미확인**의 차이를 보여 줍니다. 값이 달랐다면 처음 어긋난 단계부터 설계안을 고칩니다. 입력란이 가려져 조작하지 못했다면 오류로 단정하지 않고 원본을 다시 확인합니다.
+
+### 알라딘 적용 예시
+
+<picture>
   <source media="(max-width: 639px), (min-width: 768px) and (max-width: 919px)" srcset="docs/workflow-mobile.svg">
   <source media="(max-width: 1279px)" srcset="docs/workflow-paired.svg">
   <img src="docs/workflow.svg" width="100%" alt="알라딘 전자책 상세 원본에서 떨어져 있던 가격과 선택지를 설계안에서 한곳에 모았습니다. 90일 대여, 구매, 다시 대여를 고르면 상품금액과 버튼이 10,000원 바로대여, 18,000원 바로구매, 10,000원 바로대여로 함께 바뀝니다. 불일치는 수정 후 재검사하고, 근거가 부족하면 원본을 다시 확인합니다.">
 </picture>
 
-**그림 1. 알라딘 『듄』 전자책 상세**　[원본과 화면결의 시안](https://gyol.ethansup.net/?case=aladin&view=compare)을 간추린 그림입니다. 구매를 선택했을 때 버튼만 `바로구매`로 바뀌고 상품금액이 대여료인 `10,000원`으로 남으면 검사에 실패합니다.
+**그림 2. 알라딘 『듄』 전자책 상세**　[원본과 화면결의 시안](https://gyol.ethansup.net/?case=aladin&view=compare)을 간추린 그림입니다. 구매를 선택했을 때 버튼만 `바로구매`로 바뀌고 상품금액이 대여료인 `10,000원`으로 남으면 검사에 실패합니다.
 
 검토 보드에서 **유지한 동작**과 **바꾼 동작**을 근거와 함께 확인할 수 있습니다. 검사할 수 없었던 경우는 불일치와 구분합니다. 실제 제품에 어떤 변경을 적용할지는 팀이 결정합니다.
+
+[알라딘 시안 여섯 개 비교](https://gyol.ethansup.net/#designs) · [검사 기록](https://gyol.ethansup.net/#rechecks)
+
+같은 도서 목록과 전자책 상세를 기준으로 Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2는 이전 시안을 다듬고, Neon과 Helium은 새로 설계했습니다. 각 시안에서 책 두 권을 따로 선택·해제하고, 대여와 구매를 바꿔 상품금액과 주문 문구를 확인합니다. 따릉이에서는 요금표와 안전 수칙 이동을, 개발자 도구에서는 JSON과 색상 입력 오류를 고친 뒤 결과가 갱신되는지 검사합니다.
 
 ## 시작하기
 

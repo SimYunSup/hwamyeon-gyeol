@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync,writeFileSync} from 'node:fs';
 import {dotumPath,proseCSS} from '../prose-font.ts';
 import {catalogScripts,services,scriptFor,siteNames} from '../library.ts';
-import {modelKeys,isFourWay,isPaired} from './models.ts';
+import {isModelStudy,isPaired,screenModels} from './models.ts';
 import {studies} from './screens-registry.ts';
 import {extractMedia} from '../study-media.ts';
 import {revisionFor} from './revisions.ts';
@@ -24,8 +24,9 @@ for(const service of services){
     mediaScripts.add(`public/${script}.js`);
     mediaScripts.add(`public/${site}-${revision.model}-parts.js`);
   }
-  if(screens.some(screen=>isFourWay(screen.id))){
-    const scripts=['context',...modelKeys].map(suffix=>`${site}-${suffix}`);
+  const comparison=screens.find(screen=>isModelStudy(screen.id));
+  if(comparison){
+    const scripts=['context',...screenModels(comparison.id)].map(suffix=>`${site}-${suffix}`);
     for(const script of scripts)entries.add(`cases/${site}/${script}.ts`);
     const study=studies[slug as keyof typeof studies];
     if(study&&'comparisons' in study){

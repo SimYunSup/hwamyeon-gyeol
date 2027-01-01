@@ -14,7 +14,7 @@ import {decisionsFor} from './cases/decisions.ts';
 import {roleReasonsFor} from './cases/role-reasons.ts';
 import {readyForCapture} from './cases/ready-for-capture.ts';
 import {mediaPath} from './study-media.ts';
-import {screenFile,screenModels,isFourWay,hasAlternatives,modelKeys,modelLabel,screenLabel,screenVersion,type Model} from './cases/models.ts';
+import {screenFile,screenModels,isModelStudy,hasAlternatives,modelKeys,screenLabel,screenVersion,type ScreenModel as Model} from './cases/models.ts';
 import {proofFor} from './cases/model-reviews.ts';
 import {purposes} from './cases/purposes.ts';
 import {studies} from './cases/screens-registry.ts';
@@ -375,7 +375,9 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
     assert.deepEqual(samples,[],`${help}: ${width}px 공통 표본이 사라지거나 다른 칸으로 넘어갔습니다. ${samples.join(', ')}`);
     assert.deepEqual(broken,[],`${help}: ${width}px 배지 줄바꿈 또는 늘어짐: ${broken.join(', ')}`);
     if(slug==='aladin'){
-      for(const label of ['Choice','대여','ePub',...(model==='astra'?['국내도서','예약','구매 시 소득공제']:[])])
+      const required=model==='neon'?['편집자의 선택','90일 대여','ePub']:model==='helium'?['추천','90일 대여','ePub']:
+        ['Choice','대여','ePub',...(model==='astra'?['국내도서','예약','구매 시 소득공제']:[])];
+      for(const label of required)
         assert(labels.includes(label),`${help}: ${width}px ${label} 배지 누락`);
     }
   }
@@ -390,7 +392,8 @@ async function checkServiceSearch(tab:Page){
   await tab.click('#choose-service');
   await query.fill('모델 비교');
   assert.deepEqual(await options.evaluateAll(links=>links.map(a=>(a as HTMLAnchorElement).pathname)),compared);
-  for(const credit of [...modelKeys.map(modelLabel),'GPT-6 Sol']){
+  const credits=new Set(cases.flatMap(({id})=>screenModels(id).map(key=>screenLabel(id,key))));
+  for(const credit of credits){
     await query.fill(credit);
     const matching=services.filter(s=>s.screens.some(({id})=>screenModels(id).some(key=>screenLabel(id,key)===credit)));
     assert.deepEqual(await options.evaluateAll(links=>links.map(a=>(a as HTMLAnchorElement).pathname)),matching.map(s=>`/components/${s.slug}`));
@@ -575,7 +578,7 @@ try{
           }
           console.log(`${item.id}/${model}: 두 너비에서 실제 과업과 공통 표본 확인`);
         }
-        if(service.slug==='elice'&&isFourWay(item.id)){
+        if(service.slug==='elice'&&isModelStudy(item.id)){
           const {checkElice}=await import('./cases/check-elice.ts');
           await checkElice(tab,item.id,model);
         }

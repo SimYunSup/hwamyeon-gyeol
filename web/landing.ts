@@ -2,7 +2,8 @@ import {esc} from './escape.ts';
 import {harnessDiagram} from './harness-diagram.ts';
 import {frame,libraryPath,repository,services} from './library.ts';
 import {requestStarter} from './requests.ts';
-import {modelKeys,modelLabel,modelQuery,type Model} from './cases/models.ts';
+import {aladinModels,modelLabel,modelQuery,latestRunAt,type ScreenModel as Model} from './cases/models.ts';
+import {recheckOverview} from './recheck-view.ts';
 import {review} from './cases/model-reviews.ts';
 import {analysisStamp} from './cases/run-dates.ts';
 import {modelParts} from './cases/aladin/aladin-catalog.ts';
@@ -69,12 +70,13 @@ function chapter(model:Model){
   </div></article>`;
 }
 export function landing(){
-  const slides=modelKeys.map(key=>`<div class="study-slide" data-slide="${key}" data-link="${link(key)}" aria-hidden="true">
+  const slides=aladinModels.map(key=>`<div class="study-slide" data-slide="${key}" data-link="${link(key)}" aria-hidden="true">
     <iframe src="/preview/aladin?model=${key}" title="${modelLabel(key)} 알라딘 전자책 상세" width="${sourceWidth}" height="${sourceHeight}" loading="lazy" inert tabindex="-1" scrolling="no"></iframe>
   </div>`).join('');
   return `<div class="landing">${introduction()}
     <section id="designs" aria-labelledby="designs-title">
-      <div class="study-head"><h2 id="designs-title">모델별 화면 비교</h2><span>알라딘 · 전자책 상세　${analysisStamp('aladin')}</span></div>
+      <div class="study-head"><h2 id="designs-title">모델별 화면 비교</h2><span>알라딘 · 전자책 상세　${analysisStamp('aladin',latestRunAt('aladin'))}</span></div>
+      <nav class="model-jump" aria-label="모델별 시안 바로가기">${aladinModels.map(key=>`<a href="#${key}">${modelLabel(key)}</a>`).join('')}</nav>
       <gyol-study-scroll>
         <div class="study-stage"><a class="study-window" href="${link('astra')}">
           <div class="study-slide" data-slide="original" data-link="${link('astra')}"><img src="${original}" alt="알라딘 전자책 상세 원본" width="${sourceWidth}" height="${sourceHeight}"></div>${slides}
@@ -83,10 +85,11 @@ export function landing(){
           <article class="chapter brief" id="original"><div><h3>원본 화면</h3><p>대여료와 판매가는 표에 있고, 이용 방식을 고르는 버튼은 평점 아래에 있습니다.</p>
             <div class="live-part">${cropSvg('864 1140 514 123','원본의 대여·구매 선택과 상품금액')}</div>
             <nav><a href="${link('astra')}">전후 비교</a></nav></div></article>
-          ${modelKeys.map(chapter).join('')}
+          ${aladinModels.map(chapter).join('')}
         </div>
       </gyol-study-scroll>
     </section>
+    ${recheckOverview()}
   </div>`;
 }
 

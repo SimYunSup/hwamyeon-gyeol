@@ -1,4 +1,55 @@
 
+import {tabTarget} from '../system/tab-target.ts';
+
+// Without JavaScript the links and :target still switch the figures.
+class Workflow extends HTMLElement {
+  private tabs!:HTMLAnchorElement[];
+  private panels!:HTMLElement[];
+  connectedCallback(){
+    const nav=this.querySelector('nav')!;
+    nav.setAttribute('role','tablist');
+    this.tabs=[...nav.querySelectorAll('a')];
+    this.panels=this.tabs.map((tab,index)=>{
+      const panel=this.querySelector<HTMLElement>(tab.hash)!;
+      tab.setAttribute('role','tab');
+      tab.setAttribute('aria-controls',panel.id);
+      panel.setAttribute('role','tabpanel');
+      panel.setAttribute('aria-labelledby',tab.id);
+      panel.tabIndex=0;
+      tab.onclick=event=>{
+        if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+        if(location.hash!==tab.hash)history.pushState(null,'',tab.hash);
+        this.select(index);
+      };
+      tab.onkeydown=event=>{
+        const next=tabTarget(event.key,index,this.tabs.length);
+        if(next===undefined&&event.key!==' ')return;
+        event.preventDefault();
+        const target=this.tabs[next??index];
+        target.focus();
+        target.click();
+      };
+      return panel;
+    });
+    this.restore();
+    window.addEventListener('hashchange',this.restore);
+  }
+  disconnectedCallback(){window.removeEventListener('hashchange',this.restore)}
+  private restore=()=>{
+    const index=this.tabs.findIndex(tab=>tab.hash===location.hash);
+    if(index>=0 || !location.hash || !this.tabs.some(tab=>tab.ariaSelected==='true'))this.select(Math.max(0,index));
+  };
+  private select(selected:number){
+    this.tabs.forEach((tab,index)=>{
+      tab.ariaSelected=String(selected===index);
+      tab.tabIndex=selected===index?0:-1;
+      this.panels[index].hidden=selected!==index;
+    });
+  }
+}
+customElements.define('gyol-workflow',Workflow);
+
 const clamp=(value:number,max=1)=>Math.max(0,Math.min(value,max));
 
 class StudyScroll extends HTMLElement {
@@ -28,12 +79,14 @@ class StudyScroll extends HTMLElement {
       // its own radio change so its order amount and action stay in sync.
       const sync=()=>{
         const target=frame.contentDocument?.querySelector('gyol-aladin')?.shadowRoot;
-        const choices=target?.querySelectorAll<HTMLInputElement>('[data-measure=choice] input[type=radio]');
+        const offers=target?.querySelector(`gyol-aladin-${chapter.id}-offers`)?.shadowRoot??target;
+        const choices=offers?.querySelectorAll<HTMLInputElement>('[data-measure=choice] input[type=radio]');
         const control=choices?.[specimen.hasAttribute('renting')?0:1];
         if(control&&!control.checked)control.click();
       };
       frame.onload=sync;
-      specimen.addEventListener('offer-change',sync);
+      // Lit reflects the selected option at the end of the current update.
+      specimen.addEventListener('offer-change',()=>queueMicrotask(sync));
     }
     for(const element of [this,this.stage,...this.chapters])this.resize.observe(element);
     window.addEventListener('scroll',this.schedule,{passive:true});

@@ -2,7 +2,8 @@ import {cases,services,screenName,catalogUrl,frame,serviceFor} from './library.t
 
 import {decisionsFor} from './cases/decisions.ts';
 import {roleReasonsFor} from './cases/role-reasons.ts';
-import {screenModels,screenLabel,screenVersion,modelFor,hasAlternatives,screenQuery,screenFile,type Model} from './cases/models.ts';
+import {screenModels,screenLabel,screenVersion,modelFor,modelRunAt,latestRunAt,hasAlternatives,screenQuery,screenFile,type ScreenModel as Model} from './cases/models.ts';
+import {recheckProof} from './recheck-view.ts';
 import {proposal,proofFor} from './cases/model-reviews.ts';
 import {hasRedesign} from './cases/ux-briefs.ts';
 import {purposes} from './cases/purposes.ts';
@@ -16,7 +17,7 @@ import {esc} from './escape.ts';
 type Example = typeof cases[number];
 const number = (n: number) => String(n).padStart(2, '0');
 const href = (item: Example) => `/?case=${encodeURIComponent(item.id)}`;
-const analyzedAt=(item:Example,key:Model)=>revisionFor(item.id,key)?.run.analyzedAt??item.analyzedAt;
+const analyzedAt=(item:Example,key:Model)=>modelRunAt(item.id,key)??revisionFor(item.id,key)?.run.analyzedAt??item.analyzedAt;
 const media=(item:Example,name:string,at=item.analyzedAt)=>`/media/${encodeURIComponent(item.id)}/${name}?v=${analysisDay(serviceFor(item).slug,at)}`;
 const cropTop=(item:Example,key:Model)=>revisionFor(item.id,key)?focusTop(item.id):item.comparisonFocus?.after;
 
@@ -55,13 +56,13 @@ function picker(index: number) {
 }
 
 // Paired captures can be refreshed together without changing the older model's credit.
-const afterUrl=(item:Example,key:Model)=>media(item,screenFile(item.id,key),revisionFor(serviceFor(item).screens[0].id)?.run.analyzedAt??item.analyzedAt);
+const afterUrl=(item:Example,key:Model)=>media(item,screenFile(item.id,key),latestRunAt(item.id)??revisionFor(serviceFor(item).screens[0].id)?.run.analyzedAt??item.analyzedAt);
 function modelChoices(item:Example,current:Model,view:string){
   const {id}=item;
   if(!hasAlternatives(id))return '';
   return `<div class="model-choices"><nav aria-label="제안 모델 선택" style="--models:${screenModels(id).length}">
     ${screenModels(item.id).map(key=>`<a data-model="${key}" data-model-version="${screenVersion(id,key)}" data-day="${analysisDay(serviceFor(item).slug,analyzedAt(item,key))}"${item.comparisonFocus?` data-top="${cropTop(item,key)}"`:''} data-after="${afterUrl(item,key)}" data-title="${esc(proposal(item,key).title)}" href="${href(item)}&amp;view=${view}${screenQuery(id,key)}"${key===current?' aria-current="true"':''}>${screenLabel(item.id,key)}</a>`).join('')}
-  </nav><p>${hasRedesign(id)?'같은 원본으로 비교합니다. Astra는 Sol의 이전 시안을 UX 연구와 대조해 다시 설계했습니다.':`동일한 원본을 ${screenModels(id).length}개 모델이 각각 분석하고 구현했습니다.`}${id==='aladin'?` <a class="read-story" href="/#${current}">설계 과정 읽기 ↗</a>`:''}</p></div>`;
+  </nav><p>${id==='aladin'||id==='books'?'같은 원본으로 Fable·Opus·Astra·Sol은 이전 시안을 고쳤고, Neon·Helium은 새로 설계했습니다.':hasRedesign(id)?'같은 원본으로 비교합니다. Astra는 Sol의 이전 시안을 UX 연구와 대조해 다시 설계했습니다.':`동일한 원본을 ${screenModels(id).length}개 모델이 각각 분석하고 구현했습니다.`}${id==='aladin'?` <a class="read-story" href="/#${current}">설계 과정 읽기 ↗</a>`:''}</p></div>`;
 }
 function notes(item:Example,model:Model){
   const {id}=item;
@@ -94,7 +95,7 @@ function stage(item: Example, view: string, model:Model) {
   // A clipped, offset original may never intersect Chromium's lazy-load viewport.
   const loading=view==='compare'||focus?'eager':'lazy';
   const after = afterUrl(item,model);
-  const proof=screenModels(id).map(key=>`<div data-review="${key}"${key===model?'':' hidden'}>${proofFor(item,key)}${relatedComponents(item,key)}</div>`).join('');
+  const proof=screenModels(id).map(key=>`<div data-review="${key}"${key===model?'':' hidden'}>${recheckProof(item.id,key)}${proofFor(item,key)}${relatedComponents(item,key)}</div>`).join('');
   const preview = `<gyol-playground id="playground" ${view==='live'?'':'hidden'} role="region" aria-label="미리보기">
     <div class="run-bar"><strong>${esc(item.name)} · ${esc(screenName(item))}</strong><button type="button" id="reset-demo">초기화</button></div>
     <div id="demo" data-initial="${model}">${frame(item,false,model)}</div>

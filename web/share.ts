@@ -14,6 +14,7 @@ import {revisionFor} from './cases/revisions.ts';
 process.chdir(import.meta.dirname);
 const targets=process.argv.slice(2);
 const includeHome=!targets.length||targets.includes('home');
+const homeExamples=['aladin','bikeguide'];
 const selected=targets.length?targets.filter(site=>site!=='home').map(site=>{
   const service=services.find(s=>siteNames[s.slug]===site);
   if(!service)throw new Error(`등록되지 않은 서비스: ${site}`);
@@ -26,7 +27,7 @@ try {
   const shots=new Map<string,string>();
   // The cover has two image slots. Keep the full task count in the caption.
   const items=new Set(selected.flatMap(service=>service.screens.slice(0,2)));
-  if(includeHome)for(const item of cases)if(item.id==='aladin'||item.id==='clubs')items.add(item);
+  if(includeHome)for(const item of cases)if(homeExamples.includes(item.id))items.add(item);
   for(const item of items){
     const tab=await context.newPage();
     await tab.setViewportSize({width:1080,height:860});
@@ -51,8 +52,8 @@ try {
     const accent=service?frequentAccent(colorsFor(service.slug),revisionFor(service.screens[0].id,'astra')?.color??variantFor(service.slug)?.modelColors.astra??profiles[service.slug].color):'var(--gyol-page-accent)';
     const title=service?`${esc(service.screens[0].name)}<br>디자인 시스템`:'디자인 시스템<br>하네스';
     const note=service?service.screens.slice(0,2).map(screenName).map(esc).join('　/　')+
-      (service.screens.length>2?` 외 ${service.screens.length-2}개 화면`:''):'실제 웹사이트를 분석해 개선안을 제안합니다.';
-    const ids=service?service.screens.slice(0,2).map(item=>item.id):['aladin','clubs'];
+      (service.screens.length>2?` 외 ${service.screens.length-2}개 화면`:''):'기존 화면의 동작을 기록하고<br>새 시안에서 같은 순서로 검사합니다.';
+    const ids=service?service.screens.slice(0,2).map(item=>item.id):homeExamples;
     await page.setContent(`<!doctype html><html lang="ko"><meta charset="utf-8"><base href="https://gyol.test/"><link rel="stylesheet" href="/site.css"><style>
       ${proseCSS(dotum)}
       html{scrollbar-gutter:auto;overflow:hidden}

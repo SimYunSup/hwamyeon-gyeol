@@ -1,0 +1,107 @@
+[
+  {
+    "key": "fable",
+    "model": "claude-fable-5-2",
+    "started": "2027-01-01T03:30:46Z",
+    "completed": "2027-01-01T03:42:15Z",
+    "screens": [
+      "books",
+      "aladin"
+    ],
+    "method": "revision",
+    "inputs": {
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
+    }
+  },
+  {
+    "key": "opus",
+    "model": "claude-opus-5-6",
+    "started": "2027-01-01T03:26:57Z",
+    "completed": "2027-01-01T03:30:11Z",
+    "screens": [
+      "books",
+      "aladin"
+    ],
+    "method": "revision",
+    "inputs": {
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
+    }
+  },
+  {
+    "key": "astra",
+    "model": "gpt-6.3-astra",
+    "started": "2027-01-01T03:30:46Z",
+    "completed": "2027-01-01T03:38:45Z",
+    "screens": [
+      "books",
+      "aladin"
+    ],
+    "method": "revision",
+    "inputs": {
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
+    }
+  },
+  {
+    "key": "sol",
+    "model": "gpt-6.2-sol",
+    "started": "2027-01-01T03:30:46Z",
+    "completed": "2027-01-01T03:37:48Z",
+    "screens": [
+      "books",
+      "aladin"
+    ],
+    "method": "revision",
+    "inputs": {
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
+    }
+  },
+  {
+    "key": "neon",
+    "model": "gemini-4-neon-high",
+    "started": "2027-01-01T03:31:32Z",
+    "completed": "2027-01-01T03:38:14Z",
+    "screens": [
+      "books",
+      "aladin"
+    ],
+    "method": "new",
+    "inputs": {
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
+    }
+  },
+  {
+    "key": "helium",
+    "model": "gemini-helium-high",
+    "started": "2027-01-01T03:31:32Z",
+    "completed": "2027-01-01T03:34:12Z",
+    "screens": [
+      "books",
+      "aladin"
+    ],
+    "method": "new",
+    "inputs": {
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
+    }
+  },
+  {
+    "key": "opus",
+    "model": "claude-opus-5-6",
+    "started": "2027-01-01T03:26:57Z",
+    "completed": "2027-01-01T03:30:58Z",
+    "screens": [
+      "bikepass",
+      "bikeguide"
+    ],
+    "method": "revision",
+    "inputs": {
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c",
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5"
+    }
+  }
+]

@@ -24,6 +24,9 @@
 .case-credit b {color:var(--gyol-ink);font-weight:650;letter-spacing:0}
 .model-choices {margin:18px 0 4px}
 .model-choices nav {display:grid;grid-template-columns:repeat(var(--models,4),minmax(0,1fr));gap:6px}
+@media(min-width:641px) and (max-width:1450px){
+  .model-choices nav:has([data-model=helium]) {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 .model-choices a {display:grid;place-items:center;text-align:center;font-size:14px;line-height:1.4;font-weight:600;letter-spacing:-.01em;border:1px solid var(--gyol-line);border-radius:var(--radius);padding:10px 4px}
 .model-choices a:hover {border-color:var(--gyol-ink);text-decoration:none}
 #zoom-model {background:var(--gyol-paper);color:var(--gyol-ink);padding:8px;border:1px solid var(--gyol-line);border-radius:var(--radius);font-size:14px}
