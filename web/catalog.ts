@@ -20,6 +20,7 @@ import {hasRedesign} from './cases/ux-briefs.ts';
 import {revisionFor} from './cases/revisions.ts';
 import {navigationReason} from './cases/navigation-reasons.ts';
 import {roleReasonsFor} from './cases/role-reasons.ts';
+import {componentBoundary} from './recheck-view.ts';
 
 type Screen=Service['screens'][number];
 type Spec=typeof components[number]&{
@@ -28,7 +29,6 @@ type Spec=typeof components[number]&{
 };
 const carouselExamples:Partial<Record<Service['slug'],string>>={
   kbo:'홈 배너의 넘김 동작을 구단 카드에 적용한 예시입니다.',
-  aladin:'카드리뷰의 넘김 동작을 도서 표지에 적용한 예시입니다.',
   museum:'«읽기의 기술» 전시 자료 11장을 넘겨 보고 이미지를 눌러 확대합니다.',
   travel:'북항친수공원 여행 사진 11장을 넘겨 보고 확대합니다.',
 };
@@ -143,11 +143,12 @@ function example(spec:Spec,{slug,screens}:Service,model:Model) {
   const study=studies[slug as keyof typeof studies] as {componentContracts?:Record<string,ComponentContract>}|undefined;
   const contract=!screen&&!spec.modeled&&model==='astra'?study?.componentContracts?.[id]:undefined;
   const preview=`<div class="spec-view">${specimen(spec,slug,model)}</div>`;
+  const boundary=componentBoundary(slug,id,model);
   const search=[name,screen?'':code,description,contract?.signature,...contract?.props.map(([key])=>key)??[],...stories.flatMap(({story})=>[story.rule,story.reason]),
     ...spec.reasons?.map(({reason})=>`분류 근거 ${reason}`)??[]].join(' ');
   return `<article class="spec" id="${id}" data-search="${esc(search)}"${screen?' data-preview':sources.length?' data-sourced':''}${spec.modeled?' data-model-part':''}>
     <h3><a href="#${id}">${esc(name)}</a>${screen?'':` <code>${esc(code)}</code>`}</h3>
-    ${!stories.length||spec.modeled&&revisionFor(screens[0].id,model)?`<p>${esc(description)}</p>`:''}
+    ${boundary||(!stories.length||spec.modeled&&revisionFor(screens[0].id,model)?`<p>${esc(description)}</p>`:'')}
     ${contract?contractHTML(contract,preview):''}
     ${stories.map(({item,story})=>`<p class="decision-rule" data-source="${item.id}">${esc(story.rule)}</p><p class="decision-reason" data-source="${item.id}">${esc(story.reason)}</p>`).join('')}
     ${spec.reasons?.map(({source,reason})=>`<p class="role-reason" data-source="${source}"><strong>분류 근거</strong> ${esc(reason)}</p>`).join('')??''}

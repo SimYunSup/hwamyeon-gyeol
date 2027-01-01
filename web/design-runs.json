@@ -2,106 +2,370 @@
   {
     "key": "fable",
     "model": "claude-fable-5-2",
-    "started": "2027-01-01T03:30:46Z",
-    "completed": "2027-01-01T03:42:15Z",
+    "started": "2027-01-01T04:13:47Z",
+    "completed": "2027-01-01T04:39:35Z",
     "screens": [
       "books",
       "aladin"
     ],
-    "method": "revision",
+    "method": "new",
     "inputs": {
-      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
-      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
-    }
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6",
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70"
+    },
+    "facts": {
+      "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
+      "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
+    },
+    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
+    "generated": "c26b4524a04e5df1294b6e10ae7a38a369296a4698b2efc9f3410d4922d55621",
+    "resumed": "2027-01-01T04:38:27Z"
   },
   {
     "key": "opus",
     "model": "claude-opus-5-6",
-    "started": "2027-01-01T03:26:57Z",
-    "completed": "2027-01-01T03:30:11Z",
+    "started": "2027-01-01T04:13:47Z",
+    "completed": "2027-01-01T04:22:52Z",
     "screens": [
       "books",
       "aladin"
     ],
-    "method": "revision",
+    "method": "new",
     "inputs": {
-      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
-      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
-    }
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6",
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70"
+    },
+    "facts": {
+      "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
+      "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
+    },
+    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
+    "generated": "4ae8144b474bc62982299a02d17d2a26858ae99850d243c4a15c3086ce664a8e"
   },
   {
     "key": "astra",
     "model": "gpt-6.3-astra",
-    "started": "2027-01-01T03:30:46Z",
-    "completed": "2027-01-01T03:38:45Z",
+    "started": "2027-01-01T04:13:47Z",
+    "completed": "2027-01-01T04:22:35Z",
     "screens": [
       "books",
       "aladin"
     ],
-    "method": "revision",
+    "method": "new",
     "inputs": {
-      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
-      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
-    }
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6",
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70"
+    },
+    "facts": {
+      "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
+      "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
+    },
+    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
+    "generated": "79bd217520064683e01d18989905fc5ac0d1930abfd179ed0094ce604fdc8e93"
   },
   {
     "key": "sol",
     "model": "gpt-6.2-sol",
-    "started": "2027-01-01T03:30:46Z",
-    "completed": "2027-01-01T03:37:48Z",
+    "started": "2027-01-01T04:13:47Z",
+    "completed": "2027-01-01T04:20:15Z",
     "screens": [
       "books",
       "aladin"
     ],
-    "method": "revision",
+    "method": "new",
     "inputs": {
-      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
-      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
-    }
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6",
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70"
+    },
+    "facts": {
+      "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
+      "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
+    },
+    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
+    "generated": "c87bc04eab50fd9928e66b1ab78a5fc858fce37669358091175058a3db3775dc"
   },
   {
     "key": "neon",
     "model": "gemini-4-neon-high",
-    "started": "2027-01-01T03:31:32Z",
-    "completed": "2027-01-01T03:38:14Z",
+    "started": "2027-01-01T04:13:47Z",
+    "completed": "2027-01-01T04:22:48Z",
     "screens": [
       "books",
       "aladin"
     ],
     "method": "new",
     "inputs": {
-      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
-      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
-    }
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6",
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70"
+    },
+    "facts": {
+      "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
+      "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
+    },
+    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
+    "generated": "48ebc63495be73d87a41d3c49e2968965f1c59b2ac2db4627a9a7110f0f2ed61"
   },
   {
     "key": "helium",
     "model": "gemini-helium-high",
-    "started": "2027-01-01T03:31:32Z",
-    "completed": "2027-01-01T03:34:12Z",
+    "started": "2027-01-01T04:13:47Z",
+    "completed": "2027-01-01T04:17:14Z",
     "screens": [
       "books",
       "aladin"
     ],
     "method": "new",
     "inputs": {
-      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70",
-      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6"
-    }
+      "aladin": "05d3f3ac880934192ad794cdc6325fe5d705edeff23f7ced8d81ae84d1c124c6",
+      "books": "914dbf7cca526563cc9143608bdcb3ec4e7d09592da6b3c3df4b82208fa44c70"
+    },
+    "facts": {
+      "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
+      "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
+    },
+    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
+    "generated": "a9ce394f4728c02532548cddbc3d13cd0474453fb778b16eedc7b091947e14d4"
   },
   {
-    "key": "opus",
-    "model": "claude-opus-5-6",
-    "started": "2027-01-01T03:26:57Z",
-    "completed": "2027-01-01T03:30:58Z",
+    "key": "fable",
+    "model": "claude-fable-5-2",
+    "started": "2027-01-01T04:17:15Z",
+    "completed": "2027-01-01T04:42:33Z",
     "screens": [
       "bikepass",
       "bikeguide"
     ],
-    "method": "revision",
+    "method": "new",
     "inputs": {
-      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c",
-      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5"
-    }
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5",
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c"
+    },
+    "facts": {
+      "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
+    },
+    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
+    "generated": "00de5a552aeadfc31b3e651b6037d172b38acbb0edef9edd6849ddc6b1a2fdb7",
+    "resumed": "2027-01-01T04:42:24Z"
+  },
+  {
+    "key": "opus",
+    "model": "claude-opus-5-6",
+    "started": "2027-01-01T04:17:15Z",
+    "completed": "2027-01-01T04:25:03Z",
+    "screens": [
+      "bikepass",
+      "bikeguide"
+    ],
+    "method": "new",
+    "inputs": {
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5",
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c"
+    },
+    "facts": {
+      "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
+    },
+    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
+    "generated": "6cc168e4efef6d4032f4194743cfba9fa3de679705f6530123a51413fe282733"
+  },
+  {
+    "key": "astra",
+    "model": "gpt-6.3-astra",
+    "started": "2027-01-01T04:17:15Z",
+    "completed": "2027-01-01T04:28:04Z",
+    "screens": [
+      "bikepass",
+      "bikeguide"
+    ],
+    "method": "new",
+    "inputs": {
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5",
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c"
+    },
+    "facts": {
+      "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
+    },
+    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
+    "generated": "6e5b02caef802f95d0831503ce9ada0fad2733f7bf70674515f4434c005cc30a"
+  },
+  {
+    "key": "sol",
+    "model": "gpt-6.2-sol",
+    "started": "2027-01-01T04:17:15Z",
+    "completed": "2027-01-01T04:24:42Z",
+    "screens": [
+      "bikepass",
+      "bikeguide"
+    ],
+    "method": "new",
+    "inputs": {
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5",
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c"
+    },
+    "facts": {
+      "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
+    },
+    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
+    "generated": "e4ce72879663654b2070abf164c9a352c3a085dbef65bfb9364ccd212e6d9a53"
+  },
+  {
+    "key": "neon",
+    "model": "gemini-4-neon-high",
+    "started": "2027-01-01T04:17:15Z",
+    "completed": "2027-01-01T04:25:17Z",
+    "screens": [
+      "bikepass",
+      "bikeguide"
+    ],
+    "method": "new",
+    "inputs": {
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5",
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c"
+    },
+    "facts": {
+      "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
+    },
+    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
+    "generated": "75643994cfa84bc245f7700d6d6e96b8a5e346310e51f3f8a045e4631e278440"
+  },
+  {
+    "key": "helium",
+    "model": "gemini-helium-high",
+    "started": "2027-01-01T04:17:15Z",
+    "completed": "2027-01-01T04:20:44Z",
+    "screens": [
+      "bikepass",
+      "bikeguide"
+    ],
+    "method": "new",
+    "inputs": {
+      "bikeguide": "7ca08aef48f4d2ca7db507f3c8effb8773f42d75e9f6aa8705adbebdd92ed5c5",
+      "bikepass": "6bde0718b302a60e0ec5e1f4be3114a0591af4a33c051c611210ae5b3c63879c"
+    },
+    "facts": {
+      "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
+    },
+    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
+    "generated": "8ef50a33b95d023d226fdeb83cbf7d39013ee82405b21478a16a898cccbc372d"
+  },
+  {
+    "key": "fable",
+    "model": "claude-fable-5-2",
+    "started": "2027-01-01T04:18:18Z",
+    "completed": "2027-01-01T04:43:44Z",
+    "screens": [
+      "kamisprice",
+      "kamisitem"
+    ],
+    "method": "new",
+    "inputs": {
+      "kamisitem": "7f48f742127ce538769719ff2b9df282aa74fe774c414647bb4fbd875444b279",
+      "kamisprice": "d9a8a78605f36a3f50a3ddabf69bfbde1827bf27b7627bbcf6312c7958863fbb"
+    },
+    "facts": {
+      "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
+    },
+    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
+    "generated": "b205dc68d0f500248c2cc7e87d365e3f8ce906fd444faf3ca790e178c281dda7",
+    "resumed": "2027-01-01T04:42:39Z"
+  },
+  {
+    "key": "opus",
+    "model": "claude-opus-5-6",
+    "started": "2027-01-01T04:18:18Z",
+    "completed": "2027-01-01T04:28:38Z",
+    "screens": [
+      "kamisprice",
+      "kamisitem"
+    ],
+    "method": "new",
+    "inputs": {
+      "kamisitem": "7f48f742127ce538769719ff2b9df282aa74fe774c414647bb4fbd875444b279",
+      "kamisprice": "d9a8a78605f36a3f50a3ddabf69bfbde1827bf27b7627bbcf6312c7958863fbb"
+    },
+    "facts": {
+      "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
+    },
+    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
+    "generated": "934eae5072943e4ea3f653781a17666ef8d7f06c0ec0e721496fdc3e9224789e"
+  },
+  {
+    "key": "astra",
+    "model": "gpt-6.3-astra",
+    "started": "2027-01-01T04:18:18Z",
+    "completed": "2027-01-01T04:29:34Z",
+    "screens": [
+      "kamisprice",
+      "kamisitem"
+    ],
+    "method": "new",
+    "inputs": {
+      "kamisitem": "7f48f742127ce538769719ff2b9df282aa74fe774c414647bb4fbd875444b279",
+      "kamisprice": "d9a8a78605f36a3f50a3ddabf69bfbde1827bf27b7627bbcf6312c7958863fbb"
+    },
+    "facts": {
+      "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
+    },
+    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
+    "generated": "e2b842db22180922105de8941d9570239bbb0e277f38db498fb5622a0cd4c2de"
+  },
+  {
+    "key": "sol",
+    "model": "gpt-6.2-sol",
+    "started": "2027-01-01T04:18:18Z",
+    "completed": "2027-01-01T04:26:33Z",
+    "screens": [
+      "kamisprice",
+      "kamisitem"
+    ],
+    "method": "new",
+    "inputs": {
+      "kamisitem": "7f48f742127ce538769719ff2b9df282aa74fe774c414647bb4fbd875444b279",
+      "kamisprice": "d9a8a78605f36a3f50a3ddabf69bfbde1827bf27b7627bbcf6312c7958863fbb"
+    },
+    "facts": {
+      "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
+    },
+    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
+    "generated": "1f30cc132c353bd2ca89b53a45255e321100cda1eb55685870973ebfe0e85d6e"
+  },
+  {
+    "key": "neon",
+    "model": "gemini-4-neon-high",
+    "started": "2027-01-01T04:18:18Z",
+    "completed": "2027-01-01T04:27:08Z",
+    "screens": [
+      "kamisprice",
+      "kamisitem"
+    ],
+    "method": "new",
+    "inputs": {
+      "kamisitem": "7f48f742127ce538769719ff2b9df282aa74fe774c414647bb4fbd875444b279",
+      "kamisprice": "d9a8a78605f36a3f50a3ddabf69bfbde1827bf27b7627bbcf6312c7958863fbb"
+    },
+    "facts": {
+      "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
+    },
+    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
+    "generated": "139901f9dc49fd8fc78bdb0f28516d2106e8ea7fc3252357e70dd1174262b83e"
+  },
+  {
+    "key": "helium",
+    "model": "gemini-helium-high",
+    "started": "2027-01-01T04:18:18Z",
+    "completed": "2027-01-01T04:22:00Z",
+    "screens": [
+      "kamisprice",
+      "kamisitem"
+    ],
+    "method": "new",
+    "inputs": {
+      "kamisitem": "7f48f742127ce538769719ff2b9df282aa74fe774c414647bb4fbd875444b279",
+      "kamisprice": "d9a8a78605f36a3f50a3ddabf69bfbde1827bf27b7627bbcf6312c7958863fbb"
+    },
+    "facts": {
+      "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
+    },
+    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
+    "generated": "7b0b0e585bf6321a932ecfa0e6defe154ce2142375add5839007aab05ba05052"
   }
 ]

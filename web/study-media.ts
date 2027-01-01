@@ -2,12 +2,12 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import type {Page} from 'playwright';
 import {previewDocument} from './preview-document.ts';
+import {mediaPath} from './study-image.ts';
 
 // Keep small control glyphs inline. Photos and diagrams are shared between
 // models, the catalog, and multiple iframes; never re-encode the captured bytes.
 const inlineLimit=32*1024;
 const imagePattern=/data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*/g;
-export const mediaPath=/^\/study-media\/[a-f0-9]{64}\.(?:png|jpeg|webp)$/;
 
 function assetPath(src:string){
   const ext=src.slice('data:image/'.length,src.indexOf(';'));

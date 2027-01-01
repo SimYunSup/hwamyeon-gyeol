@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2027-01-01T03:52:35.916Z",
+  "checkedAt": "2027-01-01T04:57:29.491Z",
   "records": [
     {
       "id": "books",
@@ -19,19 +19,27 @@
       "steps": [
         {
           "action": "매거진 조이 선택",
-          "result": "1권 (매거진 조이) · 전체선택 일부"
+          "result": "1권 · 22,500원 · 전체선택 일부"
         },
         {
           "action": "가호 추가 선택",
-          "result": "2권 (매거진 조이 · 가호) · 전체선택 일부"
+          "result": "2권 · 39,150원 · 전체선택 일부"
         },
         {
           "action": "매거진 조이 선택 해제",
-          "result": "1권 (가호) · 전체선택 일부"
+          "result": "1권 · 16,650원 · 전체선택 일부"
         },
         {
           "action": "가호 선택 해제",
-          "result": "0권 · 전체선택 해제"
+          "result": "0권 · 0원 · 전체선택 해제"
+        },
+        {
+          "action": "전체선택",
+          "result": "4권 · 66,150원 · 전체선택 모두"
+        },
+        {
+          "action": "전체 해제",
+          "result": "0권 · 0원 · 전체선택 해제"
         }
       ]
     },
@@ -49,7 +57,7 @@
         1680,
         390
       ],
-      "summary": "대여와 구매를 바꿀 때마다 상품금액과 주문 문구가 함께 바뀝니다.",
+      "summary": "대여와 구매를 바꾸면 금액과 주문 문구가 함께 바뀝니다. 세트에서는 단권의 90일 대여 조건이 사라집니다.",
       "steps": [
         {
           "action": "90일 대여 선택",
@@ -62,20 +70,36 @@
         {
           "action": "방향키로 90일 대여 복귀",
           "result": "상품금액 10,000원 · 바로대여"
+        },
+        {
+          "action": "세트로 바꿔 구매 선택",
+          "result": "상품금액 39,200원 · 바로구매"
+        },
+        {
+          "action": "세트 50년 대여 선택",
+          "result": "상품금액 19,600원 · 바로대여"
+        },
+        {
+          "action": "단권으로 돌아와 구매 선택",
+          "result": "상품금액 18,000원 · 바로구매"
         }
       ]
     },
     {
       "id": "bikepass",
       "models": [
+        "fable",
         "opus",
-        "astra"
+        "astra",
+        "sol",
+        "neon",
+        "helium"
       ],
       "widths": [
         1440,
         390
       ],
-      "summary": "방향키로 일일권을 확인한 뒤 정기권으로 돌아오면 시간권별 요금과 초점이 함께 돌아옵니다.",
+      "summary": "요금표를 바꾸면 초점과 요금이 함께 이동합니다. 추가요금 납부 안내는 마지막 장에서 멈춥니다.",
       "steps": [
         {
           "action": "정기권 30일권 · 2시간권",
@@ -88,14 +112,22 @@
         {
           "action": "정기권 30일권 · 2시간권",
           "result": "7,000원"
+        },
+        {
+          "action": "추가요금 안내의 마지막 장까지 이동",
+          "result": "5/5 · 다음 이동 비활성화"
         }
       ]
     },
     {
       "id": "bikeguide",
       "models": [
+        "fable",
         "opus",
-        "astra"
+        "astra",
+        "sol",
+        "neon",
+        "helium"
       ],
       "widths": [
         1440,
@@ -118,6 +150,86 @@
         {
           "action": "마지막에서 다음 수칙으로 이동",
           "result": "1/10 · 출발 전 점검 · 그림 일치"
+        }
+      ]
+    },
+    {
+      "id": "kamisprice",
+      "models": [
+        "fable",
+        "opus",
+        "astra",
+        "sol",
+        "neon",
+        "helium"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "지역이나 발행호를 바꾸면 그 조건의 가격으로 바뀌고 처음 조건으로 돌아오면 원래 금액이 복구됩니다.",
+      "steps": [
+        {
+          "action": "처음 열기",
+          "result": "772호 전국 · 딸기 설향 500g · 14,752원 → 11,929원"
+        },
+        {
+          "action": "경기로 변경",
+          "result": "772호 경기 · 딸기 설향 500g · 14,005원 → 11,585원"
+        },
+        {
+          "action": "지난 호 선택",
+          "result": "771호 경기 · 딸기 설향 500g · 14,938원 → 14,005원"
+        },
+        {
+          "action": "전국으로 복귀",
+          "result": "771호 전국 · 딸기 설향 500g · 16,190원 → 14,752원"
+        },
+        {
+          "action": "이번 호로 복귀",
+          "result": "772호 전국 · 딸기 설향 500g · 14,752원 → 11,929원"
+        }
+      ]
+    },
+    {
+      "id": "kamisitem",
+      "models": [
+        "fable",
+        "opus",
+        "astra",
+        "sol",
+        "neon",
+        "helium"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "품목을 고른 것만으로는 표가 바뀌지 않습니다. 저장사과를 검색하면 사과의 2024년 행이 사라지고 2012년이 마지막입니다.",
+      "steps": [
+        {
+          "action": "처음 열기",
+          "result": "쌀 · 마지막 조사 2024년 · 비용별 계 25.9%, 단계별 계 25.9%"
+        },
+        {
+          "action": "과일류 선택, 검색 전",
+          "result": "쌀 · 마지막 조사 2024년 · 비용별 계 25.9%, 단계별 계 25.9%"
+        },
+        {
+          "action": "Enter로 검색",
+          "result": "사과 · 마지막 조사 2024년 · 비용별 계 45.2%, 단계별 계 45.2%"
+        },
+        {
+          "action": "저장사과 선택, 검색 전",
+          "result": "사과 · 마지막 조사 2024년 · 비용별 계 45.2%, 단계별 계 45.2%"
+        },
+        {
+          "action": "저장사과 검색",
+          "result": "저장사과 · 마지막 조사 2012년 · 비용별 계 56.5%, 단계별 계 56.5%"
+        },
+        {
+          "action": "쌀로 복귀",
+          "result": "쌀 · 마지막 조사 2024년 · 비용별 계 25.9%, 단계별 계 25.9%"
         }
       ]
     },
@@ -174,6 +286,206 @@
           "result": "rgb(51, 102, 153) · 처음 색으로 복귀"
         }
       ]
+    }
+  ],
+  "components": [
+    {
+      "site": "aladin",
+      "model": "fable",
+      "tag": "gyol-aladin-fable-price",
+      "definition": "5745784452ed1f20171af180590fd57633ee211d1dec96c0c163debc43e7946b",
+      "screens": [
+        "books",
+        "aladin"
+      ],
+      "run": "2027-01-01T04:39:35Z"
+    },
+    {
+      "site": "aladin",
+      "model": "opus",
+      "tag": "gyol-aladin-opus-price",
+      "definition": "fd47aa1f265e6b8b9570662dab9d85ba75d8d0942d684b677950d9a94e378b04",
+      "screens": [
+        "books",
+        "aladin"
+      ],
+      "run": "2027-01-01T04:22:52Z"
+    },
+    {
+      "site": "aladin",
+      "model": "astra",
+      "tag": "gyol-aladin-astra-price",
+      "definition": "5fd737ecdd93df2652a2397a76b1b7dd38bb7c14a57fa6ca26f5359b92443fa5",
+      "screens": [
+        "books",
+        "aladin"
+      ],
+      "run": "2027-01-01T04:22:35Z"
+    },
+    {
+      "site": "aladin",
+      "model": "sol",
+      "tag": "gyol-aladin-sol-price",
+      "definition": "33125506ffa4970feea65853c9db362165b1ded83211b9f8226df37b029845e1",
+      "screens": [
+        "books",
+        "aladin"
+      ],
+      "run": "2027-01-01T04:20:15Z"
+    },
+    {
+      "site": "aladin",
+      "model": "neon",
+      "tag": "gyol-aladin-neon-price",
+      "definition": "08fcb68247d88ea102fb55f78067d0acc823986f7fec8bc1c04f2792f0826e42",
+      "screens": [
+        "books",
+        "aladin"
+      ],
+      "run": "2027-01-01T04:22:48Z"
+    },
+    {
+      "site": "aladin",
+      "model": "helium",
+      "tag": "gyol-aladin-helium-price",
+      "definition": "f8eb2461e2ad7a7f1efdba541d392cdfce281d7d98f43c0fc30e1b4a889385b6",
+      "screens": [
+        "books",
+        "aladin"
+      ],
+      "run": "2027-01-01T04:17:14Z"
+    },
+    {
+      "site": "bikeseoul",
+      "model": "fable",
+      "tag": "gyol-bikeseoul-fable-gallery",
+      "definition": "4eab332bbad680262a8fadb6dcb7b9b54433b7a78774f9ea38ba916d7fab7aef",
+      "screens": [
+        "bikepass",
+        "bikeguide"
+      ],
+      "run": "2027-01-01T04:42:33Z"
+    },
+    {
+      "site": "bikeseoul",
+      "model": "opus",
+      "tag": "gyol-bikeseoul-opus-gallery",
+      "definition": "1831718963783bee8425e9347028d799182c6b264a7b052290dd9cdc270a31bf",
+      "screens": [
+        "bikepass",
+        "bikeguide"
+      ],
+      "run": "2027-01-01T04:25:03Z"
+    },
+    {
+      "site": "bikeseoul",
+      "model": "astra",
+      "tag": "gyol-bikeseoul-astra-gallery",
+      "definition": "5be6010a8285c72b5f62662aae1fc961c126dba6f44c895b5e66163982562147",
+      "screens": [
+        "bikepass",
+        "bikeguide"
+      ],
+      "run": "2027-01-01T04:28:04Z"
+    },
+    {
+      "site": "bikeseoul",
+      "model": "sol",
+      "tag": "gyol-bikeseoul-sol-gallery",
+      "definition": "cba2f44893cc5f0e0a3cc0dc756c1f93ba3656d372af596e247f1725ea7d93e5",
+      "screens": [
+        "bikepass",
+        "bikeguide"
+      ],
+      "run": "2027-01-01T04:24:42Z"
+    },
+    {
+      "site": "bikeseoul",
+      "model": "neon",
+      "tag": "gyol-bikeseoul-neon-gallery",
+      "definition": "fe8992ce0c0bbef815db5b99202225abdc7f31eb5066305157e00f30b92eefb1",
+      "screens": [
+        "bikepass",
+        "bikeguide"
+      ],
+      "run": "2027-01-01T04:25:17Z"
+    },
+    {
+      "site": "bikeseoul",
+      "model": "helium",
+      "tag": "gyol-bikeseoul-helium-gallery",
+      "definition": "64628607aa51f89030e3987fcbf07478e73c893ce80d1237474b504eb69f0c89",
+      "screens": [
+        "bikepass",
+        "bikeguide"
+      ],
+      "run": "2027-01-01T04:20:44Z"
+    },
+    {
+      "site": "kamis",
+      "model": "fable",
+      "tag": "gyol-kamis-fable-comparison",
+      "definition": "cfff88a885ce8c15015c75ff6a0657057c52e4732c6b7a1abe87f751eeff8798",
+      "screens": [
+        "kamisprice",
+        "kamisitem"
+      ],
+      "run": "2027-01-01T04:43:44Z"
+    },
+    {
+      "site": "kamis",
+      "model": "opus",
+      "tag": "gyol-kamis-opus-comparison",
+      "definition": "613b97f14158141b2a8434e8fa9457adc67de643390d85100aca74c3b4a90c07",
+      "screens": [
+        "kamisprice",
+        "kamisitem"
+      ],
+      "run": "2027-01-01T04:28:38Z"
+    },
+    {
+      "site": "kamis",
+      "model": "astra",
+      "tag": "gyol-kamis-astra-comparison",
+      "definition": "3f05fac27c9621436ed817bb1c0b38d4a98c1a56fd1b03b39966429aeef9024c",
+      "screens": [
+        "kamisprice",
+        "kamisitem"
+      ],
+      "run": "2027-01-01T04:29:34Z"
+    },
+    {
+      "site": "kamis",
+      "model": "sol",
+      "tag": "gyol-kamis-sol-comparison",
+      "definition": "71bd6471a88d648f5cb6dd0cf0d61318a0f42b7b0c6ace6a85510e1e34275993",
+      "screens": [
+        "kamisprice",
+        "kamisitem"
+      ],
+      "run": "2027-01-01T04:26:33Z"
+    },
+    {
+      "site": "kamis",
+      "model": "neon",
+      "tag": "gyol-kamis-neon-comparison",
+      "definition": "2d1fd3ebd738763cd316a7e75bf1794f62c7514e1352af75c6b470d74e2fa0cd",
+      "screens": [
+        "kamisprice",
+        "kamisitem"
+      ],
+      "run": "2027-01-01T04:27:08Z"
+    },
+    {
+      "site": "kamis",
+      "model": "helium",
+      "tag": "gyol-kamis-helium-comparison",
+      "definition": "39c18efae0ffec882a7466925d2dc7ed34999135066cb5996a2e831503eccee5",
+      "screens": [
+        "kamisprice",
+        "kamisitem"
+      ],
+      "run": "2027-01-01T04:22:00Z"
     }
   ]
 }

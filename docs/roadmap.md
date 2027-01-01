@@ -50,8 +50,21 @@
 
 무엇을 공통 컴포넌트로 만들고 어떤 변경을 병합할지는 팀이 결정합니다. 이번 분기에는 검사 결과로 병합을 막지 않습니다.
 
+## 참고한 하네스와 감사의 말
+
+화면결을 설계할 때 아래 프로젝트에서 **에이전트에게 무엇을 알려 줄지, 결과를 누가 어떻게 확인할지** 배웠습니다. 설계와 실험을 공개해 주신 분들께 감사드립니다. 아래 도구를 화면결에 설치해야 한다는 뜻은 아닙니다.
+
+| 공개해 주신 작업 | 배운 점 | 화면결에서의 적용 |
+| --- | --- | --- |
+| Sam Rose · [Design System Harness](https://github.com/sam-b-rose/design-system-harness) | 컴포넌트의 사용 규칙을 찾기 쉽게 만들고, 어긴 규칙을 고친 뒤 다시 검사합니다. | [컴포넌트 설계 기준](../skills/design-change/references/component-criteria.md)에 따라 부품이 보장하는 결과와 화면이 정하는 정책을 나눕니다. 대여료는 판매가의 할인이 아니라는 반례도 함께 검사합니다. |
+| PJ Onori와 Sanity · [Design System Agent Tester](https://github.com/sanity-labs/design-system-agent-tester) | 같은 과제를 여러 에이전트에게 독립적으로 주고 결과를 대조합니다. | [시안 비교](https://gyol.ethansup.net/#designs)에서는 같은 서비스의 원본과 자료를 각 모델에 따로 제공합니다. 모델이 작성한 설명이 아니라 실제로 조작한 결과를 비교합니다. 한 번의 실행으로 모델 순위를 매기지 않습니다. |
+| Harbor 팀 · [Harbor](https://harborframework.com/docs/tasks) | 작업 지시, 실행 환경, 검사를 구분하면 같은 과제를 다시 실행할 수 있습니다. | [숫자 합계·선택 예제](cli.md#task-checks)는 처음 값과 조작 순서를 기록한 뒤 원본을 다시 열지 않고 새 구현을 검사합니다. |
+| Qoder · [Better Harness](https://github.com/QoderAI/better-harness/blob/main/roadmap.md) | 한 과제의 성공과 하네스 개선을 구분합니다. 다른 과제에서도 효과가 있어야 변경을 유지합니다. | 한 곳에서 발견한 문제를 [다른 과제로 검증](#하네스-자체의-개선-기준)하는 원칙을 세웠습니다. 아래 분기 계획의 목표이며, 모든 지침에 효과가 입증됐다는 뜻은 아닙니다. |
+
+Sam Rose가 바탕으로 삼은 Robin Di Capua의 [A design system harness](https://brandstructure.design/articles/a-design-system-harness/)는 디자인 시스템의 규칙과 그 규칙을 전달하고 확인하는 장치의 차이를 설명합니다. [Sanity의 실험기](https://www.sanity.io/engineering/design-system-evals)는 같은 컴포넌트라도 문서 형식에 따라 에이전트의 선택이 어떻게 달라지는지 보여 줍니다.
+
 <details>
-<summary>월별 검증 계획과 참고 자료</summary>
+<summary>월별 검증 계획과 추가 참고 자료</summary>
 
 월별 일정은 목표이며 실험 결과에 따라 바뀔 수 있습니다.
 
@@ -61,14 +74,13 @@
 
 **하네스 로드맵과 사례**
 
-- [Harbor 로드맵](https://harborframework.com/docs/contributing/roadmap)은 실제 작업을 다시 실행할 수 있는 과제로 만드는 방법을, [Better Harness 로드맵](https://github.com/QoderAI/better-harness/blob/main/roadmap.md)은 새 과제에서의 성과에 따라 변경을 유지하거나 되돌리는 기준을 세울 때 참고했습니다.
 - [OpenAI의 하네스 설계](https://openai.com/index/harness-engineering/)와 [Anthropic의 프런트엔드 평가 사례](https://www.anthropic.com/engineering/harness-design-long-running-apps)를 참고해 에이전트가 직접 화면을 조작하되, 구현 결과는 미리 정한 기준에 따라 별도로 확인합니다.
-- [Sanity의 디자인 시스템 실험](https://www.sanity.io/engineering/design-system-evals)과 [LangChain의 하네스 개선 실험](https://github.com/langchain-ai/deepagents/tree/main/examples/better-harness)을 참고해 같은 과제를 반복하고, 개선에 사용한 사례와 효과를 판단할 과제를 분리합니다.
+- [LangChain의 better-harness 실험](https://github.com/langchain-ai/deepagents/tree/main/examples/better-harness)은 개선에 사용한 사례와 효과를 판단할 과제를 분리하는 방법을 보여 줍니다. 위의 Qoder 프로젝트와는 다른 작업입니다.
 
 **화면 비교와 컴포넌트 재사용**
 
 [컴포넌트 설계 기준](../skills/design-change/references/component-criteria.md) · [원본 검수 방법](cli.md#feedback)
 
-검사 방법은 [EVIDENT](https://arxiv.org/abs/2611.20488)와 [브라우저 평가 연구](https://arxiv.org/abs/2612.31761), 구현이 다른 화면과 버전 간 비교는 [WebVariants](https://arxiv.org/abs/2612.43324)와 [DesignEvo](https://arxiv.org/abs/2611.32020)를 참고했습니다. 기존 코드 재사용 실험은 [Saer](https://sammii.dev/blog/why-your-coding-agent-rebuilt-your-button/)와 [Sam Rose의 디자인 시스템 하네스](https://github.com/sam-b-rose/design-system-harness)를 참고했습니다.
+검사 방법은 [EVIDENT](https://arxiv.org/abs/2611.20488)와 [브라우저 평가 연구](https://arxiv.org/abs/2612.31761), 구현이 다른 화면과 버전 간 비교는 [WebVariants](https://arxiv.org/abs/2612.43324)와 [DesignEvo](https://arxiv.org/abs/2611.32020)를 참고했습니다. 기존 코드 재사용 실험에는 [Saer](https://sammii.dev/blog/why-your-coding-agent-rebuilt-your-button/)도 참고했습니다.
 
 </details>

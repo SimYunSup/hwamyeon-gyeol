@@ -1,4 +1,4 @@
-[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270101)](https://gyol.ethansup.net/)
+[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270101-fresh)](https://gyol.ethansup.net/)
 
 # 화면결 · Gyol
 
@@ -32,9 +32,17 @@
 
 검토 보드에서 **유지한 동작**과 **바꾼 동작**을 근거와 함께 확인할 수 있습니다. 검사할 수 없었던 경우는 불일치와 구분합니다. 실제 제품에 어떤 변경을 적용할지는 팀이 결정합니다.
 
-[알라딘 시안 여섯 개 비교](https://gyol.ethansup.net/#designs) · [검사 기록](https://gyol.ethansup.net/#rechecks)
+### 같은 과업, 여섯 가지 설계
 
-같은 도서 목록과 전자책 상세를 기준으로 Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2는 이전 시안을 다듬고, Neon과 Helium은 새로 설계했습니다. 각 시안에서 책 두 권을 따로 선택·해제하고, 대여와 구매를 바꿔 상품금액과 주문 문구를 확인합니다. 따릉이에서는 요금표와 안전 수칙 이동을, 개발자 도구에서는 JSON과 색상 입력 오류를 고친 뒤 결과가 갱신되는지 검사합니다.
+Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2, Neon, Helium이 서비스마다 같은 원본 두 장과 데이터로 **처음부터 따로 설계**했습니다. 이전 시안이나 다른 모델의 코드는 제공하지 않았습니다. 사이트의 머리글과 메뉴는 공통으로 두고, 본문과 컴포넌트를 비교합니다.
+
+| 사용처 | 함께 쓰는 부품 | 화면에 남긴 규칙 |
+| --- | --- | --- |
+| [알라딘 · 도서 목록과 전자책 상세](https://gyol.ethansup.net/components/aladin#price) | 정가와 판매가를 대조하는 가격 표시 | 90일 대여료는 구매가의 할인이 아닙니다. 카드 혜택가도 주문 금액에서 빼지 않습니다. |
+| [따릉이 · 추가요금 결제와 안전 수칙](https://gyol.ethansup.net/components/bikeseoul#imageGallery) | 그림·설명·현재 순서를 함께 바꾸는 갤러리 | 안전 수칙은 마지막에서 처음으로 돌아가지만 결제 절차는 마지막에서 멈춥니다. |
+| [KAMIS · 주간 가격과 유통비용](https://gyol.ethansup.net/components/kamis#comparisonTable) | 행과 열의 기준을 유지하는 비교표 | 지역 변경은 즉시 적용합니다. 품목을 바꾸면 검색을 누르기 전까지 직전 조사 결과를 유지합니다. |
+
+[모델별 시안](https://gyol.ethansup.net/#designs) · [조작과 검사 결과](https://gyol.ethansup.net/#rechecks) · [참고한 하네스와 감사의 말](docs/roadmap.md#참고한-하네스와-감사의-말)
 
 ## 시작하기
 

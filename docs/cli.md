@@ -282,4 +282,10 @@ npm run -s gyol -- review --image out/examples/copy-before.png --image out/examp
 <a id="web"></a>
 공개 사례 웹은 로컬 검토와 별개입니다. `web/`에서 `bun install --frozen-lockfile` 후 `bun run build`로 비공개 R2의 [사례 자료](../web/cases/assets.json)를 복원하고 번들링합니다. Wrangler 인증이 필요합니다. [운영 명령](../web/package.json)에서 `assets:verify`로 원격 자료를 대조하세요. `upload:cases`는 기본 로컬 대상이고 `--remote`는 운영 발행입니다.
 
+**공개 시안 재검사:** `web/`에서 빌드한 뒤 `bun run recheck`를 실행합니다. 특정 모델만 확인하려면 `bun run recheck aladin opus`처럼 서비스와 모델을 지정하세요. 일부만 실행하면 공개 검사 기록을 덮어쓰지 않습니다.
+
+[알라딘 가격](https://gyol.ethansup.net/components/aladin#price), [따릉이 갤러리](https://gyol.ethansup.net/components/bikeseoul#imageGallery), [KAMIS 비교표](https://gyol.ethansup.net/components/kamis#comparisonTable)는 단독 표본에서 먼저 시험합니다. 같은 모델의 두 과업에서 같은 부품을 쓰고 화면마다 달라야 할 결과까지 맞아야 두 사용처의 검사 기록을 함께 표시합니다. 한 목록의 반복 행이나 다른 화면 폭은 별도 사용처로 세지 않습니다. 원래 서비스의 소스 코드나 사용자 조사 결과를 확인했다는 뜻은 아닙니다.
+
+[참고한 하네스와 감사의 말](roadmap.md#참고한-하네스와-감사의-말)에서 과업을 나누고 검사 기준을 정한 배경을 확인할 수 있습니다.
+
 글꼴은 Paperlogy, SUITE와 로컬 KoPub 돋움을 사용합니다. [KoPub 이용 조건](https://www.kopus.org/biz-electronic-font2-2/)에 따라 사용 등록과 서버 탑재 승인을 받기 전에는 글꼴 파일을 배포하지 않습니다.

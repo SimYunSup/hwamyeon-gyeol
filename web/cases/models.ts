@@ -16,7 +16,7 @@ export const models={
 export const modelKeys=['astra','sol','opus','fable'] as const;
 export type Model=typeof modelKeys[number];
 export type ScreenModel=keyof typeof models;
-export const aladinModels=['fable','opus','astra','sol','neon','helium'] as const;
+export const studyModels=['fable','opus','astra','sol','neon','helium'] as const;
 export function modelLabel(model:ScreenModel){
   const {family,name,version}=models[model];
   if(family==='Gemini')return `${family} ${name}`;
@@ -39,7 +39,7 @@ for(const study of Object.values(registry)){
   }
 }
 export function screenModels(id:string):readonly ScreenModel[]{
-  if(id==='aladin'||id==='books')return aladinModels;
+  if(latest.has(id))return studyModels;
   if(isModelStudy(id))return modelKeys;
   if(isPaired(id)||revisionFor(id))return paired;
   return contributors.has(id)?additions:originals;

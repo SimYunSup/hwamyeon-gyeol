@@ -5,7 +5,7 @@ import {application,requests} from './requests.ts';
 import {landing,moreCases} from './landing.ts';
 import {cases, library, libraryPage, libraryPath, catalogUrl, catalogForHost, catalogScripts, serviceFor, type Service} from './library.ts';
 import {esc} from './escape.ts';
-import {modelFor,screenQuery} from './cases/models.ts';
+import {modelFor,screenQuery,studyModels} from './cases/models.ts';
 import {proposal} from './cases/model-reviews.ts';
 
 export function page(url: URL, records: Parameters<typeof requests>[0], service?:Service) {
@@ -16,7 +16,7 @@ export function page(url: URL, records: Parameters<typeof requests>[0], service?
   const scripts:string[]=[];
   const current=libraryPage(url.searchParams.get('page'));
   const home=!service&&!detail&&!url.searchParams.has('page')&&!url.searchParams.has('layout');
-  if(home)scripts.push('aladin-specimens');
+  if(home)scripts.push(...studyModels.map(key=>`aladin-${key}-parts`));
   if(service)scripts.push(...catalogScripts(service,model));
   const content=detail&&proposal(detail,model);
   const title = service ? `${service.screens[0].name} 컴포넌트` : detail ? `${detail.name} · ${content!.title}` : home?'디자인 시스템 하네스':current===1?'사례 둘러보기':`사례 둘러보기 · ${current}페이지`;

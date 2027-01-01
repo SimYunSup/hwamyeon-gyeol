@@ -1,11 +1,51 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import bike from './cases/bikeseoul/bikeseoul-data.json' with {type:'json'};
-import type {Page} from 'playwright';
+import type {Locator,Page} from 'playwright';
 import {composedText} from './cases/ready-for-capture.ts';
 import type {CheckResult} from './recheck.ts';
 
-export async function checkBikeseoul(page:Page, id:string):Promise<CheckResult> {
+async function checkImage(slide:Locator,src:string){
+  const image=await slide.locator('img:visible').first().evaluate(async el=>{
+    const img=el as HTMLImageElement;
+    await img.decode();
+    return img.currentSrc;
+  });
+  if(image===src)return;
+  const path=`/study-media/${createHash('sha256').update(src).digest('hex')}.${src.slice(11,src.indexOf(';'))}`;
+  assert.equal(new URL(image).pathname,path,'현재 안내와 그림이 다릅니다.');
+}
+
+export async function checkGalleryBoundary(gallery:Locator,guide:boolean){
+  const slides=guide?bike.bikeguide.slides:bike.bikepass.sections[2].options[1].slides;
+  const control=(key:string)=>gallery.locator(`[data-test="${key}"]:visible`);
+  async function matches(index:number){
+    const expected=slides[index];
+    const text=(await control('slide').evaluateAll(composedText)).join(' ').replace(/\s/g,'');
+    for(const label of [expected.title,...expected.lines])assert(text.includes(label.replace(/\s/g,'')),`설명 불일치: ${label}`);
+    const counter=(await control('counter').innerText()).replace(/\s/g,'');
+    assert(counter.includes(`${index+1}/${slides.length}`),counter);
+    await checkImage(control('slide'),expected.src);
+  }
+  if(guide){
+    await matches(0);
+    await control('previous').press('Enter');
+    await matches(slides.length-1);
+    await control('next').press('Space');
+    await matches(0);
+  }else{
+    for(let i=0;i<slides.length;i++){
+      if(i)await control('next').click();
+      await matches(i);
+    }
+    const next=control('next');
+    assert(await next.isDisabled(),'결제 절차가 끝난 뒤에도 다음 버튼이 활성화되어 있습니다.');
+    if(!await next.evaluate(el=>el.matches(':disabled')))await next.press('Enter');
+    await matches(slides.length-1);
+  }
+}
+
+export async function checkBikeseoul(page:Page, id:string,tag:string):Promise<CheckResult> {
   const control = (test:string)=>page.locator(`[data-test="${test}"]:visible`);
   const steps:CheckResult['steps'] = [];
   if (id==='bikepass') {
@@ -31,7 +71,11 @@ export async function checkBikeseoul(page:Page, id:string):Promise<CheckResult> 
     assert.equal(await regular.getAttribute('aria-selected'),'true');
     assert(await regular.evaluate(el=>el.matches(':focus')));
     await fare('30일권','2시간권','7,000원');
-    return {summary:'방향키로 일일권을 확인한 뒤 정기권으로 돌아오면 시간권별 요금과 초점이 함께 돌아옵니다.',steps};
+    await control('tab-2').click();
+    await control('tab-e').click();
+    await checkGalleryBoundary(page.locator(`${tag}:visible`),false);
+    steps.push({action:'추가요금 안내의 마지막 장까지 이동',result:'5/5 · 다음 이동 비활성화'});
+    return {summary:'요금표를 바꾸면 초점과 요금이 함께 이동합니다. 추가요금 납부 안내는 마지막 장에서 멈춥니다.',steps};
   }
   assert.equal(id,'bikeguide');
   async function slide(action:string, index:number, title:string, group:number) {
@@ -40,14 +84,7 @@ export async function checkBikeseoul(page:Page, id:string):Promise<CheckResult> 
     const counter=(await control('counter').innerText()).replace(/\s/g,'');
     assert(counter.includes(`${index}/10`),`${action}: ${counter}`);
     assert.equal(await control(`group-${group}`).getAttribute('aria-pressed'),'true');
-    const src=bike.bikeguide.slides[index-1].src;
-    const image=await control('slide').locator('img:visible').first().evaluate(async el=>{
-      const img=el as HTMLImageElement;
-      await img.decode();
-      return img.currentSrc;
-    });
-    const path=`/study-media/${createHash('sha256').update(src).digest('hex')}.${src.slice(11,src.indexOf(';'))}`;
-    assert(image===src||new URL(image).pathname===path,`${index}: 이전 그림이 남았습니다.`);
+    await checkImage(control('slide'),bike.bikeguide.slides[index-1].src);
     steps.push({action,result:`${index}/10 · ${title} · 그림 일치`});
   }
   await control('group-4').press('Enter');
@@ -59,5 +96,6 @@ export async function checkBikeseoul(page:Page, id:string):Promise<CheckResult> 
   await slide('반납 후 마지막 수칙으로 이동',10,'반납 메시지 및 개인소지품 확인',8);
   await control('next').press('Space');
   await slide('마지막에서 다음 수칙으로 이동',1,'출발 전 점검',0);
+  await checkGalleryBoundary(page.locator(`${tag}:visible`),true);
   return {summary:'마지막 수칙에서 다음을 누르면 첫 수칙으로 돌아가고, 번호·설명·그림이 함께 바뀝니다.',steps};
 }

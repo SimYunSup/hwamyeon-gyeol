@@ -7,7 +7,7 @@ import {esc} from './escape.ts';
 import {previewDocument} from './preview-document.ts';
 import {analysisStamp} from './cases/run-dates.ts';
 import {revisionFor} from './cases/revisions.ts';
-import {isModelStudy,isPaired,modelFor,latestRunAt,screenQuery,type ScreenModel as Model} from './cases/models.ts';
+import {isModelStudy,isPaired,modelFor,latestRunAt,screenModels,screenQuery,type ScreenModel as Model} from './cases/models.ts';
 import type {ProfileId} from './cases/profile-registry.ts';
 import {additional,studies,type Example} from './cases/screens-registry.ts';
 
@@ -58,6 +58,11 @@ export function catalogScripts({slug,screens}:Service,active?:Model) {
     const scripts=(active?[active]:[original,revision.model]).map(key=>`${site}-${key}-parts`);
     if(active!=='astra'&&screens.some(screen=>screen.entry==='extra'))scripts.push(`${site}-extra-parts`);
     return scripts;
+  }
+  if(latestRunAt(first)){
+    const shell=site==='aladin'?'aladin-search':site;
+    const parts=(active?[active]:screenModels(first)).map(key=>`${site}-${key}-parts`);
+    return [shell,...parts];
   }
   const scripts=isModelStudy(first)
     ? [...new Set(screens.filter(screen=>!screen.model).map(scriptFor)),`${site}-specimens`]

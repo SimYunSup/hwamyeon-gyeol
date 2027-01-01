@@ -13,7 +13,7 @@ import {auditCatalog,catalogLabels,previewBacklinks} from './catalog-audit.ts';
 import {decisionsFor} from './cases/decisions.ts';
 import {roleReasonsFor} from './cases/role-reasons.ts';
 import {readyForCapture} from './cases/ready-for-capture.ts';
-import {mediaPath} from './study-media.ts';
+import {mediaPath} from './study-image.ts';
 import {screenFile,screenModels,isModelStudy,hasAlternatives,modelKeys,screenLabel,screenVersion,type ScreenModel as Model} from './cases/models.ts';
 import {proofFor} from './cases/model-reviews.ts';
 import {purposes} from './cases/purposes.ts';
@@ -375,9 +375,7 @@ async function checkCatalog(tab:Page,service:typeof services[number],model:Model
     assert.deepEqual(samples,[],`${help}: ${width}px 공통 표본이 사라지거나 다른 칸으로 넘어갔습니다. ${samples.join(', ')}`);
     assert.deepEqual(broken,[],`${help}: ${width}px 배지 줄바꿈 또는 늘어짐: ${broken.join(', ')}`);
     if(slug==='aladin'){
-      const required=model==='neon'?['편집자의 선택','90일 대여','ePub']:model==='helium'?['추천','90일 대여','ePub']:
-        ['Choice','대여','ePub',...(model==='astra'?['국내도서','예약','구매 시 소득공제']:[])];
-      for(const label of required)
+      for(const label of ['Choice','예약','대여','ePub','구매 시 소득공제'])
         assert(labels.includes(label),`${help}: ${width}px ${label} 배지 누락`);
     }
   }

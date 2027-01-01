@@ -56,13 +56,17 @@ function picker(index: number) {
 }
 
 // Paired captures can be refreshed together without changing the older model's credit.
-const afterUrl=(item:Example,key:Model)=>media(item,screenFile(item.id,key),latestRunAt(item.id)??revisionFor(serviceFor(item).screens[0].id)?.run.analyzedAt??item.analyzedAt);
+const afterUrl=(item:Example,key:Model)=>{
+  const run=modelRunAt(item.id,key);
+  const url=media(item,screenFile(item.id,key),run??revisionFor(serviceFor(item).screens[0].id)?.run.analyzedAt??item.analyzedAt);
+  return run?`${url}&amp;run=${Date.parse(run)}`:url;
+};
 function modelChoices(item:Example,current:Model,view:string){
   const {id}=item;
   if(!hasAlternatives(id))return '';
   return `<div class="model-choices"><nav aria-label="제안 모델 선택" style="--models:${screenModels(id).length}">
     ${screenModels(item.id).map(key=>`<a data-model="${key}" data-model-version="${screenVersion(id,key)}" data-day="${analysisDay(serviceFor(item).slug,analyzedAt(item,key))}"${item.comparisonFocus?` data-top="${cropTop(item,key)}"`:''} data-after="${afterUrl(item,key)}" data-title="${esc(proposal(item,key).title)}" href="${href(item)}&amp;view=${view}${screenQuery(id,key)}"${key===current?' aria-current="true"':''}>${screenLabel(item.id,key)}</a>`).join('')}
-  </nav><p>${id==='aladin'||id==='books'?'같은 원본으로 Fable·Opus·Astra·Sol은 이전 시안을 고쳤고, Neon·Helium은 새로 설계했습니다.':hasRedesign(id)?'같은 원본으로 비교합니다. Astra는 Sol의 이전 시안을 UX 연구와 대조해 다시 설계했습니다.':`동일한 원본을 ${screenModels(id).length}개 모델이 각각 분석하고 구현했습니다.`}${id==='aladin'?` <a class="read-story" href="/#${current}">설계 과정 읽기 ↗</a>`:''}</p></div>`;
+  </nav><p>${latestRunAt(id)?'여섯 모델이 같은 원본과 자료로 처음부터 따로 설계했습니다. 이전 시안의 코드나 다른 모델의 결과는 제공하지 않았습니다.':hasRedesign(id)?'같은 원본으로 비교합니다. Astra는 Sol의 이전 시안을 UX 연구와 대조해 다시 설계했습니다.':`동일한 원본을 ${screenModels(id).length}개 모델이 각각 분석하고 구현했습니다.`}${id==='aladin'?` <a class="read-story" href="/#${current}">설계 과정 읽기 ↗</a>`:''}</p></div>`;
 }
 function notes(item:Example,model:Model){
   const {id}=item;

@@ -79,7 +79,7 @@ class StudyScroll extends HTMLElement {
       // its own radio change so its order amount and action stay in sync.
       const sync=()=>{
         const target=frame.contentDocument?.querySelector('gyol-aladin')?.shadowRoot;
-        const offers=target?.querySelector(`gyol-aladin-${chapter.id}-offers`)?.shadowRoot??target;
+        const offers=target?.querySelector(`gyol-aladin-${chapter.id}-offers`)?.shadowRoot;
         const choices=offers?.querySelectorAll<HTMLInputElement>('[data-measure=choice] input[type=radio]');
         const control=choices?.[specimen.hasAttribute('renting')?0:1];
         if(control&&!control.checked)control.click();
