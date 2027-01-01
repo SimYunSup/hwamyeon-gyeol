@@ -23,7 +23,7 @@ const usage = `hwamyeon-gyeol review [SNAPSHOT.json | --url URL] [--out DIR] [--
   --viewport 390x844: 공개 화면을 이 크기의 CSS 픽셀로 관찰합니다. 기본 1365x900입니다.
   --max-screens N: 방문 한도입니다. 기본 100개 또는 지정 주소 수 중 큰 값입니다. 미방문 경로도 기록합니다.
   --hide-ads: --url 수집 시 명시된 광고 영역을 측정과 캡처에서 제외합니다.
-  --probe-inputs: 공개 화면을 격리하고 입력 반응과 복원을 검사합니다. 서로 연동되는 단위 입력은 표준 환산식과 표시 자릿수를 별도 시험값으로 대조합니다.
+  --probe-inputs: 공개 화면을 격리하고 입력 반응과 복원을 검사합니다. 단위 입력의 환산 결과와 자릿수를 비교하고, 입력 범위나 간격이 있으면 오류와 복구 과정을 기록합니다.
   --screen 이름=FILE: 저장한 관찰 기록을 비교하거나 --url 조사에 별도 상태를 추가합니다.
   --out DIR: 검토 저장 위치입니다. --url과 함께 지정하면 화면 조각을 포함한 screens.json도 보관합니다.
   --static: 서버 대신 DIR에 정적 보드와 디자인 시스템을 생성합니다. 입력 반응은 자동으로 설계안에 연결합니다.
@@ -34,7 +34,7 @@ hwamyeon-gyeol review --components [--port PORT]
 hwamyeon-gyeol review --components --check ID --out DIR [--against CHECK.json] [--baseline RUN.json]
   검토 화면과 같은 예제를 독립 실행합니다. 브라우저의 사용자 판단은 읽지 않습니다. 매번 새 폴더를 지정하세요.
 hwamyeon-gyeol review --examples [--out DIR]
-  --examples: 로컬 예제 6쌍과 고장 낸 대조군을 실행하고 동작과 판정 근거를 DIR/behavior.html에 저장합니다.
+  --examples: 로컬 예제 6쌍과 의도적으로 넣은 오류를 자동 검사합니다. DIR/behavior.html에서 결과와 처음 달라진 단계를 확인할 수 있습니다.
 hwamyeon-gyeol review SNAPSHOT.json discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
 hwamyeon-gyeol review --image IMAGE [--image IMAGE ...] discover [--against FEEDBACK.json] [REPORT.json ...] [--out DIR]
   --out: 로컬 사전 검수 화면을 DIR/discovery.html에 저장합니다. 판정 파일 없이 원본부터 검수할 수도 있습니다.

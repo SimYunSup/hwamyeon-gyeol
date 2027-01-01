@@ -1,6 +1,7 @@
 import { errors, type Page } from 'playwright';
 import type { DesignReplay, FunctionalReplay, InputDesign, ReplayStep } from '../screen/input-design.ts';
 import { unitLabel, type ConfirmedUnits } from '../screen/unit-rules.ts';
+import { replayRecovery } from './unit-recovery-replay.ts';
 
 // Check the exported module as a consumer would. In particular, never use
 // the generated conversion function to calculate the expected values here.
@@ -91,9 +92,12 @@ export async function replayUnits(page: Page, design: InputDesign, study: Confir
         reference = outputs;
       }
     }
-    return {status:'match', steps, functional};
+    return {status:'match', steps, functional, recovery: await replayRecovery(page, study)};
   } catch (error) {
-    if (steps.length && error instanceof errors.TimeoutError) return mismatch(steps.at(-1)!, '입력 또는 초기화 버튼을 조작할 수 없습니다.');
+    if (error instanceof errors.TimeoutError) {
+      const issue = '입력 또는 초기화 버튼을 조작할 수 없어 검사를 멈췄습니다.';
+      return {status:'invalid', issue, steps, functional:{...functional, status:'invalid', issue}};
+    }
     if (!(error instanceof Error) || !error.message.startsWith('page.evaluate:')) throw error;
     const issue = '단위 변환 모듈을 불러오지 못해 대조하지 않았습니다.';
     return {status:'invalid', issue, steps, functional:{...functional, status:'invalid', issue}};

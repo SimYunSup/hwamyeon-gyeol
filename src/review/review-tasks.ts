@@ -36,13 +36,14 @@ const add = target('button','추가'), count = target('status','');
 export const reviewTasks: ReviewTask[] = [
   {
     id:'unitInputs', name:'단위 변환',
-    instruction:'섭씨 25를 −300으로 바꾼 상태입니다. 이전 값 표시를 껐다 켜고, 섭씨에 25를 다시 입력해 보세요.',
+    instruction:'섭씨 25를 −300으로 바꾼 상태입니다. 이전 값 표시를 껐다 켜고, 섭씨를 20으로 고쳐 화씨와 켈빈이 바뀌는지 확인해 보세요.',
     question:'오류가 났을 때 이전 계산값을 이렇게 남겨도 새 결과와 구별되나요?',
     cases:pair([
       step('섭씨 25 입력', fill(c,'25'), read(f,'value','77.00'), read(k,'value','298.15')),
       step('섭씨를 −300으로 변경', fill(c,'-300'), read(c,'invalid',true), read(c,'focused',true),
         read(f,'value','77.00'), read(k,'value','298.15'), read(f,'description','이전 계산값'), read(k,'description','이전 계산값')),
-      step('섭씨 25로 정정', fill(c,'25'), read(c,'valid',true), read(f,'description',''), read(k,'description',''), read(f,'value','77.00')),
+      step('섭씨 20으로 정정', fill(c,'20'), read(c,'valid',true), read(c,'focused',true), read(c,'description',''),
+        read(f,'description',''), read(k,'description',''), read(f,'value','68.00'), read(k,'value','293.15')),
     ],[
       step('최솟값도 정상 환산', fill(c,'-273.15'), read(f,'value','-459.67'), read(f,'valid',true), read(k,'value','0.00')),
       step('입력을 지우면 이전 값도 지우기', fill(c,''), read(f,'value',''), read(k,'value',''), read(c,'valid',true)),

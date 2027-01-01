@@ -3,7 +3,8 @@ import type { unitInputs, UnitInputDefinition } from '../../system/unit-inputs.t
 import { contractHTML } from './component-contract.ts';
 import { exampleResult, type ExampleView } from './composition-example.ts';
 import { previewProperties, type PreviewProperty } from './input-checks.ts';
-import type { InputDesign } from './input-design.ts';
+import { conversionBlocked, type InputDesign } from './input-design.ts';
+import type { RecoveryStatus, UnitFrame } from './unit-recovery.ts';
 
 export interface CompositionExample {
   definition: InputDesign['definition'];
@@ -16,7 +17,8 @@ export interface CompositionExample {
 // A measured converter starts blank. Other designs get illustrative data
 // here, never in the exported module.
 export function compositionExample(design: InputDesign): CompositionExample {
-  if (design.conversion) return { definition:design.definition, conversion:design.conversion, label:design.label, values:{}, views:{} };
+  if (design.conversion) return { definition:design.definition, conversion:conversionBlocked(design) ? undefined : design.conversion,
+    label:design.label, values:{}, views:{} };
   const { fields, outputs } = design.definition;
   const values: Record<string, number> = {};
   const views: Record<string, ExampleView> = {};
@@ -64,6 +66,11 @@ export function mountComposition(
       const field = definition.fields.find((f) => f.id === source)!;
       status.value = `${source} = ${next[source]} → ${field.targets.join(', ')}`;
     },
+  });
+  if (example.conversion) component.element.addEventListener('input', (event) => {
+    if ((event.target as HTMLInputElement).getAttribute('aria-invalid') === 'true') {
+      status.value = '입력 오류를 고친 뒤 새 결과를 확인하세요.';
+    }
   });
   stage.querySelector('button')!.onclick = () => {
     component.reset();
@@ -175,9 +182,67 @@ function replayDetails({ replay, screen, conversion }: InputDesign) {
     ${rows.length ? `<ol>${rows.join('')}</ol>` : ''}</details>`;
 }
 
+function recoveryDetails(design: InputDesign) {
+  if (!design.conversion) return '';
+  const result = design.replay?.recovery;
+  const statuses: Record<RecoveryStatus, string> = {
+    match: '원본과 일치', intentional: '의도한 개선', mismatch: '불일치',
+    invalid: '검사 무효', unverified: '미검증',
+  };
+  const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  const fieldByNode = new Map(design.conversion.fields.map(field =>
+    [Number(field.id.slice('input'.length)) - 1, field.label]));
+  const fieldName = (node: number) => fieldByNode.get(node) ?? `${node + 1}번 입력`;
+  const names = (nodes: number[]) => nodes.length ? nodes.map(fieldName).map(escape).join(', ') : '없음';
+  const frameHTML = (frame: UnitFrame | undefined, side: 'original' | 'actual') => {
+    const heading = side === 'original' ? '원본' : '설계안';
+    if (!frame) return `<div class="composition-recovery-frame" data-side="${side}"><b>${heading}</b><p>기록 없음</p></div>`;
+    const values = design.conversion!.fields.map((field, index) => {
+      const value = frame.values[index];
+      const shown = value === '?' ? '저장하지 않음 (?)' : value === '' ? '비어 있음' :
+        value === undefined ? '기록 없음' : escape(value);
+      return `<li><span>${escape(field.label)}</span> <strong>${shown}</strong></li>`;
+    }).join('');
+    const focus = frame.focus === 'outside' ? '입력 밖' : frame.focus === null ? '확인 안 됨' : fieldName(frame.focus);
+    return `<div class="composition-recovery-frame" data-side="${side}"><b>${heading}</b>
+      <ul>${values}</ul><p>초점: ${escape(focus)} · 잘못된 입력: ${names(frame.invalid)}
+      · 연결된 오류 안내: ${names(frame.described)}</p></div>`;
+  };
+  if (!result) return `<details class="composition-recovery" data-status="unverified" open>
+    <summary>입력 오류와 복구 · 미검증</summary><p>입력 오류와 복구를 대조한 기록이 없습니다. 코드를 내보내지 않습니다.</p></details>`;
+  const cases = result.cases.map(({plan, status, steps, issue}) => {
+    const field = escape(fieldName(plan.source));
+    const boundary = {min:'최솟값', max:'최댓값', step:'입력 간격'}[plan.boundary];
+    const firstFailure = steps.findIndex(step => step.status === 'mismatch');
+    const explanation = firstFailure >= 0
+      ? `<p class="composition-recovery-issue">첫 불일치 · ${firstFailure + 1}단계 · ${escape(steps[firstFailure].reason ?? '')}</p>`
+      : issue ? `<p class="composition-recovery-issue">${escape(issue)}</p>` : '';
+    const rows = steps.map((step, index) => {
+      const action = index === 0 ? '모두 비운 상태' : index === 2
+        ? plan.boundary === 'step' ? '입력 간격에 맞지 않는 값 입력' : '허용 범위 밖 값 입력'
+        : ['','올바른 값 입력','','다른 올바른 값으로 수정'][index] ?? '다음 입력';
+      const entered = index > 0 && index <= plan.inputs.length
+        ? `<span>입력한 값: ${escape(String(plan.inputs[index - 1]))} ${field}</span>` : '';
+      return `<li class="composition-recovery-step" data-status="${step.status}">
+        <div class="composition-recovery-step-title"><b>${index + 1}. ${action}</b>${entered}<span>${statuses[step.status]}</span></div>
+        ${step.reason ? `<p>${escape(step.reason)}</p>` : ''}
+        <div class="composition-recovery-pair">${frameHTML(step.original, 'original')}${frameHTML(step.actual, 'actual')}</div></li>`;
+    }).join('');
+    return `<details class="composition-recovery-case" data-status="${status}"${status === 'mismatch' || status === 'invalid' ? ' open' : ''}>
+      <summary>${field} · ${boundary} · ${statuses[status]} · ${plan.inputs.join(' → ')}</summary>
+      ${explanation}${rows ? `<ol>${rows}</ol>` : '<p>대조할 단계가 기록되지 않았습니다.</p>'}</details>`;
+  }).join('');
+  return `<details class="composition-recovery" data-status="${result.status}"${result.status === 'match' ? '' : ' open'}>
+    <summary>입력 오류와 복구 · ${statuses[result.status]}${result.cases.length ? ` · ${result.cases.length}건` : ''}</summary>
+    ${result.cases.length ? '<p><strong>검사 기준</strong> · 잘못 입력하면 다른 칸의 숫자가 이전 결과임을 알리고, 오류 안내를 입력란에 연결합니다. 초점은 그대로 두고 값을 고치면 오류가 사라지고 새 결과가 나와야 합니다.</p>' : ''}
+    ${result.issue ? `<p class="composition-recovery-issue">${escape(result.issue)}</p>` : ''}
+    ${cases || '<p>대조할 입력 기록이 없습니다.</p>'}</details>`;
+}
+
 export function compositionTemplate(design: InputDesign, example: CompositionExample) {
   const { id, title, screen, label, evidence, changes, definition } = design;
-  const blocked = design.conversion && (design.replay?.status !== 'match' || design.replay.functional.status !== 'match');
+  const blocked = conversionBlocked(design);
   const source = blocked ? '' : moduleSource(design);
   const link = (key: string) => {
     const { node } = evidence.find((item) => item.id === key)!;
@@ -207,9 +272,10 @@ export function compositionTemplate(design: InputDesign, example: CompositionExa
   // Names, IDs and property labels above come from our vocabulary, never from page text.
   return `<template data-component="${id}" data-title="${title}" data-screen="${screen}" data-label="${label}">
     <div class="composition-source"><span>확인한 방향만 연결한 화면별 설계안 · 공용 승인 전</span>
-      ${blocked ? '환산 모듈 검증 전 · 내보내기 보류' : `<a download="${id}.js" href="data:text/javascript;charset=utf-8,${encodeURIComponent(source)}">컴포넌트 코드 받기</a>`}</div>
+      ${blocked ? '환산 검사를 통과하지 못해 미리보기와 내보내기를 보류했습니다.' : `<a download="${id}.js" href="data:text/javascript;charset=utf-8,${encodeURIComponent(source)}">컴포넌트 코드 받기</a>`}</div>
     ${functionDetails(design)}
     ${replayDetails(design)}
+    ${recoveryDetails(design)}
     ${blocked ? '' : contractHTML({ ...design, code:usage(design, example, source) }, stage)}
     <div class="composition-evidence"><h3>사용 근거 · 확인한 입력과 결과</h3>
       <p>번호를 누르면 조작 전 원본과 검증 내역을 볼 수 있습니다. 화살표는 직접 확인한 방향입니다.</p>

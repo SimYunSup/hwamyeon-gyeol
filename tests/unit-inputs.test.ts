@@ -146,11 +146,11 @@ test('native min/max errors leave committed peers intact, and invalid derived ta
     const narrower = {...definition, fields: definition.fields.map(field =>
       field.id === 'km' ? {...field, max: 1.5} : field)};
     const events: unknown[] = [];
-    const control = unitInputs(narrower)({onChange: (source, values) => events.push([source, Object.entries(values)])});
+    const control = unitInputs(narrower)({label: 'Distance', onChange: (source, values) => events.push([source, Object.entries(values)])});
     (window as typeof window & {narrowEvents: unknown[]}).narrowEvents = events;
     document.body.append(control.element);
   }, lengths);
-  const group = page.getByRole('group', {name: '단위 변환'});
+  const group = page.getByRole('group', {name: 'Distance'});
   const m = group.getByRole('spinbutton', {name: 'Metres', exact: true});
   const km = group.getByRole('spinbutton', {name: 'Kilometres'});
   await m.fill('1000');
@@ -158,6 +158,7 @@ test('native min/max errors leave committed peers intact, and invalid derived ta
   assert.equal(await m.inputValue(), '1600');
   assert.equal(await km.inputValue(), '1');
   assert.equal(await m.getAttribute('aria-invalid'), 'true');
+  assert.match((await group.locator('.ds-composition-error').textContent())!, /Kilometres.*이전 결과/);
   assert.deepEqual(await page.evaluate(() => (window as typeof window & {narrowEvents: unknown[]}).narrowEvents),
     [['__proto__', [['__proto__', 1000], ['km', 1]]]]);
   await km.fill('1.5');
@@ -167,6 +168,65 @@ test('native min/max errors leave committed peers intact, and invalid derived ta
   assert.equal(await km.inputValue(), '2');
   assert.equal(await m.inputValue(), '1500');
   assert.equal(await km.getAttribute('aria-invalid'), 'true');
+});
+
+test('invalid edit identifies previous peer results, then correction and another source remove stale guidance', async t => {
+  const page = await setup(t);
+  await page.evaluate(async definition => {
+    // Import in the offline browser realm; Node's static import cannot exercise this boundary.
+    const {unitInputs} = await import('../system/unit-inputs.ts');
+    const events: unknown[] = [];
+    const control = unitInputs(definition)({onChange: (source, values) => events.push([source, {...values}])});
+    (window as typeof window & {events: unknown[]; control: typeof control}).events = events;
+    (window as typeof window & {control: typeof control}).control = control;
+    document.body.append(control.element);
+  }, temperature);
+  const c = page.getByRole('spinbutton', {name: 'Celsius'});
+  const f = page.getByRole('spinbutton', {name: 'Fahrenheit'});
+  const k = page.getByRole('spinbutton', {name: 'Kelvin'});
+  const error = page.locator('.ds-composition-error');
+  const events = () => page.evaluate(() => (window as typeof window & {events: unknown[]}).events.length);
+
+  await k.fill('-1');
+  assert.doesNotMatch((await error.textContent())!, /이전 결과/);
+  await c.fill('25');
+  assert.equal(await k.inputValue(), '298.15');
+  await k.fill('-1');
+  assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['25', '77.00', '-1']);
+  assert.match((await error.textContent())!, /Kelvin.*이전 결과/);
+  assert.equal(await error.isVisible(), true);
+  assert.equal(await k.getAttribute('aria-describedby'), await error.getAttribute('id'));
+  assert.equal(await k.getAttribute('aria-invalid'), 'true');
+  assert.equal(await k.evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.locator('.ds-unit-result').textContent(), '');
+  assert.equal(await events(), 1);
+
+  await k.fill('100');
+  assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['-173.15', '-279.67', '100']);
+  assert.equal(await error.textContent(), '');
+  assert.equal(await k.getAttribute('aria-describedby'), null);
+  assert.equal(await k.getAttribute('aria-invalid'), null);
+  assert.equal(await k.evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.locator('.ds-unit-result').textContent(), 'Celsius -173.15, Fahrenheit -279.67');
+  assert.equal(await events(), 2);
+
+  await c.fill('-274');
+  assert.match((await error.textContent())!, /이전 결과/);
+  assert.equal(await f.inputValue(), '-279.67');
+  await f.fill('32');
+  assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['0.00', '32', '273.15']);
+  assert.equal(await error.textContent(), '');
+  assert.equal(await c.getAttribute('aria-describedby'), null);
+  assert.equal(await c.getAttribute('aria-invalid'), null);
+  assert.equal(await f.evaluate(el => el === document.activeElement), true);
+  assert.equal(await events(), 3);
+
+  await c.fill('-274');
+  await page.evaluate(() => (window as typeof window & {control: {reset(): void}}).control.reset());
+  assert.deepEqual(await Promise.all([c.inputValue(), f.inputValue(), k.inputValue()]), ['', '', '']);
+  assert.equal(await error.textContent(), '');
+  assert.equal(await c.getAttribute('aria-describedby'), null);
+  assert.equal(await events(), 3);
 });
 
 test('bidirectional metre/kilometre conversion accepts zero, negatives, fractions, both ends, and separate instances', async t => {

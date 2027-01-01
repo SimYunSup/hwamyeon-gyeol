@@ -190,15 +190,14 @@ async function record(page: Page, scenario: Scenario, permission?: 'allow' | 'de
     return () => seen;
   }) : undefined;
   if (capture) capture.push(await page.screenshot());
-  for (const { action, expect } of permission === 'deny' ? scenario.denied! : scenario.steps) {
+  for (const { label, action, expect } of permission === 'deny' ? scenario.denied! : scenario.steps) {
     const copying = permission && !!expect['text:notice'];
     if (copying && !await prepareCopy(page, permission)) return { states, issue: '클립보드 권한 조건을 만들지 못했습니다.' };
     try {
       await exercise(page, action);
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) throw error;
-      states.push({ action: '요소를 조작할 수 없음' });
-      break;
+      return { states, issue: `‘${label}’ 단계에서 요소를 조작하지 못했습니다.` };
     }
     if (copying) {
       try {
@@ -220,17 +219,25 @@ async function record(page: Page, scenario: Scenario, permission?: 'allow' | 'de
   return { states };
 }
 
-function compare(scenario: Scenario, original: Trace, proposal: Trace, permission?: 'allow' | 'deny'): Flow {
-  const issue = original.issue ?? proposal.issue;
-  if (issue) return { status: 'invalid', issue, permission, steps: [] };
+// Matching each other is not enough: both implementations must satisfy the
+// same independent expectations, including intermediate states and focus.
+export function compareBehavior(scenario: Scenario, original: Trace, proposal: Trace, permission?: 'allow' | 'deny'): Flow {
   const plan = permission === 'deny' ? scenario.denied! : scenario.steps;
   const steps: Flow['steps'] = [];
   for (const [i, { label, expect }] of [{ label: '시작 상태', expect: scenario.initial }, ...plan].entries()) {
     const a = original.states[i], b = proposal.states[i];
-    const differences = Object.keys(expect).filter(key => a[key] !== expect[key] || b[key] !== expect[key]);
+    const keys = Object.keys(expect);
+    if (!a || !b || keys.some(key => !Object.hasOwn(a, key) || !Object.hasOwn(b, key) ||
+        a[key] === undefined || b[key] === undefined)) {
+      const issue = original.issue ?? proposal.issue ?? `‘${label}’ 단계의 관찰값이 누락됐습니다.`;
+      return { status: 'invalid', issue, permission, steps };
+    }
+    const differences = keys.filter(key => a[key] !== expect[key] || b[key] !== expect[key]);
     steps.push({ label, action: plan[i-1]?.action, expect, original: a, proposal: b, differences });
     if (differences.length) return { status: 'mismatch', first: i, steps, permission };
   }
+  const issue = original.issue ?? proposal.issue;
+  if (issue) return { status: 'invalid', issue, permission, steps };
   return { status: 'match', steps, permission };
 }
 
@@ -253,14 +260,14 @@ export async function runBehaviorExamples() {
         const original = await trace(browser, scenario, 'mountOriginal', modules, permission,
           scenario.id === 'copy-command' && permission === 'allow' ? images : undefined);
         const proposal = await trace(browser, scenario, 'mountProposal', modules, permission);
-        flows.push(compare(scenario, original, proposal, permission));
+        flows.push(compareBehavior(scenario, original, proposal, permission));
         if (permission === targetPermission) reference = original;
       }
       const status = flows.some(f => f.status === 'invalid') ? 'invalid' : flows.some(f => f.status === 'mismatch') ? 'mismatch' : 'match';
       report.cases.push({ ...info, status, flows });
       if (status !== 'match' || !reference) continue;
       const broken = await trace(browser, scenario, 'mountProposal', modules, targetPermission, undefined, scenario.id);
-      const result = compare(scenario, reference, broken, targetPermission);
+      const result = compareBehavior(scenario, reference, broken, targetPermission);
       const found = result.steps[control.step];
       const detected = result.first === control.step &&
         found.differences.length === Object.keys(control.differences).length &&

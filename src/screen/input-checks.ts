@@ -45,6 +45,7 @@ export type RestoreIssue = keyof typeof restoreIssues;
 // two independently observed edges, never an inferred inverse.
 export type InputEffects = {
   attempted: number;
+  unreachable?: number;
   units?: UnitStudy[];
   nodes: {
     box: Box;

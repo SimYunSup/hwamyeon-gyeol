@@ -1,6 +1,18 @@
-import { errors, type ElementHandle } from 'playwright';
+import { errors, type ElementHandle, type Page } from 'playwright';
 
 export const action = { timeout: 900 };
+
+// Replace one whole value. Typing a digit at a time would commit intermediate
+// conversions; fill() would silently move focus back after an error.
+export async function replaceFocusedNumber(page: Page, value: number, control: ElementHandle<Element>) {
+  const ready = (el: Element) => el instanceof HTMLInputElement && el.type === 'number' &&
+    el.matches(':focus:enabled') && !el.readOnly && el.ariaReadOnly !== 'true';
+  if (!await control.evaluate(ready)) return false;
+  await page.keyboard.press('ControlOrMeta+a');
+  if (!await control.evaluate(ready)) return false;
+  await page.keyboard.insertText(String(value));
+  return true;
+}
 
 export function interactionFailure(error: unknown) {
   return error instanceof errors.TimeoutError || error instanceof Error &&

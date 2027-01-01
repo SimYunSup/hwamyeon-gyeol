@@ -69,11 +69,16 @@ function effectPanel(snapshot:Snapshot, probe:InputProbe, screen:number, images:
   }).join('');
   return `<section class="input-effects" id="input-effects-${screen}" aria-labelledby="effects-title-${screen}">
     <h3 id="effects-title-${screen}">입력 반응 · ${attempted}곳 조작 · ${effectCount(probe)}개 방향 확인</h3>
+    ${effects.unreachable?`<p class="effect-stop">입력란 ${effects.unreachable}곳이 가려져 있거나 조작할 수 없었습니다. 입력에 반응하지 않는다는 뜻은 아닙니다.</p>`:''}
     ${studies.map(study=>{
       const status=study.status==='confirmed' ? `표준 환산식과 표시 자릿수 확인 · 별도 시험값 ${study.trials.length}개` :
         study.status==='mismatch' ? '표준 환산과 다름 · 계산 적용 안 함' :
         study.status==='notRestored' ? '원본 복원 실패 · 단위 검사 중단' : '시험 근거 부족 · 계산 미검증';
-      return `<p>${study.fields.map(f=>f.unit).join(' · ')} — ${status}</p>`;
+      const cases = study.status === 'confirmed' ? study.recovery : undefined;
+      const recovery = cases?.length
+        ? ` · 오류와 복구 ${cases.filter(c => !c.issue).length}/${cases.length}건 관찰`
+        : study.status === 'confirmed' ? ' · 오류와 복구 미확인' : '';
+      return `<p>${study.fields.map(f=>f.unit).join(' · ')} — ${status}${recovery}</p>`;
     }).join('')}
     ${designs.filter(d=>d.screen===screen).map(d=>`<a class="effect-design" href="#component-${d.id}">${d.title} 설계안 보기 · ${d.label}</a>`).join('')}
     ${together?`<p class="effect-generation">입력 ${together}곳에서 CSS 코드와 미리보기가 함께 바뀌었습니다. 생성된 코드를 따로 실행해 결과를 대조한 것은 아닙니다.</p>`:''}
@@ -92,6 +97,7 @@ function scope(probe: InputProbe | null | undefined) {
   if (probe.skipped === 'foreground') return '전경 화면 제약 · 입력 조작 제외';
   if (probe.skipped === 'interrupted') return '수집 중단 · 이후 입력 조작 제외';
   if (probe.sample === 'unavailable') return '오프라인 예제 이미지를 열지 못해 입력 조작 제외';
+  if (probe.effects?.unreachable && !probe.effects.attempted) return `조작 불가 · 입력란 ${probe.effects.unreachable}곳`;
   if (!probe.checks.length && !probe.effects) return '자동 조작 대상 없음';
   return '';
 }

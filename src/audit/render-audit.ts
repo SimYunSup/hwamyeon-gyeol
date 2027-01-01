@@ -1,10 +1,10 @@
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type axe from 'axe-core';
 import { koreanCriteria } from './kwcag.ts';
 
-const script = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+let axeSource: string | undefined;
 
 interface RenderFinding {
   rule: string;
@@ -29,7 +29,10 @@ export async function auditRender(page: Page, selector: string): Promise<RenderR
   if (!(await scope.count()) || !(await scope.first().isVisible()))
     throw Error(`검사 영역이 없습니다: ${selector}`);
   if (!page.url().startsWith('file:')) throw Error('로컬 렌더 파일만 검사합니다.');
-  await page.addScriptTag({ path: script });
+  // Run the bundled checker from the local test driver. The report itself
+  // stays script-free and doesn't need permission to load inline scripts.
+  axeSource ??= readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+  await page.evaluate(axeSource);
   return page.evaluate(async (selector) => {
     await document.fonts.ready;
     const engine = (window as Window & typeof globalThis & { axe: typeof axe }).axe;

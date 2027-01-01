@@ -116,7 +116,14 @@ export function unitInputs(
       clearError(input);
       invalid = input;
       announcement.textContent = '';
-      const guidance = `${input.labels![0].textContent}: ${message}`;
+      let hasPreviousPeers = false;
+      for (const [peer, value] of committed) {
+        if (peer !== input && value !== '') {
+          hasPreviousPeers = true;
+          break;
+        }
+      }
+      const guidance = `${input.labels![0].textContent}: ${message}${hasPreviousPeers ? ' 다른 칸에 표시된 값은 이전 결과입니다. 입력을 고치면 새 결과로 바뀝니다.' : ''}`;
       input.setCustomValidity(guidance);
       input.setAttribute('aria-invalid', 'true');
       input.setAttribute('aria-describedby', error.id);

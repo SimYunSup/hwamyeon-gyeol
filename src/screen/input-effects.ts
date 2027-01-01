@@ -4,6 +4,7 @@ import { action, interactionFailure, reachable } from './input-gesture.ts';
 import { maxEffectSources, maxEffectNodes, type InputEffects, type PreviewProperty, type RestoreIssue } from './input-checks.ts';
 import { generatedOutputs, type GeneratedOutput } from './generated-effects.ts';
 import { probeUnits } from './unit-probe.ts';
+import type {UnitFrame} from './unit-recovery.ts';
 
 type ResponseTarget = {id:number; properties?:PreviewProperty[]};
 type EffectField = {
@@ -254,17 +255,30 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
   function unitCandidates(ids:number[]) {
     return ids.map(id=>{
       const field=fields[id],el=field.el;
-      if (field.kind!=='number' || !(el instanceof HTMLInputElement) || el.type!=='number' ||
+      if (field.kind!=='number' || !(el instanceof HTMLInputElement) ||
           !visible(el) || el.matches(':disabled,[readonly],[aria-readonly=true]')) return null;
+      // For a text editor, require an explicit numeric keyboard and a real
+      // label. Neither a numeric example nor a placeholder establishes a unit.
+      const decimal=el.type==='text' && el.inputMode==='decimal' && !el.hasAttribute('pattern');
+      if (el.type!=='number' && !decimal) return null;
       const labels=[
-        ...(el.labels ? Array.from(el.labels, label=>label.textContent?.trim()??'') : []),
+        ...Array.from(el.labels ?? [], label => {
+          if (!label.querySelector('button,a,select,[role=button]')) return label.textContent?.trim() ?? '';
+          const text = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+          let name = '';
+          for (let child = text.nextNode(); child; child = text.nextNode()) {
+            if (!child.parentElement?.closest('button,a,select,[role=button]')) name += child.nodeValue;
+          }
+          return name.trim();
+        }),
         el.getAttribute('aria-label')??'',
         ...((el.getAttribute('aria-labelledby')??'').split(/\s+/).filter(Boolean).map(ref=>
           (el.getRootNode() as Document|ShadowRoot).getElementById(ref)?.textContent?.trim()??'')),
-        el.getAttribute('placeholder')??'',
+        decimal?'':el.getAttribute('placeholder')??'',
       ].filter(Boolean);
-      if (labels.some(label=>sensitive.test(label))) return null;
+      if (!labels.length || labels.some(label=>sensitive.test(label))) return null;
       const metadata:{min?:number;max?:number;step?:number|'any'}={};
+      if (decimal) return {index:field.index,labels,...metadata};
       for (const key of ['min','max','step'] as const) {
         const raw=el.getAttribute(key);
         if (raw===null) continue;
@@ -282,6 +296,66 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
   }
   function unitArm() { trusted=false; }
   function unitInitial(id:number) { return fields[id].initial; }
+  function unitStale(id:number,group:number[]) {
+    return reading(fields[id])===fields[id].initial &&
+      group.some(member=>reading(fields[member])!==fields[member].initial);
+  }
+  const initialHints = new Map<Element,string>();
+  // Record only the original controls and error-message presence, never message text.
+  async function unitFrame(id:number,group:number[],expected:string,requireEdit:boolean):
+      Promise<{frame?:UnitFrame;issue?:'interrupted'|'incomplete'|'unstable';retryable?:boolean}> {
+    const deadline=performance.now()+700;
+    const included=new Set(group);
+    let previous='',stable=0,frame:UnitFrame|undefined;
+    const linked = new Set<Element>();
+    do {
+      await new Promise<number>(requestAnimationFrame);
+      if (group.some(node=>!visible(fields[node].el)) ||
+          [...guards].some(([el,value])=>!visible(el)||read(el)!==value)) return {issue:'interrupted'};
+      if (!requireEdit) initialHints.clear();
+      linked.clear();
+      const values=group.map(i=>reading(fields[i]));
+      const active=(fields[id].el.getRootNode() as Document|ShadowRoot).activeElement;
+      const focus=active===document.body || !active ? null :
+        group.findIndex(i=>fields[i].el===active);
+      const invalid:number[]=[];const described:number[]=[];
+      for (let slot=0;slot<group.length;slot++) {
+        const el=fields[group[slot]].el as HTMLInputElement;
+        const validity=el.validity;
+        const bad=validity.rangeUnderflow||validity.rangeOverflow||validity.badInput||
+          validity.customError||el.getAttribute('aria-invalid')==='true'||
+          el.hasAttribute('step')&&validity.stepMismatch;
+        if (bad) invalid.push(slot);
+        const root=el.getRootNode() as Document|ShadowRoot;
+        let explained=false;
+        for (const attribute of ['aria-errormessage','aria-describedby']) {
+          for (const ref of el.getAttribute(attribute)?.split(/\s+/) ?? []) {
+            const message=root.getElementById(ref);
+            if (!message) continue;
+            linked.add(message);
+            const text=visible(message) ? message.textContent?.trim() : '';
+            if (!text) continue;
+            if (!requireEdit) initialHints.set(message,text);
+            if (bad && (attribute==='aria-errormessage' || initialHints.get(message)!==text ||
+                message.matches('[role=alert]'))) explained=true;
+          }
+        }
+        if (explained) described.push(slot);
+      }
+      // A live error region may itself be one of the observed outputs. Do not
+      // confuse its change with an unrelated editor mutation.
+      if (fields.some((f,i)=>!included.has(i) && !(f.kind==='output' && linked.has(f.el)) &&
+          (!visible(f.el) || reading(f)!==f.initial))) return {issue:'interrupted'};
+      frame={values,focus:focus===null?null:focus<0?'outside':focus,invalid,described};
+      const signature=JSON.stringify(frame);
+      stable=signature===previous?stable+1:0;
+      previous=signature;
+      if (stable>=10 && (!requireEdit||trusted) && values[group.indexOf(id)]===expected) return {frame};
+    } while (performance.now()<deadline);
+    if (!frame) return {issue:'incomplete' as const,retryable:true};
+    if (frame.values[group.indexOf(id)]!==expected) return {issue:'incomplete' as const};
+    return {issue:stable<10?'unstable' as const:'incomplete' as const,retryable:true};
+  }
   async function unitRead(id:number,group:number[],input:number,clear=false) {
     const deadline=performance.now()+700;
     let previous:string[]|undefined,stable=0,values:string[]=[];
@@ -306,7 +380,7 @@ function watchEffects({elements, reserved, paired, generated, limit}: {
   }
   return {plan:{sources,limited,nodes:fields.map(({box,kind})=>({box,kind}))},begin,stop,observe,unresolved,
     hitThumb,dirty:(id:number)=>reading(fields[id])!==fields[id].initial,
-    unitCandidates,unitArm,unitInitial,unitRead};
+    unitCandidates,unitArm,unitInitial,unitStale,unitFrame,unitRead};
 }
 
 export type UnitObserver = ReturnType<typeof watchEffects>;
@@ -328,7 +402,10 @@ export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box
       const canReach=()=>flat
         ? observer.evaluate((state,el)=>state.hitThumb(el as HTMLInputElement),control)
         : reachable(control);
-      if (!await canReach()) continue;
+      if (!await canReach()) {
+        effects.unreachable=(effects.unreachable??0)+1;
+        continue;
+      }
       const change=async(trial:number,reset:boolean)=>{
         const {value,steps}=edits[trial];
         if (rail) {
@@ -381,7 +458,7 @@ export async function discoverInputEffects(page:Page, reserved:Box[], paired:Box
       }
     }
     if (!effects.limited && !effects.notRestored && effects.nodes.length) {
-      const units=await probeUnits(observer,elements,effects,ids);
+      const units=await probeUnits(observer,elements,effects,ids,page);
       if (units) effects.units=units;
     }
     return effects;

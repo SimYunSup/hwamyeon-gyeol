@@ -16,7 +16,8 @@ const labels: Record<string, string> = {
   missing: '빈 날짜', rating: '평점', action: '조작', type: '유형', name: '이름', role: '역할', exists: '표시', radios: '선택지 수',
   falseSuccess: '거절 전 성공 안내',
 };
-const statuses = { match: '일치', mismatch: '불일치', invalid: '실행 무효' };
+const statuses = { match: '일치', mismatch: '불일치', invalid: '검사 불가' };
+type Flow = BehaviorReport['controls'][number]['flow'];
 
 function readingLabel(key: string) {
   const [kind, id] = key.split(':');
@@ -39,32 +40,73 @@ function readings(values: Observation, highlight: string[]) {
   }).join(' · ');
 }
 
-function flowTable(flow: BehaviorReport['controls'][number]['flow']) {
-  const first = flow.first === undefined ? undefined : flow.steps[flow.first];
-  const title = flow.permission ? `복사 권한 ${flow.permission === 'deny' ? '거절' : '허용'}` : '조작 순서';
-  const message = flow.issue ?? (first ? `첫 불일치 · ${first.label}` : '');
-  const differences = first?.differences.map(key => {
+function firstDifference(flow: Flow) {
+  if (flow.issue) return escape(flow.issue);
+  if (flow.first === undefined) return '';
+  const first = flow.steps[flow.first];
+  const differences = first.differences.map(key => {
     const value = first.expect[key];
     const sides = [first.original[key] !== value ? `원본 ${readingValue(key, first.original[key])}` : '',
       first.proposal[key] !== value ? `설계안 ${readingValue(key, first.proposal[key])}` : ''].filter(Boolean);
     return `${readingLabel(key)} · 기준 ${readingValue(key, value)} → ${sides.join(' · ')}`;
   });
-  return `<h3>${title}</h3>${message ? `<p class="fault">${escape(message)}${differences ? `<br>${differences.join('<br>')}` : ''}</p>` : ''}
+  return `첫 불일치 · ${escape(first.label)}<br>${differences.join('<br>')}`;
+}
+
+function flowTable(flow: Flow) {
+  const title = flow.permission ? `복사 권한 ${flow.permission === 'deny' ? '거절' : '허용'}` : '조작 순서';
+  const message = firstDifference(flow);
+  return `<h3>${title}</h3>${message ? `<p class="fault">${message}</p>` : ''}
     ${flow.steps.length ? `<table><thead><tr><th>조작</th><th>검수 기준</th><th>원본</th><th>설계안</th></tr></thead><tbody>${flow.steps.map(step =>
       `<tr><th scope="row">${escape(step.label)}${step.action ? `<br><code>${step.action.kind === 'key' ? step.action.key : step.action.kind === 'fill' ? `입력 ${step.action.value}` : '클릭'}</code>` : ''}</th><td data-label="기준"><div>${readings(step.expect, step.differences)}</div></td>
         <td data-label="원본"><div>${readings(step.original, step.differences)}</div></td>
         <td data-label="설계안"><div>${readings(step.proposal, step.differences)}</div></td></tr>`).join('')}</tbody></table>` : ''}`;
 }
 
-function counts(report: BehaviorReport) {
+type Summary = { match:number; invalid:number; mismatch:number; detected:number; invalidControls:number; missed:number; skipped:number };
+
+function counts(report: BehaviorReport): Summary {
   const match = report.cases.filter(c => c.status === 'match').length;
   const invalid = report.cases.filter(c => c.status === 'invalid').length;
   const detected = report.controls.filter(c => c.detected).length;
-  return { match, invalid, mismatch: report.cases.length - invalid - match, detected };
+  const invalidControls = report.controls.filter(c => c.flow.status === 'invalid').length;
+  return { match, invalid, mismatch: report.cases.length - invalid - match, detected, invalidControls,
+    missed: report.controls.length - detected - invalidControls, skipped: report.controlCount - report.controls.length };
 }
 
-function render(report: BehaviorReport, modules: Record<string, string>, exercise: string) {
-  const { match, invalid, mismatch, detected } = counts(report);
+// Keep the full traces in the details. The overview shows only observed
+// results, never a replacement sum or a notice inferred from the count.
+function highlights(report: BehaviorReport) {
+  const cards = report.cases.flatMap(item => {
+    if (item.status !== 'match' || (item.id !== 'total' && item.id !== 'guidance')) return [];
+    const total = item.id === 'total';
+    const rows = item.flows[0].steps.flatMap(({action, proposal}) => {
+      if (action?.kind === 'key' && action.key === 'Tab') return [];
+      const result = readingValue('', proposal[total ? 'text:result' : 'text:notice']);
+      const input = total ? `${readingValue('', proposal['value:first'])} + ${readingValue('', proposal['value:second'])}`
+        : `${readingValue('', proposal['text:count'])} 선택`;
+      const label = !action ? '처음' : action.kind === 'click' ? '초기화' : '';
+      return `<li><span>${input}${label ? ` <small>${label}</small>` : ''}</span><strong>${result}</strong></li>`;
+    });
+    return [`<article id="check-${item.id}"><h2>${total ? '두 숫자의 합계' : '선택 개수에 따른 안내'}<span class="badge">일치</span></h2>
+      <ul>${rows.join('')}</ul><a href="#normal-${item.id}">초점과 전체 과정 보기</a></article>`];
+  });
+  return cards.length ? `<div class="highlights">${cards.join('')}</div>` : '';
+}
+
+function render(report: BehaviorReport, summary: Summary, modules: Record<string, string>, exercise: string) {
+  const { match, invalid, mismatch, detected, invalidControls, missed, skipped } = summary;
+  const blocked = invalid + invalidControls;
+  const failed = mismatch + missed;
+  const headline = failed ? '기준과 다른 결과가 있습니다' : blocked ? '끝내지 못한 검사가 있습니다'
+    : `예제 ${match}개가 모두 기준과 일치합니다`;
+  const issues = report.cases.flatMap(item => item.flows.filter(flow => flow.status !== 'match').map(flow =>
+    `<li><a href="#normal-${item.id}">${escape(item.title)} · ${statuses[flow.status]}</a><p>${firstDifference(flow)}</p></li>`));
+  for (const test of report.controls) {
+    if (test.detected) continue;
+    issues.push(`<li><a href="#fault-${test.id}">검사 도구 · ${escape(test.label)}</a>
+      <p>${firstDifference(test.flow) || '일부러 넣은 오류를 발견하지 못했습니다.'}</p></li>`);
+  }
   const navigation = Object.entries(pairs).map(([id, title]) => `<a href="#${id}">${title}</a>`).join('');
   const byCase = new Map(report.controls.map(c => [c.id, c]));
   const examples = Object.entries(pairs).map(([id, title]) => {
@@ -82,18 +124,24 @@ function render(report: BehaviorReport, modules: Record<string, string>, exercis
     }).join('')}</section>`;
   }).join('');
   const controls = report.controls.map(c => `<details${c.detected ? '' : ' open'}>
-    <summary>${c.label}<span class="${c.detected ? '' : 'bad'}">${c.flow.issue ? '실행 무효' : c.detected ? '발견' : '놓침'}</span></summary>
+    <summary>${c.label}<span class="${c.flow.issue ? 'invalid' : c.detected ? '' : 'bad'}">${c.flow.issue ? '검사 불가' : c.detected ? '발견' : '놓침'}</span></summary>
     <div class="body" id="fault-${c.id}"><a href="#normal-${c.id}">정상 예제와 대조</a>
       <p>예상한 첫 차이 · ${c.expectedStep ? `${c.expectedStep}번째 조작` : '시작 상태'} · ${readings(c.expectedDifferences, [])}</p>
       ${flowTable(c.flow)}</div></details>`).join('');
   const downloads = Object.entries(modules).map(([name, source]) =>
     `<a download="${name}" href="data:text/javascript;charset=utf-8,${encodeURIComponent(source)}">${name}</a>`).join('');
-  const results = `<div class="totals"><div>정상 예제 일치<b>${match} / ${report.cases.length}</b></div>
-    <div>불일치 · 실행 무효<b>${mismatch} · ${invalid}</b></div><div>의도한 결함 발견<b>${detected} / ${report.controlCount}</b></div></div>
-    ${exercise}<nav aria-label="대조할 사례">${navigation}<a href="#faults">결함 검사</a></nav>${examples}
-    <h2 id="faults">고장 난 예제도 통과하지는 않나요?</h2>
-    <p>정상본이 일치한 경우에만 설계안을 한 곳씩 바꿔 다시 실행합니다. 처음 어긋난 단계와 항목, 달라진 값까지 예상과 같아야 발견으로 셉니다.</p>
-    ${report.controlCount > report.controls.length ? `<p class="fault">정상본을 확인하지 못해 결함 ${report.controlCount - report.controls.length}건을 시험하지 않았습니다.</p>` : ''}${controls}
+  const results = `<h1>${headline}</h1>
+    <p>원본과 설계안에서 같은 동작을 실행하고, 단계마다 입력값과 안내 문구, 키보드 초점을 미리 정한 기준과 비교합니다.</p>
+    <div class="totals"><div>일치<b>${match}건</b></div><div>불일치<b>${mismatch}건</b></div><div>검사 불가<b>${invalid}건</b></div></div>
+    ${issues.length ? `<section class="issues"><h2>어디서 달라지거나 멈췄나요?</h2><ul>${issues.join('')}</ul></section>` : ''}
+    ${highlights(report)}
+    <p class="control-summary"><a href="#faults">오류 감지 테스트</a>${report.controls.length ? ` · 일부러 넣은 오류 ${report.controls.length}개 중 ${detected}개 발견` : ''}${missed ? ` · ${missed}개 놓침` : ''}${invalidControls ? ` · ${invalidControls}개 검사 불가` : ''}${skipped ? ` · ${skipped}개 미실행` : ''}</p>
+    <h2>예제별 검사 기록</h2>
+    <nav aria-label="대조할 사례">${navigation}</nav>${examples}
+    <h2 id="faults">오류 감지 테스트</h2>
+    <p>아래는 검사 도구를 시험하기 위해 일부러 넣은 오류입니다. 첫 차이가 생긴 단계와 항목, 값이 예상과 같아야 발견으로 셉니다.</p>
+    ${skipped ? `<p class="fault">정상 동작을 확인하지 못해 ${skipped}건을 시험하지 않았습니다.</p>` : ''}${controls}
+    ${exercise}
     <h2>실행한 모듈 받기</h2><p>입력 예제는 관찰에서 생성한 모듈입니다. 나머지는 <code>examples.js</code>의 <code>mountOriginal(id)</code>와 <code>mountProposal(id)</code>를 사용합니다. 예제 ID는 실행 기록에서 확인하세요.</p>
     <div class="actions">${downloads}</div><p>${report.browser ? `Chromium ${report.browser}` : '브라우저 실행 불가'} · 외부 사이트와 모델을 호출하지 않았습니다.</p>`;
   return brandReview(readFileSync(new URL('behavior-report.html', import.meta.url), 'utf8')).replace('<!-- results -->', () => results);
@@ -153,19 +201,19 @@ function save(file: string, contents: string | Buffer) {
 export async function runExamples(output: string) {
   const { report, images, modules } = await runBehaviorExamples();
   const summary = counts(report);
-  const invalid = summary.invalid > 0 || report.controls.some(c => c.flow.status === 'invalid');
+  const invalid = summary.invalid > 0 || summary.invalidControls > 0;
   const dir = invalid ? join(output, 'invalid') : output;
   mkdirSync(dir, { recursive: true });
   const copy = report.cases.find(c => c.id === 'copy-command');
   const review = copy?.status === 'match' ? await copyExercise(dir, images) : undefined;
-  const exercise = review ? `<article><h2>‘재사용’이라는 답만으로 충분할까요?</h2>
-    <p>복사한 값만 확인하고 권한 거절도 처리했다고 답하면 어떨까요? 외형과 동작을 나눠, 근거를 인용한 예시와 세 가지 대조군을 비교합니다. 모델 평가 점수가 아닙니다.</p>
+  const exercise = review ? `<article><h2>복사 동작의 근거 비교</h2>
+    <p>외형과 동작을 나눠 근거를 인용한 예시와 세 가지 대조군을 비교한 결과입니다. 모델 평가 점수가 아닙니다.</p>
     <p>근거 없는 단정 ${review.unsupported}/${review.claims}건 · 판단 가능한데 보류한 답 ${review.unnecessaryHolds}/${review.decidable}건 · 같은 구절 반복 ${review.repeated}건</p>
     <a href="discovery.html">복사 전후와 판정 근거 보기 →</a></article>` : '';
   save(join(dir, 'behavior.json'), JSON.stringify({ ...report, summary, review }, null, 2));
   const path = join(dir, 'behavior.html');
-  save(path, render(report, modules, exercise));
-  console.log(`동작 대조 · 정상 ${summary.match}/${report.cases.length} 일치 · 불일치 ${summary.mismatch} · 실행 무효 ${summary.invalid} · 결함 ${summary.detected}/${report.controlCount} 발견 · ${path}`);
+  save(path, render(report, summary, modules, exercise));
+  console.log(`자동 검사 · 정상 ${summary.match}/${report.cases.length} 일치 · 불일치 ${summary.mismatch} · 검사 불가 ${summary.invalid} · 의도한 결함 ${summary.detected}/${report.controlCount} 발견 · 놓침 ${summary.missed} · 결함 검사 불가 ${summary.invalidControls} · 미실행 ${summary.skipped} · ${path}`);
   if (invalid) process.exitCode = 2;
   else if (summary.mismatch || summary.detected !== report.controlCount) process.exitCode = 1;
 }

@@ -1,13 +1,15 @@
-import type {ElementHandle,JSHandle} from 'playwright';
-import {action,interactionFailure,reachable} from './input-gesture.ts';
+import type {ElementHandle,JSHandle,Page} from 'playwright';
+import {action,interactionFailure,reachable,replaceFocusedNumber} from './input-gesture.ts';
 import type {InputEffects} from './input-checks.ts';
 import type {UnitObserver} from './input-effects.ts';
 import {
   compatibleUnits,identifyUnit,inferUnitFormat,unitPlan,unitResult,
-  type UnitFieldEvidence,type UnitRule,type UnitStudy,type UnitTrial,
+  type ConfirmedUnits,type UnitFieldEvidence,type UnitRule,type UnitStudy,type UnitTrial,
 } from './unit-rules.ts';
+import {recoveryPlans,safeFrame,type RecoveryPlan,type UnitRecording} from './unit-recovery.ts';
 
 const MAX_UNIT_TRIALS=48;
+const MAX_RECOVERY_PLANS=16;
 
 /** A closed, fully directed group is the only candidate for a unit study. */
 function closedGroups(effects:InputEffects) {
@@ -28,11 +30,90 @@ function closedGroups(effects:InputEffects) {
   return groups;
 }
 
+/** Record a bounded keyboard editing sequence against the same original control. */
+async function recordRecovery(observer:JSHandle<UnitObserver>,control:ElementHandle<Element>,page:Page,
+    sourceId:number,sourceIds:number[],study:ConfirmedUnits,plan:RecoveryPlan):Promise<{
+      recording:UnitRecording;restored:boolean;
+    }> {
+  const recording:UnitRecording={plan,frames:[]};
+  if (!await reachable(control)) {
+    recording.issue='unreachable';
+    return {recording,restored:true};
+  }
+  const initial=await observer.evaluate((state,id)=>state.unitInitial(id),sourceId);
+  for (let attempt=0;attempt<2;attempt++) {
+    if (!await observer.evaluate((state,id)=>state.begin(id),sourceId)) {
+      recording.issue='interrupted';
+      return {recording,restored:!(await observer.evaluate((state,id)=>state.unresolved(id),sourceId)).length};
+    }
+    const frames:UnitRecording['frames']=[];
+    let issue:UnitRecording['issue'];
+    let retryable=false;
+    let unexpected:unknown;
+    try {
+      await control.click(action);
+      if (initial) {
+        await control.press('ControlOrMeta+a',action);
+        await control.press('Backspace',action);
+      }
+      for (let index=0;index<4;index++) {
+        if (index) {
+          await observer.evaluate(state=>state.unitArm());
+          if (!await replaceFocusedNumber(page,plan.inputs[index-1],control)) {
+            issue='interrupted';
+            break;
+          }
+        }
+        const observed=await observer.evaluate((state,args)=>state.unitFrame(...args),
+          [sourceId,sourceIds,index?String(plan.inputs[index-1]):'',index!==0] as [number,number[],string,boolean]);
+        if (!observed.frame) {
+          issue=observed.issue;
+          retryable=!!observed.retryable;
+          break;
+        }
+        const frame=observed.frame;
+        frames.push(safeFrame(study,plan,index,{
+          ...frame,
+          focus:typeof frame.focus==='number'?study.fields[frame.focus].node:frame.focus,
+          invalid:frame.invalid.map(slot=>study.fields[slot].node),
+          described:frame.described.map(slot=>study.fields[slot].node),
+        }));
+      }
+    } catch (error) {
+      if (interactionFailure(error)) issue='interrupted';
+      else unexpected=error;
+    } finally {
+      try {
+        // A page may erase an invalid source while leaving peers stale. Drive a
+        // known valid edit first so clearing it emits a real source input event.
+        if (!initial && await observer.evaluate((state,args)=>state.unitStale(...args),
+            [sourceId,sourceIds] as [number,number[]])) {
+          await control.fill(String(plan.inputs[0]),action);
+          await observer.evaluate((state,args)=>state.unitRead(args[0],args[1],args[2]),
+            [sourceId,sourceIds,plan.inputs[0]] as [number,number[],number]);
+        }
+        await control.fill('',action);
+        if (initial) await control.fill(initial,action);
+      } catch (error) {
+        if (!interactionFailure(error) && !unexpected) unexpected=error;
+      } finally {
+        await observer.evaluate((state,id)=>state.stop(id),sourceId);
+      }
+    }
+    const restored=!(await observer.evaluate((state,id)=>state.unresolved(id),sourceId)).length;
+    if (unexpected) throw unexpected;
+    if (!restored) return {recording:{plan,frames,issue:issue??'interrupted'},restored:false};
+    if (issue && retryable && attempt===0) continue;
+    return {recording:{plan,frames,...(issue?{issue}:{})},restored:true};
+  }
+  return {recording,restored:true};
+}
+
 /** Probe the same original handles used for direction discovery, never selectors or replacement nodes. */
 export async function probeUnits(observer:JSHandle<UnitObserver>,elements:ElementHandle<Element>[],
-    effects:InputEffects,originalIds:number[]):Promise<UnitStudy[]|undefined> {
+    effects:InputEffects,originalIds:number[],page:Page):Promise<UnitStudy[]|undefined> {
   const studies:UnitStudy[]=[];
-  let remaining=MAX_UNIT_TRIALS;
+  let remaining=MAX_UNIT_TRIALS,remainingRecovery=MAX_RECOVERY_PLANS;
   for (const group of closedGroups(effects)) {
     const candidates=await observer.evaluate((state,ids)=>state.unitCandidates(ids),group.map(node=>originalIds[node]));
     if (candidates.some(candidate=>!candidate)) continue;
@@ -139,7 +220,24 @@ export async function probeUnits(observer:JSHandle<UnitObserver>,elements:Elemen
         }
       }
     }
-    studies.push(status==='confirmed'?{fields,status,rules,trials}:{fields,status});
+    if (status==='confirmed') {
+      const confirmed:ConfirmedUnits={fields,status,rules,trials};
+      const plans=recoveryPlans(fields);
+      confirmed.recovery=[];
+      for (const plan of plans) {
+        if (remainingRecovery===0) {
+          confirmed.recovery.push({plan,frames:[],issue:'limit'});
+          continue;
+        }
+        remainingRecovery--;
+        const slot=fields.findIndex(field=>field.node===plan.source);
+        const {recording,restored}=await recordRecovery(observer,elements[candidates[slot]!.index],page,
+          sourceIds[slot],sourceIds,confirmed,plan);
+        confirmed.recovery.push(recording);
+        if (!restored) {status='notRestored';break;}
+      }
+      studies.push(status==='notRestored'?{fields,status}:confirmed);
+    } else studies.push({fields,status});
     if (status==='notRestored') break;
   }
   return studies.length?studies:undefined;

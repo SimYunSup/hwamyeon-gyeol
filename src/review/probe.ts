@@ -1,6 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { chromium } from 'playwright';
+import { captureProbedPage, captureSettings, captureViewport } from '../screen/capture-screen.ts';
 import { surveyScreens } from '../screen/screen-survey.ts';
 import { generate } from '../screen/screen-system.ts';
 import { replaySummary, type InputDesign } from '../screen/input-design.ts';
@@ -8,12 +10,13 @@ import { effectCount, generatedTogether, inputControls, restoreSummary, verified
 import { regionImages } from '../screen/domain-discovery.ts';
 import { brandReview } from './brand.ts';
 
-const usage='hwamyeon-gyeol probe URL [URL ...] [--out DIR] [--viewport 390x844] [--hide-ads]';
+const usage=`hwamyeon-gyeol probe URL [URL ...] [--out DIR] [--viewport 390x844] [--hide-ads]
+hwamyeon-gyeol probe --example temperature [--out DIR] [--viewport 390x844]`;
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 type Result={host:string; route?:string; path?:string; topic?:string; probe?:InputProbe; issue?:string; preview?:string;
   designs?: Pick<InputDesign,'id'|'title'>[]; replay?: string};
 
-function index(results:Result[]) {
+function index(results:Result[], example:boolean) {
   const totals=verifiedInputs(results.flatMap(r=>r.probe?.checks??[]));
   const responses=results.reduce((sum,r)=>sum+effectCount(r.probe),0);
   const joint=results.reduce((sum,r)=>sum+generatedTogether(r.probe),0);
@@ -25,6 +28,7 @@ function index(results:Result[]) {
     if (probe?.skipped==='foreground') messages.push('다른 화면이 가려 조작하지 않음');
     if (probe?.skipped==='interrupted') messages.push('조작 중 화면이 바뀌거나 중단됨');
     if (probe?.sample==='unavailable') messages.push('오프라인 예제 열기 실패');
+    if (probe?.effects?.unreachable) messages.push(`입력란 ${probe.effects.unreachable}곳이 가려져 있거나 조작할 수 없어 확인하지 못함`);
     if (confirmed) messages.push(confirmed);
     const uncertain=probe?.checks.filter(c=>c.status!=='limit'&&c.status!=='verified').length??0;
     if (uncertain) messages.push(`미확인 ${uncertain}건`);
@@ -54,26 +58,52 @@ function index(results:Result[]) {
     <body><header><div><span class="wordmark"><!-- wordmark --></span>입력 자동 검사</div></header><main>
     <h1>${[totals && `${totals} 확인`,
       joint?`코드와 미리보기가 함께 바뀐 입력 ${joint}곳`:'',responses?`입력 반응 ${responses}개 방향`:''].filter(Boolean).join(' · ')||'검증된 입력 조합이나 반응이 없습니다'}</h1>
-    <p>주소 ${results.length}개를 각각 새 브라우저에서 조사했습니다. 네트워크를 끊고 조작한 뒤 원래 상태로 돌린 경우만 셉니다. 입력 반응은 바꾼 곳에서 따라 바뀐 곳으로 한 방향씩 세며, 새 컴포넌트 수나 검출률이 아닙니다.</p>${rows}</main></body></html>`);
+    <p>${example ? '화면결의 <a href="original.html">연습용 원본</a>을 오프라인에서 조사했습니다. 실제 서비스의 결과가 아닙니다.' : `주소 ${results.length}개를 각각 새 브라우저에서 조사했습니다.`} 네트워크를 끊고 조작한 뒤 원래 상태로 돌린 경우만 셉니다. 입력 반응은 바꾼 곳에서 따라 바뀐 곳으로 한 방향씩 세며, 새 컴포넌트 수나 검출률이 아닙니다.</p>${rows}</main></body></html>`);
+}
+
+// The bundled exercise is opt-in, never a substitute for an inaccessible URL.
+async function temperatureExample(root: string, viewport?: string) {
+  const original = readFileSync(new URL('./temperature-original.html', import.meta.url), 'utf8');
+  const size = captureViewport(viewport);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({...captureSettings, viewport:size, offline:true, serviceWorkers:'block'});
+    await page.setContent(original);
+    const data = await captureProbedPage(page, false, undefined);
+    data.project = '화면결 연습용 원본 · 온도 변환';
+    mkdirSync(root, {recursive:true});
+    writeFileSync(join(root,'original.html'), original, {mode:0o600});
+    return data;
+  } finally {
+    await browser.close();
+  }
 }
 
 export async function probeCommand(args: string[]) {
-  const {values,positionals}=parseArgs({args,allowPositionals:true,options:{out:{type:'string'},viewport:{type:'string'},'hide-ads':{type:'boolean'},help:{type:'boolean',short:'h'}}});
+  const {values,positionals}=parseArgs({args,allowPositionals:true,options:{out:{type:'string'},viewport:{type:'string'},'hide-ads':{type:'boolean'},example:{type:'string'},help:{type:'boolean',short:'h'}}});
   if (values.help) {console.log(usage);return;}
-  const urls=positionals.map(s=>URL.parse(s));
-  if (!urls.length || urls.some(u=>!u || !['https:','http:'].includes(u.protocol) || u.username || u.password)) throw Error(usage);
-  if (new Set(urls.map(u=>u!.href)).size!==urls.length) throw Error('같은 URL은 한 번만 입력하세요.');
+  const example=values.example!==undefined;
+  if (example && (values.example!=='temperature' || positionals.length || values['hide-ads'])) throw Error(usage);
+  const urls=positionals.map(s=>{
+    const url=URL.parse(s);
+    if (!url || !['https:','http:'].includes(url.protocol) || url.username || url.password) throw Error(usage);
+    return url;
+  });
+  if (!urls.length && !example) throw Error(usage);
+  if (new Set(urls.map(u=>u.href)).size!==urls.length) throw Error('같은 URL은 한 번만 입력하세요.');
   const root=values.out??'out/probe';
   if (!root.trim()) throw Error('--out 저장 위치가 필요합니다.');
-  const results:Result[]=new Array(urls.length);
-  const queue=urls.entries();
+  const targets = example ? [null] : urls;
+  const results:Result[]=new Array(targets.length);
+  const queue=targets.entries();
   async function next() {
     for (const [i,url] of queue) {
-      const host=url!.host;
+      const host=url?.host ?? '화면결 연습용 원본 · 온도 변환';
       let data;
       try {
         // Never pool origins, decisions, authentication or browser state.
-        data=await surveyScreens([url!.href],{scope:'listed',probeInputs:true,viewport:values.viewport,hideAds:values['hide-ads']});
+        data=url ? await surveyScreens([url.href],{scope:'listed',probeInputs:true,viewport:values.viewport,hideAds:values['hide-ads']})
+          : await temperatureExample(root,values.viewport);
       } catch (error) {
         if (!(error instanceof Error)) throw error;
         const issue=error.message.startsWith('지원하지 않는 스타일 값:') ? '지원하지 않는 스타일로 보드 생성 제외'
@@ -94,13 +124,17 @@ export async function probeCommand(args: string[]) {
       const preview=first?.image??(source?regionImages(data).get(`1:${source.box}`)?.image:undefined);
       results[i]={host,route:data.survey?.pages[0].name,probe,path:`${i+1}/index.html`,preview,designs,replay,
         topic:first?`#component-${first.kind}`:designs.length?`#component-${designs[0].id}`:probe.effects?'#input-effects-0':'#inputChecks'};
-      console.log(`${host} · ${verifiedInputs(probe.checks)||'검증한 입력 조합 없음'} · 입력 반응 ${effectCount(probe)}개 방향 · 코드와 미리보기 함께 변경 ${generatedTogether(probe)}곳 · 자동 설계안 ${designs.length}개${replay ? ` · ${replay}` : ''}${probe.effects?.notRestored?` · ${restoreSummary(probe.effects)} · 검사 중단`:''}`);
+      const blocked = probe.skipped==='structureOnly' ? '개인정보 보호 · 구조만 수집' :
+        probe.skipped==='foreground' ? '다른 화면이 가려 조작하지 않음' :
+        probe.skipped==='interrupted' ? '조작 중단' :
+        probe.effects?.unreachable ? `입력란 ${probe.effects.unreachable}곳 조작 불가` : '';
+      console.log(`${host} · ${blocked ? `${blocked} · ` : ''}${verifiedInputs(probe.checks)||'검증한 입력 조합 없음'} · 입력 반응 ${effectCount(probe)}개 방향 · 코드와 미리보기 함께 변경 ${generatedTogether(probe)}곳 · 자동 설계안 ${designs.length}개${replay ? ` · ${replay}` : ''}${probe.effects?.notRestored?` · ${restoreSummary(probe.effects)} · 검사 중단`:''}`);
     }
   }
-  await Promise.all(Array.from({length:Math.min(3,urls.length)},next));
+  await Promise.all(Array.from({length:Math.min(3,targets.length)},next));
   mkdirSync(root,{recursive:true});
   const output=join(root,'index.html');
-  writeFileSync(output,index(results),{mode:0o600});
+  writeFileSync(output,index(results,example),{mode:0o600});
   console.log('입력 자동 검사 · '+output);
   if (!results.some(r=>r.path)) process.exitCode=2;
 }

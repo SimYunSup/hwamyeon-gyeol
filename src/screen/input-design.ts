@@ -1,6 +1,7 @@
 import type { InputComposition } from '../../system/input-composition.ts';
 import type { UnitInputDefinition } from '../../system/unit-inputs.ts';
 import { unitDefinition } from './unit-rules.ts';
+import { blocksRecovery, type RecoveryResult } from './unit-recovery.ts';
 import type { ComponentContract } from './component-contract.ts';
 import { previewProperties, type InputEffects, type PreviewProperty } from './input-checks.ts';
 import type { Snapshot } from './observe-screen.ts';
@@ -29,20 +30,26 @@ export interface DesignReplay {
   issue?: string;
   steps: ReplayStep[];
   functional: FunctionalReplay;
+  recovery?: RecoveryResult;
 }
 
 export function replaySummary(designs: InputDesign[]) {
   if (!designs.length) return '';
   const counts = {match:0, partial:0, mismatch:0, invalid:0};
   const functions = {match:0, mismatch:0, unverified:0, invalid:0};
+  const recovery = {match:0, intentional:0, mismatch:0, unverified:0, invalid:0};
   for (const {replay} of designs) {
     counts[replay?.status ?? 'invalid']++;
     functions[replay?.functional.status ?? 'unverified']++;
+    if (replay?.recovery) recovery[replay.recovery.status]++;
   }
   return [`입력 관계 ${counts.match}/${designs.length} 일치`, counts.partial && `부분 일치 ${counts.partial}건`,
     counts.mismatch && `불일치 ${counts.mismatch}건`, counts.invalid && `실행 무효 ${counts.invalid}건`,
     `계산 기능 ${functions.match}/${designs.length} 일치`, functions.unverified && `미검증 ${functions.unverified}건`,
-    functions.mismatch && `계산 불일치 ${functions.mismatch}건`, functions.invalid && `기능 검사 무효 ${functions.invalid}건`].filter(Boolean).join(' · ');
+    functions.mismatch && `계산 불일치 ${functions.mismatch}건`, functions.invalid && `기능 검사 무효 ${functions.invalid}건`,
+    recovery.match && `오류·복구 일치 ${recovery.match}건`, recovery.intentional && `오류·복구 의도한 차이 ${recovery.intentional}건`,
+    recovery.mismatch && `오류·복구 불일치 ${recovery.mismatch}건`, recovery.invalid && `오류·복구 실행 불가 ${recovery.invalid}건`,
+    recovery.unverified && `오류·복구 미검증 ${recovery.unverified}건`].filter(Boolean).join(' · ');
 }
 
 export interface InputDesign extends Omit<ComponentContract, 'code'> {
@@ -58,6 +65,12 @@ export interface InputDesign extends Omit<ComponentContract, 'code'> {
   state: { editable: string[]; readOnly: string[] };
   // Isolated replay of the exported module. Not part of the original observations.
   replay?: DesignReplay;
+}
+
+/** The board, module download and JSON exports must all honor the same checks. */
+export function conversionBlocked({ conversion, replay }: InputDesign) {
+  return !!conversion && (replay?.status !== 'match' || replay.functional.status !== 'match' ||
+    blocksRecovery(replay.recovery));
 }
 
 // A shared result can bring independent controls into one screen composition.

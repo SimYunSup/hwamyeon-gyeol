@@ -76,6 +76,14 @@ test('blank three-way temperature conversion uses the declared minimum but does 
     ['°F',-459.66999999999996],['°C',-273.15],['K',0],
   ]);
   assert.equal(study.rules.length,6);
+  const celsius=study.recovery?.find(item=>item.plan.source===1 && item.plan.boundary==='min');
+  assert(celsius);
+  assert.deepEqual(celsius.plan.inputs,[25,-300,20]);
+  assert.deepEqual(celsius.frames.map(f=>f.values),[
+    ['','',''],['77.00','25','298.15'],['-508.00','-300','-26.85'],['68.00','20','293.15'],
+  ]);
+  assert.deepEqual(celsius.frames.map(f=>f.focus),[1,1,1,1]);
+  assert.deepEqual(celsius.frames[2].described,[]);
   for (const [unit,input,expected] of [
     ['°C',25,['77.00','25','298.15']],
     ['°F',32,['32','0.00','273.15']],
@@ -94,12 +102,25 @@ test('blank three-way temperature conversion uses the declared minimum but does 
   design.replay=await replayDesign(runtime,design,effects);
   assert.equal(design.replay.status,'match');
   assert.deepEqual(design.replay.functional,{status:'match',passed:study.trials.length,total:study.trials.length});
+  const recovery=design.replay.recovery;
+  assert.equal(recovery?.status,'intentional');
+  const correction=recovery.cases.find(c=>c.plan.source===1)!;
+  assert.deepEqual(correction.steps.map(step=>step.status),['match','match','intentional','match']);
+  assert.deepEqual(correction.steps[2].actual,{values:['77.00','-300','298.15'],focus:1,invalid:[1],described:[1]});
+  assert.deepEqual(correction.steps[3].actual,{values:['68.00','20','293.15'],focus:1,invalid:[],described:[]});
   const board=await browser.newPage({offline:true,viewport:{width:390,height:844}});
   t.after(()=>board.close());
   board.setDefaultTimeout(2400);
   await board.setContent(renderBoard(snapshot,compiled).html);
   const sheet=board.locator('#componentSheet');
   assert.match(await sheet.locator('.composition-function').innerText(),/계산 기능 · 검증값 일치/);
+  const timeline=sheet.locator('.composition-recovery-case').filter({hasText:'섭씨 (°C) · 최솟값'});
+  await timeline.locator('summary').click();
+  const frames=timeline.locator('.composition-recovery-step');
+  assert.match(await frames.nth(2).locator('[data-side=original]').innerText(), /화씨.*-508\.00/s);
+  assert.match(await frames.nth(2).locator('[data-side=actual]').innerText(), /화씨.*77\.00.*연결된 오류 안내: 섭씨/s);
+  assert.match(await frames.nth(3).locator('[data-side=actual]').innerText(), /화씨.*68\.00.*연결된 오류 안내: 없음/s);
+  assert(await board.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await sheet.getByText('원본 범위와 환산식 보기').click();
   assert.match(await sheet.locator('.composition-function').innerText(),/섭씨.*화씨.*× 1.8.*32/s);
   const fields=sheet.getByRole('spinbutton');
@@ -131,6 +152,28 @@ test('blank three-way temperature conversion uses the declared minimum but does 
   assert.equal(await downloaded.getByRole('spinbutton',{name:'화씨 (°F)'}).inputValue(),'77.00');
   assert.match(await downloaded.locator('.ds-unit-result').textContent() ?? '', /화씨 \(°F\) 77\.00.*켈빈 \(K\) 298\.15/);
 
+  // A normal-only check would miss this fault: the component fails only after a rejected edit.
+  const stuck=await replayPage(browser,moduleSource(design));
+  t.after(()=>stuck.close());
+  await stuck.evaluate(()=> {
+    let rejected=false;
+    document.addEventListener('input',event=>{
+      const [f,c]=document.querySelectorAll('input');
+      if (event.target!==c) return;
+      if (rejected && c.value==='20') f.value='77.00';
+      rejected=c.value==='-300';
+    });
+  });
+  design.replay=await replayDesign(stuck,design,effects);
+  assert.equal(design.replay.functional.status,'match');
+  assert.equal(design.replay.recovery?.status,'mismatch');
+  const failure=design.replay.recovery.cases.find(c=>c.status==='mismatch')!;
+  assert.equal(failure.steps[3].original?.values[0],'68.00');
+  assert.equal(failure.steps[3].actual?.values[0],'77.00');
+  await board.setContent(renderBoard(snapshot,compiled).html);
+  assert.match(await sheet.innerText(),/첫 불일치 · 4단계/);
+  assert.equal(await sheet.locator('a[download], .api-stage').count(),0);
+
   // A module that copies only one value still updates exactly the right positions.
   const wrong=await replayPage(browser,moduleSource(design));
   t.after(()=>wrong.close());
@@ -152,6 +195,13 @@ test('blank three-way temperature conversion uses the declared minimum but does 
     (s:ConfirmedUnits)=>{s.fields[0].unit='<script>'},
     (s:ConfirmedUnits)=>{s.rules[0].format.digits=99},
     (s:ConfirmedUnits)=>{s.rules[0].target=s.rules[0].source},
+    (s:ConfirmedUnits)=>{s.recovery![0].plan.inputs[1]=22},
+    (s:ConfirmedUnits)=>{s.recovery![0].plan.policy='auto' as never},
+    (s:ConfirmedUnits)=>{s.recovery!.pop()},
+    (s:ConfirmedUnits)=>{s.recovery![0].frames.pop()},
+    (s:ConfirmedUnits)=>{s.recovery![0].frames[1].values[0]='<script>'},
+    (s:ConfirmedUnits)=>{s.recovery![0].frames[0].focus=99},
+    (s:ConfirmedUnits)=>{s.recovery![0].frames[0].described=[0]},
   ]) {
     const altered=structuredClone(snapshot);
     const unit=altered.inputProbes![0]!.effects!.units![0];

@@ -17,8 +17,8 @@ import { mountTransitionProof, transitionImages } from './transition-proof.ts';
 import { research as studies, researchFor } from './ux-research.ts';
 import { surveyPanel } from './survey-panel.ts';
 import { inputCheckPanel } from './input-check-panel.ts';
-import { inputDesigns, type InputDesign } from './input-design.ts';
-import { validUnitStudies } from './unit-rules.ts';
+import { conversionBlocked, inputDesigns, type InputDesign } from './input-design.ts';
+import { validUnitStudies } from './unit-evidence.ts';
 import { inputControls, maxEffectNodes, maxEffectSources, previewProperties, restoreIssues } from './input-checks.ts';
 import { discoveryPanel, discoveryRegions, questions, questionsFor, structures } from './domain-discovery.ts';
 import { inspectImage } from './screen-inspector.ts';
@@ -168,6 +168,8 @@ function validate(s: Snapshot) {
         if (!effects || probe.skipped || probe.sample==='unavailable' || s.surfaceLimits?.[screen] ||
             probe.checks.some(c=>c?.status==='notRestored') ||
             !Number.isSafeInteger(effects.attempted) || effects.attempted<0 || effects.attempted>maxEffectSources ||
+            (effects.unreachable!==undefined && (!Number.isSafeInteger(effects.unreachable) || effects.unreachable<1 ||
+              effects.unreachable+effects.attempted>maxEffectSources)) ||
             !Array.isArray(effects.nodes) || effects.nodes.length>maxEffectNodes ||
             (effects.limited!==undefined && effects.limited!==true) ||
             (effects.notRestored!==undefined && !validBox(effects.notRestored))) throw invalid();
@@ -846,6 +848,11 @@ export async function generate(snapshot: Snapshot, dir: string, evidenceDir?:str
   const compiled = compileScreen(snapshot);
   await replayDesigns(snapshot, compiled.inputDesigns);
   const { html, css } = renderBoard(snapshot, compiled, false, evidenceDir);
+  // Preserve the original evidence and the reason for withholding a candidate,
+  // but never ship its runnable conversion config to a JSON consumer.
+  for (const design of compiled.inputDesigns) {
+    if (conversionBlocked(design)) delete design.conversion;
+  }
   const { fingerprint, candidates, classes, tokens: all } = compiled;
   const { viewport, variants, groups } = snapshot;
   mkdirSync(dir, { recursive: true });
