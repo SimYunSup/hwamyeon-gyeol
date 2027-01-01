@@ -1,64 +1,123 @@
-// Both layouts use the same work and decision points. On phones a stage is a
-// row instead of a column, so the diagram stays readable without horizontal pan.
-const stages = [
-  {title:'분석 범위',tone:'page-accent',
-    start:['서비스 목적 정의','누가 무엇을 해야 하나?'],end:['전체 화면·상태 목록','경로 · 예외 · 접근 제한']},
-  {title:'원본 수집',tone:'attention',
-    start:['화면과 스타일 수집','DOM · 이미지 · 실측값'],end:['동작과 상태 기록','입력 · 결과 · 초점 복귀']},
-  {title:'컴포넌트 판정',tone:'page-accent',
-    start:['같은 역할인가?','사용처와 반례 대조'],end:['공통 범위 결정','재사용 · 조합 · 신규 추출']},
-  {title:'디자인 시스템',tone:'positive',
-    start:['토큰 12단계 설계','색상 · 간격 · 모서리'],end:['컴포넌트 구현','변형 · 상태 · 키보드']},
-  {title:'적용과 검증',tone:'page-accent',
-    start:['독립 사용처 검증','최소 두 곳 · 반례 대조'],end:['대표 과업 선별','카탈로그 · 시안 · 근거']},
-] as const;
+// A schematic of the captured Aladin detail and the public Astra proposal.
+// The original is a still. The interaction trace belongs to the proposal.
+const ink = 'var(--gyol-ink)';
+const muted = 'var(--gyol-muted)';
+const rule = 'var(--gyol-line)';
+const paper = 'var(--gyol-paper)';
+const selected = 'var(--flow-selected)';
+const tint = 'var(--flow-tint)';
+const rent = {name:'90일 대여', amount:'10,000원', benefit:'8,500원', button:'바로대여'};
+const buy = {name:'구매', amount:'18,000원', benefit:'15,300원', button:'바로구매'};
 
-function node(x:number,y:number,width:number,lines:readonly string[],accent:boolean){
-  const mid=x+width/2;
-  return `<g class="flow-node${accent?' flow-output':''}">
-    <rect x="${x}" y="${y}" width="${width}" height="88" rx="10"/>
-    <text x="${mid}" y="${y+37}">${lines[0]}</text><text x="${mid}" y="${y+64}" class="flow-detail">${lines[1]}</text>
+function text(x: number, y: number, label: string, size = 18, weight = 500, color = ink, anchor = 'start') {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${label}</text>`;
+}
+function line(d: string, color = rule, width = 1.5) {
+  return `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none"/>`;
+}
+function arrow(d: string, backTo?: 'original' | 'design') {
+  return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#flow-tip)"${backTo ? ` data-return="${backTo}" stroke-dasharray="5 4"` : ''}/>`;
+}
+function panel(letter: string, title: string, x: number, y: number, width: number, body: string, finding: string) {
+  return `<g class="flow-panel" transform="translate(${x} ${y})">
+    ${text(0, 27, letter, 28, 800)}${text(32, 27, title, 23, 750)}
+    ${line(`M0 44H${width}`, ink)}${body}
+    ${text(width/2, 289, finding, 18, 650, ink, 'middle')}
   </g>`;
 }
-function arrow(d:string,back=false){
-  return `<path class="flow-path${back?' flow-back':''}" d="${d}" marker-end="url(#flow-tip)"/>`;
+function radio(x: number, y: number, checked: boolean) {
+  return `<circle cx="${x}" cy="${y}" r="9" stroke="${checked ? selected : muted}" stroke-width="1.6" fill="${paper}"/>
+    ${checked ? `<circle cx="${x}" cy="${y}" r="5" fill="${selected}"/>` : ''}`;
 }
-function stage(index:number,compact:boolean){
-  const {title,tone,start,end}=stages[index];
-  const width=compact?402:232;
-  const x=compact?3:4+index*266;
-  const y=compact?18+index*192:27;
-  const inner=compact?170:194;
-  return `<g class="flow-stage" transform="translate(${x} ${y})" color="var(--gyol-${tone})">
-    <rect width="${width}" height="${compact?150:352}" rx="14" fill="var(--flow-tint)" stroke="currentColor" stroke-width="1.6"/>
-    <text class="flow-title" x="${width/2}" y="${compact?23:30}">${index+1}. ${title}</text>
-    ${node(compact?12:19,compact?34:48,inner,start,false)}
-    ${node(compact?220:19,compact?34:192,inner,end,index===4)}
-    ${compact?arrow('M182 78H218'):arrow('M116 136V190')}
+function order(width: number) {
+  return `<g transform="translate(0 215)">
+    ${text(4, 26, '상품금액', 16, 550, muted)}${text(width-117, 27, buy.amount, 21, 750, ink, 'end')}
+    <rect x="${width-104}" width="104" height="40" rx="4" fill="${selected}"/>
+    ${text(width-52, 27, buy.button, 18, 700, paper, 'middle')}
   </g>`;
 }
-const wide=stages.map((_,i)=>stage(i,false)).join('')+
-  arrow('M217 263H253V119H287')+
-  arrow('M483 119H553')+arrow('M483 263H519V140H553')+
-  arrow('M749 263H785V119H819')+arrow('M749 263H819')+
-  arrow('M1015 263H1051V119H1085')+
-  arrow('M589 163V188H540V341H386V309',true)+
-  arrow('M1280 119H1291V341H918V309',true)+
-  `<text class="flow-return" x="386" y="364">근거 부족 · 다시 수집</text>
-   <text class="flow-return" x="1184" y="364">검증 실패 · 설계 보완</text>`;
-const narrow=stages.map((_,i)=>stage(i,true)).join('')+
-  // Keep the outgoing and return arrows on separate tracks beside each heading.
-  [0,1,2,3].map(i=>arrow(`M308 ${140+i*192}v18H84v84`)).join('')+
-  arrow('M116 436V370H348V334',true)+arrow('M116 820V754H348V718',true)+
-  `<text class="flow-return" x="232" y="390">근거 부족 · 다시 수집</text>
-   <text class="flow-return" x="232" y="774">검증 실패 · 설계 보완</text>`;
+function original(width: number) {
+  const mid = width/2;
+  return `<rect x="1" y="61" width="${width-2}" height="78" fill="none" stroke="${rule}" stroke-width="1.5"/>
+    ${line(`M1 100H${width-1}M${mid} 61V139`)}
+    ${[rent,buy].map((offer,i)=>text(15, 87+i*39, offer.name, 18, 550) +
+      text(width-15, 87+i*39, offer.amount, 19, 650, ink, 'end')).join('')}
+    <path d="M1 160H${mid-72}M${mid+72} 160H${width-1}" fill="none" stroke="${muted}" stroke-width="1.3" stroke-dasharray="3 4"/>
+    ${text(mid, 166, '평점 · 할부 안내', 16, 500, muted, 'middle')}
+    ${radio(15, 193, false)}${text(33, 200, rent.name, 18, 550)}
+    ${radio(mid+15, 193, true)}${text(mid+33, 200, buy.name, 18, 700, selected)}
+    ${order(width)}`;
+}
+function design(width: number) {
+  const w = (width-14)/2;
+  return [rent,buy].map((offer,i)=>`<g transform="translate(${1+i*(w+12)} 61)">
+    <rect width="${w}" height="124" rx="6" stroke="${i ? selected : muted}" stroke-width="${i ? 2.4 : 1.3}" fill="${i ? tint : paper}"/>
+    ${radio(23, 28, !!i)}${text(41, 35, offer.name, 19, 700, i ? selected : ink)}
+    ${text(w/2, 73, offer.amount, 24, 750, ink, 'middle')}
+    ${text(w/2, 104, `혜택가 ${offer.benefit}`, 16, 500, muted, 'middle')}
+  </g>`).join('') + arrow(`M${width-w/2-1} 188v21`) + order(width);
+}
+function replay(width: number) {
+  const col = width/3;
+  const headings = ['이용 방식', '상품금액', '주문 버튼'];
+  return `<g class="flow-readings">
+    ${headings.map((s,i)=>text(col*(i+.5), 82, s, 17, 600, muted, 'middle')).join('')}
+    ${line(`M0 94H${width}M0 255H${width}`)}
+    <rect y="151" width="${width}" height="48" rx="4" fill="${tint}"/>
+    ${[rent,buy,rent].map((choice,i)=>`<g class="flow-trial" transform="translate(0 ${128+i*53})">
+      ${[choice.name,choice.amount,choice.button].map((label,j)=>text(col*(j+.5), 0, label, 19, i===1 ? 750 : 550, i===1 ? selected : ink, 'middle')).join('')}
+      ${i<2 ? arrow(`M${col/2} 8v21`) : ''}
+    </g>`).join('')}
+  </g>`;
+}
 
-export const harnessDiagram=`<figure class="workflow">
+// A solid arrow carries the task forward. Dashed paths return to the artifact
+// that needs work, never from an inaccessible screen straight to a verdict.
+function feedback(compact: boolean) {
+  const mismatch = '불일치 · 설계안을 고쳐 같은 기록으로 재검사';
+  const missing = '미확인 · 원본에서 빠진 근거를 다시 수집';
+  if (compact) {
+    // Start at opposite ends of the two labels. No vertical stem through
+    // the other label when the image is rendered on a transparent page.
+    return text(194, 985, mismatch, 16, 650, ink, 'middle') +
+      arrow('M351 979H399V526H385', 'design') +
+      text(214, 1027, missing, 16, 650, ink, 'middle') +
+      arrow('M70 1021H9V195H22', 'original');
+  }
+  return text(730, 347, mismatch, 18, 650, ink, 'middle') +
+    arrow('M933 306V341H905M555 341H524V306', 'design') +
+    text(615, 391, missing, 18, 650, ink, 'middle') +
+    arrow('M1070 306V385H774M456 385H160V306', 'original');
+}
+function artwork(compact: boolean) {
+  const a = compact ? 360 : 312, b = compact ? 360 : 340, c = compact ? 360 : 392;
+  return [
+    panel('a', '알라딘 원본 관찰', compact ? 24 : 4, 2, a, original(a), '가격표와 선택지가 떨어져 있음'),
+    panel('b', '화면결의 설계안', compact ? 24 : 358, compact ? 325 : 2, b, design(b), '이용 기간과 가격을 한 선택지에 배치'),
+    panel('c', '기록한 순서로 재검사', compact ? 24 : 740, compact ? 648 : 2, c, replay(c), '대여로 돌아와도 금액과 버튼이 함께 바뀜'),
+    compact ? arrow('M204 299v19') + arrow('M204 622v19') : arrow('M319 159h33') + arrow('M701 159h33'),
+    feedback(compact),
+  ].join('');
+}
+
+const description = `<title id="flow-heading">알라딘 전자책의 원본, 설계안과 반복 검사</title>
+  <desc id="flow-description">원본에서 떨어져 있던 가격표와 이용 방식 선택을 한곳에 모았습니다. 설계안에서 90일 대여, 구매, 다시 대여를 고르면 상품금액과 버튼이 10,000원 바로대여, 18,000원 바로구매, 10,000원 바로대여로 함께 바뀝니다. 불일치하면 설계안을 고쳐 재검사하고, 미확인인 경우 원본에서 근거를 다시 수집합니다.</desc>
+  <defs><marker id="flow-tip" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M2 1L9 5L2 9" fill="none" stroke="${ink}" stroke-width="1.8"/></marker></defs>`;
+
+export const diagramArt = {
+  description,
+  wide: {viewBox: '0 0 1136 408', body: artwork(false)},
+  narrow: {viewBox: '0 0 408 1048', body: artwork(true)},
+};
+
+export const harnessDiagram = `<figure class="workflow">
   <svg role="img" aria-labelledby="flow-heading flow-description" xmlns="http://www.w3.org/2000/svg">
-    <title id="flow-heading">화면결 디자인 시스템 하네스 작동 과정</title>
-    <desc id="flow-description">서비스의 목적을 정하고 모든 화면과 상태를 조사합니다. 사용처와 반례를 대조해 공통 부품과 토큰을 만들고, 독립 사용처 최소 두 곳에서 검증한 뒤 대표 과업을 선별합니다. 근거가 부족하면 원본을 다시 수집하고 검증에 실패하면 설계를 보완합니다.</desc>
-    <defs><marker id="flow-tip" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto" viewBox="0 0 9 9"><path d="m2 1 5 3.5L2 8" stroke="var(--gyol-ink)" stroke-width="1.2" fill="none"/></marker></defs>
-    <svg class="flow-wide" viewBox="0 0 1304 389">${wide}</svg>
-    <svg class="flow-narrow" viewBox="0 0 408 943">${narrow}</svg>
+    ${description}
+    <svg class="flow-wide" viewBox="${diagramArt.wide.viewBox}">${diagramArt.wide.body}</svg>
+    <svg class="flow-narrow" viewBox="${diagramArt.narrow.viewBox}">${diagramArt.narrow.body}</svg>
   </svg>
+  <figcaption>
+    <span><strong>그림 1. 알라딘 『듄』 전자책 상세</strong> 원본과 시안을 간추렸습니다. 구매를 선택했을 때 버튼만 바뀌고 상품금액이 대여료로 남으면 검사에 실패합니다.</span>
+    <a href="#astra">시안에서 직접 선택해 보기 ↓</a>
+  </figcaption>
 </figure>`;

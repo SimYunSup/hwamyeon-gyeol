@@ -45,9 +45,17 @@ function diagram(){
 function introduction(){
   return `<section class="landing-intro" aria-labelledby="lead-title">
     <div class="welcome"><div><h1 id="lead-title">디자인 시스템 하네스</h1>
-      <p>화면결은 실제 웹사이트를 분석해 서비스에 맞는 디자인 시스템을 제안합니다.</p></div>
+      <p>화면결은 기존 웹 화면의 동작을 분석해 재사용할 컴포넌트와 사용 코드를 제안하는 Codex·Claude Code 플러그인입니다.</p></div>
       <div class="welcome-actions"><a href="${libraryPath(1)}">사례 둘러보기 ↗</a>${repository}${requestStarter()}</div></div>
-    ${harnessDiagram}
+    <section class="harness-overview" aria-labelledby="harness-goal">
+      <div class="harness-goal">
+        <h2 id="harness-goal">하네스의 목표</h2>
+        <p>팀이 한 번 짚은 문제를 다음 작업에서는 에이전트가 먼저 찾아 고치도록 합니다.</p>
+        <a href="https://github.com/SimYunSup/hwamyeon-gyeol/blob/main/docs/roadmap.md">로드맵 ↗</a>
+      </div>
+      <p class="harness-now"><strong>지금은</strong> 단위 환산과 오류 복구, 숫자 합계, 항목 선택·해제에 따른 개수와 안내를 자동으로 대조합니다. 저장한 기록으로 원본을 다시 열지 않고 검사할 수 있습니다.</p>
+      ${harnessDiagram}
+    </section>
     ${diagram()}
   </section>`;
 }

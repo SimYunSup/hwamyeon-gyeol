@@ -1,10 +1,82 @@
 import assert from 'node:assert/strict';
-import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {chromium} from 'playwright';
+import {fileURLToPath} from 'node:url';
+import {chromium, type Page} from 'playwright';
 import {harnessDiagram} from './harness-diagram.ts';
 
-test('모바일과 데스크톱에서 단계 제목이 테두리·내용·되돌림 안내와 겹치지 않는다',async t=>{
+// Use the rendered boxes, not a text-length estimate. The embedded and
+// standalone versions use different fonts and different width constraints.
+async function checkFigure(page:Page, compact:boolean) {
+  const result=await page.evaluate(async()=>{
+    await document.fonts.ready;
+    const svg=document.querySelector<SVGSVGElement>('.workflow > svg') ?? document.querySelector('svg')!;
+    const frame=svg.getBoundingClientRect();
+    const visible=(el:Element)=>el.getBoundingClientRect().width>0;
+    const panels=[...svg.querySelectorAll('.flow-panel')].filter(visible).map(el=>el.getBoundingClientRect());
+    const labels=[...svg.querySelectorAll('text')].filter(visible).map(el=>({text:el.textContent,box:el.getBoundingClientRect()}));
+    const clipped=labels.filter(({box:b})=>b.left<frame.left || b.right>frame.right || b.top<frame.top || b.bottom>frame.bottom);
+    const overlaps=labels.flatMap(({text,box:a},i)=>labels.slice(i+1).filter(({box:b})=>
+      Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1 && Math.min(a.right,b.right)-Math.max(a.left,b.left)>1
+    ).map(b=>[text,b.text]));
+    const returns=[...svg.querySelectorAll<SVGPathElement>('[data-return]')].filter(visible).map(path=>{
+      const length=path.getTotalLength(), matrix=path.getScreenCTM()!;
+      const tip=path.getPointAtLength(length).matrixTransform(matrix);
+      for(let distance=0;distance<length;distance+=2){
+        const {x,y}=path.getPointAtLength(distance).matrixTransform(matrix);
+        const hit=labels.find(({box})=>x>box.left && x<box.right && y>box.top && y<box.bottom);
+        if(hit)overlaps.push([path.dataset.return!,hit.text]);
+      }
+      const closest=panels.map((p,i)=>({i,distance:Math.hypot(Math.max(p.left-tip.x,tip.x-p.right,0),Math.max(p.top-tip.y,tip.y-p.bottom,0))}))
+        .sort((a,b)=>a.distance-b.distance)[0];
+      return [path.dataset.return,closest.i,getComputedStyle(path).markerEnd!=='none'];
+    });
+    const trace=[...svg.querySelectorAll('.flow-trial')].filter(visible).map(row=>[...row.querySelectorAll('text')].map(cell=>cell.textContent));
+    return {clipped:clipped.map(l=>l.text),overlaps,returns,trace,
+      stacked:panels.every((p,i)=>!i||panels[i-1].bottom<p.top),
+      inline:panels.every((p,i)=>!i||panels[i-1].right<p.left),
+      overflow:document.documentElement.scrollWidth>innerWidth};
+  });
+  assert.deepEqual(result.clipped,[]);
+  assert.deepEqual(result.overlaps,[]);
+  assert(!result.overflow);
+  assert(compact?result.stacked:result.inline);
+  assert.deepEqual(result.returns,[['design',1,true],['original',0,true]]);
+  // Do not substitute the conditional card benefit for the order amount,
+  // or leave the purchase action behind on the return to rental.
+  assert.deepEqual(result.trace,[
+    ['90일 대여','10,000원','바로대여'], ['구매','18,000원','바로구매'], ['90일 대여','10,000원','바로대여'],
+  ]);
+}
+
+test('README 그림은 휴대폰에서 세로로 배치하고 밝고 어두운 테마 모두 가격·버튼·복귀 경로를 보존한다',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true});
+  const picture=readFileSync(new URL('../README.md',import.meta.url),'utf8').match(/<picture>[\s\S]*?<\/picture>/)![0];
+  await page.route('http://localhost/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="ko"><body>${picture}</body></html>`});
+    if(!/^\/docs\/workflow(-mobile)?\.svg$/.test(path))return route.abort();
+    return route.fulfill({contentType:'image/svg+xml',path:fileURLToPath(new URL('..'+path,import.meta.url))});
+  });
+  for(const [width,colorScheme] of [[320,'light'],[390,'dark'],[760,'light'],[761,'light'],[1024,'dark']] as const){
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({colorScheme});
+    await page.goto('http://localhost/');
+    const art=await page.evaluate(async()=>{
+      const img=document.images[0];
+      await img.decode();
+      return {url:img.currentSrc,ratio:img.clientWidth/img.clientHeight,fit:img.getBoundingClientRect().right<=innerWidth};
+    });
+    assert(art.fit);
+    assert(width<=760?art.ratio<0.5:art.ratio>2);
+    await page.goto(art.url);
+    await checkFigure(page,width<=760);
+  }
+});
+
+test('랜딩 그림의 원본·설계안·검사 결과가 작은 화면이나 가로 배치에서 겹치지 않는다',async t=>{
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage({offline:true});
@@ -16,30 +88,8 @@ test('모바일과 데스크톱에서 단계 제목이 테두리·내용·되돌
     return route.fulfill({path:fileURLToPath(new URL(`./public${path}`,import.meta.url))});
   });
   await page.goto('http://localhost/');
-  for(const width of [320,390,430,900,901,1440]){
+  for(const width of [320,390,430,500,900,901,1440]){
     await page.setViewportSize({width,height:844});
-    const result=await page.evaluate(async()=>{
-      await document.fonts.ready;
-      const diagram=document.querySelector('.workflow>svg')!.getBoundingClientRect();
-      const stages=Array.from(document.querySelectorAll('.flow-stage')).filter(g=>g.getBoundingClientRect().width>0);
-      const titles=stages.map(stage=>{
-        const box=stage.querySelector('rect')!.getBoundingClientRect();
-        const title=stage.querySelector('.flow-title')!;
-        const text=title.getBoundingClientRect();
-        const content=stage.querySelector('.flow-node rect')!.getBoundingClientRect();
-        return {label:title.textContent,clear:getComputedStyle(title).stroke==='none' &&
-          text.top>box.top && text.bottom<content.top && text.left>box.left && text.right<box.right};
-      });
-      const notes=Array.from(document.querySelectorAll('.flow-return'),n=>n.getBoundingClientRect()).filter(n=>n.width>0);
-      const collision=notes.some(note=>stages.some(stage=>{
-        const title=stage.querySelector('.flow-title')!.getBoundingClientRect();
-        return note.top<title.bottom && note.bottom>title.top && note.left<title.right && note.right>title.left;
-      }));
-      return {titles,notes:notes.length,collision,clipped:diagram.left<0||diagram.right>innerWidth};
-    });
-    assert.equal(result.titles.length,5);
-    assert.equal(result.notes,2);
-    assert.equal(result.collision||result.clipped,false,`${width}px`);
-    for(const title of result.titles)assert(title.clear,`${width}px: ${title.label}`);
+    await checkFigure(page,width<=900);
   }
 });

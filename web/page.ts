@@ -20,7 +20,9 @@ export function page(url: URL, records: Parameters<typeof requests>[0], service?
   if(service)scripts.push(...catalogScripts(service,model));
   const content=detail&&proposal(detail,model);
   const title = service ? `${service.screens[0].name} 컴포넌트` : detail ? `${detail.name} · ${content!.title}` : home?'디자인 시스템 하네스':current===1?'사례 둘러보기':`사례 둘러보기 · ${current}페이지`;
-  const description = content?.desc ?? (service ? `${service.screens[0].name}의 컴포넌트와 화면을 직접 조작해 보세요.` : '화면결은 실제 웹사이트를 분석해 서비스에 맞는 디자인 시스템을 제안합니다.');
+  const description = content?.desc ?? (service ? `${service.screens[0].name}의 컴포넌트와 화면을 직접 조작해 보세요.` :
+    home ? '화면결은 원본에서 확인한 동작을 기록해 새 컴포넌트를 같은 순서로 검사합니다. 한 번 짚은 문제를 다음 작업에서는 에이전트가 먼저 찾도록 돕습니다.' :
+    '화면결은 실제 웹사이트를 분석해 서비스에 맞는 디자인 시스템을 제안합니다.');
   const origin = 'https://gyol.ethansup.net';
   const canonical = origin + (detail ? `/?case=${detail.id}${screenQuery(detail.id,model)}` : service?catalogLink:home?url.pathname:libraryPath(current));
   const share = service ?? (detail && serviceFor(detail));

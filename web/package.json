@@ -12,6 +12,7 @@
     "assets:verify": "node example-assets.ts verify",
     "upload:cases": "node upload.ts",
     "prepare:og": "node share.ts",
+    "prepare:diagram": "node prepare-diagram.ts",
     "prepare:models": "node cases/capture-models.ts",
     "build": "bun run assets:pull && bun run bundle",
     "bundle": "bun cases/bundle.ts",
