@@ -7,7 +7,7 @@ import {harnessDiagram} from './harness-diagram.ts';
 
 // Use the rendered boxes, not a text-length estimate. The embedded and
 // standalone versions use different fonts and different width constraints.
-async function checkFigure(page:Page, compact:boolean) {
+async function checkFigure(page:Page, layout:'inline'|'paired'|'stacked') {
   const result=await page.evaluate(async()=>{
     await document.fonts.ready;
     const svg=document.querySelector<SVGSVGElement>('.workflow > svg') ?? document.querySelector('svg')!;
@@ -34,13 +34,14 @@ async function checkFigure(page:Page, compact:boolean) {
     const trace=[...svg.querySelectorAll('.flow-trial')].filter(visible).map(row=>[...row.querySelectorAll('text')].map(cell=>cell.textContent));
     return {clipped:clipped.map(l=>l.text),overlaps,returns,trace,
       stacked:panels.every((p,i)=>!i||panels[i-1].bottom<p.top),
+      paired:panels[0].right<panels[1].left && Math.max(panels[0].bottom,panels[1].bottom)<panels[2].top,
       inline:panels.every((p,i)=>!i||panels[i-1].right<p.left),
       overflow:document.documentElement.scrollWidth>innerWidth};
   });
   assert.deepEqual(result.clipped,[]);
   assert.deepEqual(result.overlaps,[]);
   assert(!result.overflow);
-  assert(compact?result.stacked:result.inline);
+  assert(result[layout],`Expected ${layout} at ${page.viewportSize()!.width}px`);
   assert.deepEqual(result.returns,[['design',1,true],['original',0,true]]);
   // Do not substitute the conditional card benefit for the order amount,
   // or leave the purchase action behind on the return to rental.
@@ -57,22 +58,32 @@ test('README 그림은 휴대폰에서 세로로 배치하고 밝고 어두운 �
   await page.route('http://localhost/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="ko"><body>${picture}</body></html>`});
-    if(!/^\/docs\/workflow(-mobile)?\.svg$/.test(path))return route.abort();
+    if(!/^\/docs\/workflow(-(mobile|paired))?\.svg$/.test(path))return route.abort();
     return route.fulfill({contentType:'image/svg+xml',path:fileURLToPath(new URL('..'+path,import.meta.url))});
   });
-  for(const [width,colorScheme] of [[320,'light'],[390,'dark'],[760,'light'],[761,'light'],[1024,'dark']] as const){
+  // GitHub starts showing the repository sidebar at 768px: the figure
+  // suddenly has less space there than at 767px, despite the wider viewport.
+  for(const [width,contentWidth,layout,colorScheme] of [
+    [390,324,'stacked','dark'],[767,654,'paired','light'],[768,391,'stacked','light'],
+    [900,523,'stacked','light'],[1068,611,'paired','dark'],[1280,823,'inline','light'],
+    [1440,838,'inline','dark'],
+  ] as const){
     await page.setViewportSize({width,height:844});
     await page.emulateMedia({colorScheme});
     await page.goto('http://localhost/');
-    const art=await page.evaluate(async()=>{
+    const url=await page.evaluate(async()=>{
       const img=document.images[0];
       await img.decode();
-      return {url:img.currentSrc,ratio:img.clientWidth/img.clientHeight,fit:img.getBoundingClientRect().right<=innerWidth};
+      return img.currentSrc;
     });
-    assert(art.fit);
-    assert(width<=760?art.ratio<0.5:art.ratio>2);
-    await page.goto(art.url);
-    await checkFigure(page,width<=760);
+    await page.setViewportSize({width:contentWidth,height:1500});
+    await page.goto(url);
+    await checkFigure(page,layout);
+    const labelSize=await page.evaluate(()=>{
+      const label=document.querySelector<SVGTextElement>('.flow-trial text')!;
+      return parseFloat(getComputedStyle(label).fontSize)*label.getScreenCTM()!.a;
+    });
+    assert(labelSize>=13,`Order amounts at ${width}px are only ${labelSize}px`);
   }
 });
 
@@ -88,8 +99,8 @@ test('랜딩 그림의 원본·설계안·검사 결과가 작은 화면이나 �
     return route.fulfill({path:fileURLToPath(new URL(`./public${path}`,import.meta.url))});
   });
   await page.goto('http://localhost/');
-  for(const width of [320,390,430,500,900,901,1440]){
+  for(const width of [320,390,430,500,599,600,768,900,901,1440]){
     await page.setViewportSize({width,height:844});
-    await checkFigure(page,width<=900);
+    await checkFigure(page,width<600?'stacked':width<=900?'paired':'inline');
   }
 });

@@ -73,10 +73,17 @@ function replay(width: number) {
 
 // A solid arrow carries the task forward. Dashed paths return to the artifact
 // that needs work, never from an inaccessible screen straight to a verdict.
-function feedback(compact: boolean) {
+type Layout = 'wide' | 'paired' | 'narrow';
+function feedback(layout: Layout) {
   const mismatch = '불일치 · 설계안을 고쳐 같은 기록으로 재검사';
   const missing = '미확인 · 원본에서 빠진 근거를 다시 수집';
-  if (compact) {
+  if (layout === 'paired') {
+    return text(556, 655, mismatch, 17, 650, ink, 'middle') +
+      arrow('M718 649H740V203H727', 'design') +
+      text(193, 655, missing, 17, 650, ink, 'middle') +
+      arrow('M45 649H8V195H21', 'original');
+  }
+  if (layout === 'narrow') {
     // Start at opposite ends of the two labels. No vertical stem through
     // the other label when the image is rendered on a transparent page.
     return text(194, 985, mismatch, 16, 650, ink, 'middle') +
@@ -89,15 +96,17 @@ function feedback(compact: boolean) {
     text(615, 391, missing, 18, 650, ink, 'middle') +
     arrow('M1070 306V385H774M456 385H160V306', 'original');
 }
-function artwork(compact: boolean) {
-  const a = compact ? 360 : 312, b = compact ? 360 : 340, c = compact ? 360 : 392;
-  return [
-    panel('a', '알라딘 원본 관찰', compact ? 24 : 4, 2, a, original(a), '가격표와 선택지가 떨어져 있음'),
-    panel('b', '화면결의 설계안', compact ? 24 : 358, compact ? 325 : 2, b, design(b), '이용 기간과 가격을 한 선택지에 배치'),
-    panel('c', '기록한 순서로 재검사', compact ? 24 : 740, compact ? 648 : 2, c, replay(c), '대여로 돌아와도 금액과 버튼이 함께 바뀜'),
-    compact ? arrow('M204 299v19') + arrow('M204 622v19') : arrow('M319 159h33') + arrow('M701 159h33'),
-    feedback(compact),
-  ].join('');
+function artwork(layout: Layout) {
+  const narrow = layout === 'narrow', paired = layout === 'paired';
+  const a = (x:number,w:number) => panel('a', '알라딘 원본 관찰', x, 2, w, original(w), '가격표와 선택지가 떨어져 있음');
+  const b = (x:number,y:number,w:number) => panel('b', '화면결의 설계안', x, y, w, design(w), '이용 기간과 가격을 한 선택지에 배치');
+  const c = (x:number,y:number,w:number) => panel('c', '기록한 순서로 재검사', x, y, w, replay(w), '대여로 돌아와도 금액과 버튼이 함께 바뀜');
+  const panels = narrow
+    ? [a(24,360), b(24,325,360), c(24,648,360), arrow('M204 299v19'), arrow('M204 622v19')]
+    : paired
+      ? [a(24,328), b(394,2,330), c(24,330,700), arrow('M355 159h33'), arrow('M559 301v24')]
+      : [a(4,312), b(358,2,340), c(740,2,392), arrow('M319 159h33'), arrow('M701 159h33')];
+  return panels.join('') + feedback(layout);
 }
 
 const description = `<title id="flow-heading">알라딘 전자책의 원본, 설계안과 반복 검사</title>
@@ -106,14 +115,16 @@ const description = `<title id="flow-heading">알라딘 전자책의 원본, 설
 
 export const diagramArt = {
   description,
-  wide: {viewBox: '0 0 1136 408', body: artwork(false)},
-  narrow: {viewBox: '0 0 408 1048', body: artwork(true)},
+  wide: {viewBox: '0 0 1136 408', body: artwork('wide')},
+  paired: {viewBox: '0 0 748 676', body: artwork('paired')},
+  narrow: {viewBox: '0 0 408 1048', body: artwork('narrow')},
 };
 
 export const harnessDiagram = `<figure class="workflow">
   <svg role="img" aria-labelledby="flow-heading flow-description" xmlns="http://www.w3.org/2000/svg">
     ${description}
     <svg class="flow-wide" viewBox="${diagramArt.wide.viewBox}">${diagramArt.wide.body}</svg>
+    <svg class="flow-paired" viewBox="${diagramArt.paired.viewBox}">${diagramArt.paired.body}</svg>
     <svg class="flow-narrow" viewBox="${diagramArt.narrow.viewBox}">${diagramArt.narrow.body}</svg>
   </svg>
   <figcaption>

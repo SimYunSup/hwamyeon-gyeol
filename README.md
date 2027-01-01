@@ -13,7 +13,8 @@
 ## 화면결의 작동 과정
 
 <picture>
-  <source media="(max-width: 760px)" srcset="docs/workflow-mobile.svg">
+  <source media="(max-width: 639px), (min-width: 768px) and (max-width: 919px)" srcset="docs/workflow-mobile.svg">
+  <source media="(max-width: 1279px)" srcset="docs/workflow-paired.svg">
   <img src="docs/workflow.svg" width="100%" alt="알라딘 전자책 상세 원본에서 떨어져 있던 가격과 선택지를 설계안에서 한곳에 모았습니다. 90일 대여, 구매, 다시 대여를 고르면 상품금액과 버튼이 10,000원 바로대여, 18,000원 바로구매, 10,000원 바로대여로 함께 바뀝니다. 불일치는 수정 후 재검사하고, 근거가 부족하면 원본을 다시 확인합니다.">
 </picture>
 
@@ -56,9 +57,11 @@ claude plugin install gyol --marketplace SimYunSup/hwamyeon-gyeol
 플러그인을 설치했다면 새 대화에서 아래처럼 요청하세요.
 
 ```text
-화면결로 알라딘 전자책 시안을 확인해 줘. https://gyol.ethansup.net/#astra
-90일 대여 → 구매 → 90일 대여로 바꿀 때마다 상품금액과 주문 버튼 문구를 함께 비교해 줘.
-주문 버튼은 누르지 말고, 원본에서 무엇을 바꿨는지도 알려 줘.
+화면결로 알라딘 전자책 시안을 확인해 줘.
+https://gyol.ethansup.net/#astra
+90일 대여 → 구매 → 90일 대여로 바꿔 봐.
+상품금액과 주문 버튼 문구가 함께 바뀌어?
+주문은 하지 말고 원본과의 차이도 알려 줘.
 ```
 
 [저장한 기록으로 다시 검사](docs/cli.md#task-checks)하려면 “화면결의 탐방 준비 예제로 인원 합계와 준비물 선택·해제를 검사한 뒤, 원본을 다시 열지 말고 저장한 기록으로 한 번 더 확인해 줘”라고 요청하세요. 이 예제는 오프라인에서 실행됩니다. 처음에는 필요한 패키지와 Chromium을 설치해도 되는지 물을 수 있습니다.
