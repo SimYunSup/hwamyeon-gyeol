@@ -3,7 +3,6 @@ import type { Study } from './generate.ts';
 import { isSurfaceLimit, surfaceLabel } from '../src/screen/observe-screen.ts';
 import { pieceLabel, roleBasis } from '../src/screen/screen-inventory.ts';
 import { reportScales } from '../src/screen/screen-scales.ts';
-import {colorsFor,rankColors} from './color-usage.ts';
 
 const labels: Record<string, string> = {
   tab: '탭', menuitem: '메뉴 항목', icon: '아이콘', toggle: '토글', select: '선택 상자', button: '버튼',
@@ -32,7 +31,11 @@ function swatch(value:string,usage?:string) {
 }
 
 
-export function reportView({ roles, colors, scales, targets, viewport, pieces, navigation, limit }: Study): string {
+function observationLabel(version?:string){
+  return version?`화면결 v${esc(version)}로 분석`:'이전 분석 · 버전 미기록';
+}
+
+export function reportView({ roles, colors, scales, targets, viewport, pieces, navigation, limit, pluginVersion, measuredAt }: Study): string {
   const ramps=reportScales(colors,scales);
   const reasons=new Map<string,string>();
   if(navigation){
@@ -55,7 +58,8 @@ export function reportView({ roles, colors, scales, targets, viewport, pieces, n
   }
   return `<div class="study">
     ${isSurfaceLimit(limit) ? `<p><strong>${esc(surfaceLabel(limit))}</strong> · 본문 전체를 확인한 결과가 아닙니다.</p>` : ''}
-    <p>분석 화면 ${esc(viewport[0])} × ${esc(viewport[1])} px · 관찰한 요소와 상위 16개 색상을 사용 횟수가 많은 순으로 표시합니다.</p>
+    <p>${observationLabel(pluginVersion)}${measuredAt?` · ${dateStamp(measuredAt)}`:''} · ${esc(viewport[0])} × ${esc(viewport[1])} px</p>
+    <p>로그인하지 않고 스크립트를 끈 첫 화면을 관찰했습니다. 동적으로 불러오는 내용은 빠질 수 있습니다. 요소와 색상은 사용 횟수가 많은 순서입니다.</p>
     ${observed?`<table><caption>화면에서 찾은 구성과 변형</caption><thead><tr><th>구성</th><th>변형</th><th>개수</th></tr></thead><tbody>${observed}</tbody></table>`:''}
     ${reasons.size?`<h3>분류 근거</h3>${[...reasons].map(([name,text])=>`<p><strong>${name}</strong> ${text}</p>`).join('')}`:''}
     <div class="study-columns">
@@ -76,14 +80,12 @@ export function reportView({ roles, colors, scales, targets, viewport, pieces, n
 }
 
 export function publishedStudy(id: string, host: string, updated: number, study: Study, catalog?:string) {
-  const shared=catalog?rankColors(colorsFor(catalog.slice('/components/'.length)).counts):[];
-  const palette=shared.length
-    ?shared.slice(0,6).map(([value,n])=>swatch(value,`제안 컴포넌트 ${n}종`))
-    :study.colors.toSorted((a,b)=>b.count-a.count).slice(0,6).map(c=>swatch(c.value,`원본 ${c.count}회`));
-  const heading=`<strong>${esc(host)}</strong><span class="study-palette">${palette.join('')}</span>${dateStamp(updated)}`;
-  if(catalog)return `<a class="published-study" data-study="${esc(id)}" href="${esc(catalog)}">${heading}<span>컴포넌트 탐방 ↗</span></a>`;
+  const palette=study.colors.toSorted((a,b)=>b.count-a.count).slice(0,6).map(c=>swatch(c.value,`원본 ${c.count}회`));
   return `<article class="published-study" data-study="${esc(id)}">
-    <header>${heading}</header>${reportView(study)}
+    <header><div><strong>${esc(host)}</strong><small>${observationLabel(study.pluginVersion)}</small></div>
+      <span class="study-palette">${palette.join('')}</span>${dateStamp(study.measuredAt??updated)}
+      ${catalog?`<a href="${esc(catalog)}">컴포넌트 시안 ↗</a>`:''}</header>
+    <details><summary>${esc(host)} 화면 분석 결과</summary>${reportView(study)}</details>
   </article>`;
 }
 

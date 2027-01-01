@@ -7,7 +7,7 @@ import {esc} from './escape.ts';
 import {previewDocument} from './preview-document.ts';
 import {analysisStamp} from './cases/run-dates.ts';
 import {revisionFor} from './cases/revisions.ts';
-import {isModelStudy,isPaired,modelFor,latestRunAt,screenModels,screenQuery,type ScreenModel as Model} from './cases/models.ts';
+import {designLabel,isModelStudy,isPaired,modelFor,latestRunAt,screenModels,screenQuery,type ScreenModel as Model} from './cases/models.ts';
 import type {ProfileId} from './cases/profile-registry.ts';
 import {additional,studies,type Example} from './cases/screens-registry.ts';
 
@@ -96,7 +96,7 @@ function tile({slug,screens:[item]}:Service,position:number) {
   return `<article class="tile">
     <div class="tile-heading"><span class="serial">${String(position).padStart(2,'0')}</span>
       <h2><a href="${href}">${esc(item.name)}</a></h2>
-      <small>${host===item.name?'':esc(host)}${analysisStamp(slug,latestRunAt(item.id)??revisionFor(item.id)?.run.analyzedAt)}</small></div>
+      <small>${host===item.name?'':esc(host)}<span class="design-version">${esc(designLabel(item.id,modelFor(item.id,null),true))}</span>${analysisStamp(slug,latestRunAt(item.id)??revisionFor(item.id)?.run.analyzedAt)}</small></div>
     <div class="preview"><div class="canvas">${frame(item,true)}</div><div class="preview-cover" aria-hidden="true"></div></div>
     <div class="caption"><a href="${href}&amp;view=live">화면 보기 <span aria-hidden="true">↗</span></a>
       <a href="${href}">전후 비교</a><a href="${href}&amp;view=proof">변경 근거</a>
@@ -127,7 +127,7 @@ export function library(current:number) {
   const start=(current-1)*pageSize;
   return `<gyol-case-library id="library" role="region" aria-labelledby="library-title">
     <div class="intro"><h1 id="library-title">사례 둘러보기</h1>
-      <p>서비스별 디자인 시스템과 실제 화면을 살펴보세요. 데스크톱에서 원본 크기로 비교할 수 있습니다.</p></div>
+      <p>서비스별 원본과 시안을 비교해 보세요. ‘이전 시안’은 당시의 설계를 보존한 사례입니다. 동작을 다시 검사해도 설계 버전은 바뀌지 않습니다.</p></div>
     <div class="library-tools"><strong>서비스 ${services.length}개 <span>/</span> 화면 ${cases.length}개</strong>
       <gyol-layout-switch></gyol-layout-switch>
     </div>

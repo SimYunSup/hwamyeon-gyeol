@@ -2,8 +2,8 @@ import {cases,services,screenName,catalogUrl,frame,serviceFor} from './library.t
 
 import {decisionsFor} from './cases/decisions.ts';
 import {roleReasonsFor} from './cases/role-reasons.ts';
-import {screenModels,screenLabel,screenVersion,modelFor,modelRunAt,latestRunAt,hasAlternatives,screenQuery,screenFile,type ScreenModel as Model} from './cases/models.ts';
-import {recheckProof} from './recheck-view.ts';
+import {designLabel,screenModels,screenLabel,screenVersion,modelFor,modelRunAt,latestRunAt,hasAlternatives,screenQuery,screenFile,type ScreenModel as Model} from './cases/models.ts';
+import {recheckProof,recheckedAt} from './recheck-view.ts';
 import {proposal,proofFor} from './cases/model-reviews.ts';
 import {hasRedesign} from './cases/ux-briefs.ts';
 import {purposes} from './cases/purposes.ts';
@@ -59,7 +59,8 @@ function picker(index: number) {
 const afterUrl=(item:Example,key:Model)=>{
   const run=modelRunAt(item.id,key);
   const url=media(item,screenFile(item.id,key),run??revisionFor(serviceFor(item).screens[0].id)?.run.analyzedAt??item.analyzedAt);
-  return run?`${url}&amp;run=${Date.parse(run)}`:url;
+  const measured=run??recheckedAt(item.id,key);
+  return measured?`${url}&amp;run=${Date.parse(measured)}`:url;
 };
 function modelChoices(item:Example,current:Model,view:string){
   const {id}=item;
@@ -174,7 +175,9 @@ export function gallery(selected: string, requested: string | null, requestedMod
       <div class="case-heading">
         <p><span>${number(index + 1)} / ${number(cases.length)}</span>${esc(item.name)} · ${esc(screenName(item))}</p>
         <h1 id="case-title">${esc(title)}</h1>
-        <div class="case-credit" aria-live="polite"><span>제안 모델 <b data-model-version="${screenVersion(item.id,model)}">${screenLabel(item.id,model)}</b></span>${analysisStamp(slug,analyzedAt(item,model))}</div>
+        <div class="case-credit" aria-live="polite"><span>제안 모델 <b data-model-version="${screenVersion(item.id,model)}">${screenLabel(item.id,model)}</b></span>${analysisStamp(slug,analyzedAt(item,model))}
+          ${screenModels(item.id).map(key=>`<span class="design-version" data-review="${key}"${model===key?'':' hidden'}>${esc(designLabel(item.id,key))}</span>`).join('')}
+        </div>
       </div>
       <div class="case-notes">
         <div class="case-goal"><strong>디자인 시스템의 목적</strong>${revisionFor(item.id)?screenModels(item.id).map(key=>`<p data-review="${key}"${model===key?'':' hidden'}>${esc(revisionFor(item.id,key)?.system.purpose??purpose.goal)}</p>`).join(''):`<p>${esc(purpose.goal)}</p>`}</div>

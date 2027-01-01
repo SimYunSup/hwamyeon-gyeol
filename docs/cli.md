@@ -284,7 +284,13 @@ npm run -s gyol -- review --image out/examples/copy-before.png --image out/examp
 
 **공개 시안 재검사:** `web/`에서 빌드한 뒤 `bun run recheck`를 실행합니다. 특정 모델만 확인하려면 `bun run recheck aladin opus`처럼 서비스와 모델을 지정하세요. 일부만 실행하면 공개 검사 기록을 덮어쓰지 않습니다.
 
+새 시안을 만들 때는 **처음 생성한 파일을 고치기 전에** `bun run recheck --draft aladin opus`처럼 검사합니다. 기록된 생성물과 파일이 다르면 초안으로 받지 않습니다. 단독 표본과 두 과업을 따로 시도해 한 곳에서 막혀도 다른 화면의 결과를 남깁니다. 처음 다른 값이 나오면 조작과 기대값·관찰값을, 값을 읽지 못하면 검사 중단 사유를 `out/recheck-drafts/`에 한 번만 저장합니다. 실패 시 종료 코드는 0이 아니며 공개 기록은 바뀌지 않습니다.
+
+교정 후 `bun run bundle`과 `bun run recheck`를 실행하세요. 전체 검사를 통과해야 [공개본의 검사 결과](https://gyol.ethansup.net/#rechecks)가 갱신됩니다. 초안과 검사 기준이 같은 기록만 연결하며, 다른 기준으로 다시 검사한 결과와 비교하지 않습니다. 공개된 시안은 교정본일 수 있으므로 이를 새 초안으로 다시 기록하지 마세요.
+
 [알라딘 가격](https://gyol.ethansup.net/components/aladin#price), [따릉이 갤러리](https://gyol.ethansup.net/components/bikeseoul#imageGallery), [KAMIS 비교표](https://gyol.ethansup.net/components/kamis#comparisonTable)는 단독 표본에서 먼저 시험합니다. 같은 모델의 두 과업에서 같은 부품을 쓰고 화면마다 달라야 할 결과까지 맞아야 두 사용처의 검사 기록을 함께 표시합니다. 한 목록의 반복 행이나 다른 화면 폭은 별도 사용처로 세지 않습니다. 원래 서비스의 소스 코드나 사용자 조사 결과를 확인했다는 뜻은 아닙니다.
+
+**신청 사례와 이전 시안:** `bun run recheck naver seoulyeyak kongjak`은 세 서비스의 저장된 시안만 열어 확인합니다. 네이버에서 언론사를 넘겨도 쇼핑 선택이 유지되는지, 서울시 공공서비스예약의 기록된 날짜와 안내가 구별되는지, 포트폴리오의 두 앱에서 이미지가 따로 바뀌는지 확인합니다. 현재 예약 가능 여부를 조회하거나 실제 요청을 제출하지 않습니다. [공개 분석 기록](https://gyol.ethansup.net/#reports)에서 원본 관찰 시점과 플러그인 버전을, 시안의 **변경 근거**에서 재검사 버전과 결과를 볼 수 있습니다.
 
 [참고한 하네스와 감사의 말](roadmap.md#참고한-하네스와-감사의-말)에서 과업을 나누고 검사 기준을 정한 배경을 확인할 수 있습니다.
 

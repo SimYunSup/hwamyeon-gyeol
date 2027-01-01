@@ -2,8 +2,9 @@
   {
     "key": "fable",
     "model": "claude-fable-5-2",
-    "started": "2027-01-01T04:13:47Z",
-    "completed": "2027-01-01T04:39:35Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:26:24Z",
     "screens": [
       "books",
       "aladin"
@@ -17,15 +18,15 @@
       "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
       "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
     },
-    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
-    "generated": "c26b4524a04e5df1294b6e10ae7a38a369296a4698b2efc9f3410d4922d55621",
-    "resumed": "2027-01-01T04:38:27Z"
+    "brief": "cdf5c44b015e4490aaa994f84f118be03f7b133878620916637b141ea2269103",
+    "generated": "93aa7d8b3e883a8e5f42c11bfb01cbfd31d8e2711825f0476fde11f9fec83718"
   },
   {
     "key": "opus",
     "model": "claude-opus-5-6",
-    "started": "2027-01-01T04:13:47Z",
-    "completed": "2027-01-01T04:22:52Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:14:22Z",
     "screens": [
       "books",
       "aladin"
@@ -39,14 +40,15 @@
       "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
       "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
     },
-    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
-    "generated": "4ae8144b474bc62982299a02d17d2a26858ae99850d243c4a15c3086ce664a8e"
+    "brief": "cdf5c44b015e4490aaa994f84f118be03f7b133878620916637b141ea2269103",
+    "generated": "cb4d1714b4572c5e3a88502b973f8b96065db579eb7185213c6509c5a13f7972"
   },
   {
     "key": "astra",
     "model": "gpt-6.3-astra",
-    "started": "2027-01-01T04:13:47Z",
-    "completed": "2027-01-01T04:22:35Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:14:15Z",
     "screens": [
       "books",
       "aladin"
@@ -60,14 +62,15 @@
       "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
       "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
     },
-    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
-    "generated": "79bd217520064683e01d18989905fc5ac0d1930abfd179ed0094ce604fdc8e93"
+    "brief": "cdf5c44b015e4490aaa994f84f118be03f7b133878620916637b141ea2269103",
+    "generated": "2be0594a71fea9de04010b1ee92cc0dbc66d6c1f694f6525f8544b74e28bf287"
   },
   {
     "key": "sol",
     "model": "gpt-6.2-sol",
-    "started": "2027-01-01T04:13:47Z",
-    "completed": "2027-01-01T04:20:15Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:14:40Z",
     "screens": [
       "books",
       "aladin"
@@ -81,14 +84,15 @@
       "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
       "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
     },
-    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
-    "generated": "c87bc04eab50fd9928e66b1ab78a5fc858fce37669358091175058a3db3775dc"
+    "brief": "cdf5c44b015e4490aaa994f84f118be03f7b133878620916637b141ea2269103",
+    "generated": "ce8f599f0bd180c0d50c7f18b6756899a876e8be31ee9ba321d0e07104e36a55"
   },
   {
     "key": "neon",
     "model": "gemini-4-neon-high",
-    "started": "2027-01-01T04:13:47Z",
-    "completed": "2027-01-01T04:22:48Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:14:40Z",
     "screens": [
       "books",
       "aladin"
@@ -102,14 +106,15 @@
       "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
       "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
     },
-    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
-    "generated": "48ebc63495be73d87a41d3c49e2968965f1c59b2ac2db4627a9a7110f0f2ed61"
+    "brief": "cdf5c44b015e4490aaa994f84f118be03f7b133878620916637b141ea2269103",
+    "generated": "2650f9f99cc9b91c00be58de4a57983970a8542c233730799704f23a9ea587ca"
   },
   {
     "key": "helium",
     "model": "gemini-helium-high",
-    "started": "2027-01-01T04:13:47Z",
-    "completed": "2027-01-01T04:17:14Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:10:49Z",
     "screens": [
       "books",
       "aladin"
@@ -123,14 +128,15 @@
       "aladin-books-data.json": "176be3faa69058d5195702c69797cdd909d34097462c4a5afeef5c2063fea44b",
       "editions.json": "4318ca6e8b6d4d9629b555c4e432126a09bed5455e3dd1909253e4b63ce86759"
     },
-    "brief": "fe5c3881b1fbc77d2c8b511734364242f1c2fe55faac70b11c51b43c689552e4",
-    "generated": "a9ce394f4728c02532548cddbc3d13cd0474453fb778b16eedc7b091947e14d4"
+    "brief": "cdf5c44b015e4490aaa994f84f118be03f7b133878620916637b141ea2269103",
+    "generated": "5704bf20d6b7fc0cfdda5faeef1d882e80bbbd32295530d7be7b1ba9078ac8f1"
   },
   {
     "key": "fable",
     "model": "claude-fable-5-2",
-    "started": "2027-01-01T04:17:15Z",
-    "completed": "2027-01-01T04:42:33Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:18:47Z",
     "screens": [
       "bikepass",
       "bikeguide"
@@ -143,15 +149,15 @@
     "facts": {
       "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
     },
-    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
-    "generated": "00de5a552aeadfc31b3e651b6037d172b38acbb0edef9edd6849ddc6b1a2fdb7",
-    "resumed": "2027-01-01T04:42:24Z"
+    "brief": "8aab0cede08968c3710b0831cc813b830719c59b02e3d8c492d9caa1c3309acb",
+    "generated": "52cba96d8e5990e6ea5c014034a79e4b94e7b56deadb34b50173f6615740742d"
   },
   {
     "key": "opus",
     "model": "claude-opus-5-6",
-    "started": "2027-01-01T04:17:15Z",
-    "completed": "2027-01-01T04:25:03Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:13:26Z",
     "screens": [
       "bikepass",
       "bikeguide"
@@ -164,14 +170,15 @@
     "facts": {
       "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
     },
-    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
-    "generated": "6cc168e4efef6d4032f4194743cfba9fa3de679705f6530123a51413fe282733"
+    "brief": "8aab0cede08968c3710b0831cc813b830719c59b02e3d8c492d9caa1c3309acb",
+    "generated": "4e330b2a32f4a8348e82c13d829e0f45748e71ffb7cba81601000b9dd22e1d90"
   },
   {
     "key": "astra",
     "model": "gpt-6.3-astra",
-    "started": "2027-01-01T04:17:15Z",
-    "completed": "2027-01-01T04:28:04Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:13:51Z",
     "screens": [
       "bikepass",
       "bikeguide"
@@ -184,14 +191,15 @@
     "facts": {
       "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
     },
-    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
-    "generated": "6e5b02caef802f95d0831503ce9ada0fad2733f7bf70674515f4434c005cc30a"
+    "brief": "8aab0cede08968c3710b0831cc813b830719c59b02e3d8c492d9caa1c3309acb",
+    "generated": "b4197ead86133cee5589359b9ec6de3edb75dc84e7236b15cf644bb675f0929b"
   },
   {
     "key": "sol",
     "model": "gpt-6.2-sol",
-    "started": "2027-01-01T04:17:15Z",
-    "completed": "2027-01-01T04:24:42Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:14:58Z",
     "screens": [
       "bikepass",
       "bikeguide"
@@ -204,14 +212,16 @@
     "facts": {
       "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
     },
-    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
-    "generated": "e4ce72879663654b2070abf164c9a352c3a085dbef65bfb9364ccd212e6d9a53"
+    "brief": "8aab0cede08968c3710b0831cc813b830719c59b02e3d8c492d9caa1c3309acb",
+    "generated": "a6230ff97b607a53e1c61072e69c7072e7b539459963a2eafd6dd1084b16f0ae",
+    "correction": "초안은 화면에 직접 담긴 그림만 표시했습니다. 별도 파일로 제공하는 안내 그림도 표시하도록 고친 뒤, 장을 넘길 때마다 설명과 그림이 함께 바뀌는지 확인했습니다."
   },
   {
     "key": "neon",
     "model": "gemini-4-neon-high",
-    "started": "2027-01-01T04:17:15Z",
-    "completed": "2027-01-01T04:25:17Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:14:30Z",
     "screens": [
       "bikepass",
       "bikeguide"
@@ -224,14 +234,15 @@
     "facts": {
       "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
     },
-    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
-    "generated": "75643994cfa84bc245f7700d6d6e96b8a5e346310e51f3f8a045e4631e278440"
+    "brief": "8aab0cede08968c3710b0831cc813b830719c59b02e3d8c492d9caa1c3309acb",
+    "generated": "f6a4cf01341c1c38c97c458765f944397f8dbdd005ddae0e754ecdac70f3ddf3"
   },
   {
     "key": "helium",
     "model": "gemini-helium-high",
-    "started": "2027-01-01T04:17:15Z",
-    "completed": "2027-01-01T04:20:44Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:10:25Z",
     "screens": [
       "bikepass",
       "bikeguide"
@@ -244,14 +255,15 @@
     "facts": {
       "bikeseoul-data.json": "d75f55e7cd8ed6ecfdf125a0d42d77fbd41161eef31860c684e447b23c9917fa"
     },
-    "brief": "d4a886316a216baa1e92ed0c6dcc784f63961a68b7da16e644152254a015d521",
-    "generated": "8ef50a33b95d023d226fdeb83cbf7d39013ee82405b21478a16a898cccbc372d"
+    "brief": "8aab0cede08968c3710b0831cc813b830719c59b02e3d8c492d9caa1c3309acb",
+    "generated": "e1ddd381042f71b8ffd278268c48cd16697f0e8f186790bcd2a556b5942510a6"
   },
   {
     "key": "fable",
     "model": "claude-fable-5-2",
-    "started": "2027-01-01T04:18:18Z",
-    "completed": "2027-01-01T04:43:44Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:22:37Z",
     "screens": [
       "kamisprice",
       "kamisitem"
@@ -264,15 +276,15 @@
     "facts": {
       "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
     },
-    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
-    "generated": "b205dc68d0f500248c2cc7e87d365e3f8ce906fd444faf3ca790e178c281dda7",
-    "resumed": "2027-01-01T04:42:39Z"
+    "brief": "fb15ad6c57704ccb6a0f14ed7b1130e99e4d6437128a6d8b833da2821708efcd",
+    "generated": "12a550998880f650b7794cfe93daf3551f4b4af7dd56ebb53b7ed09ec5d92ca6"
   },
   {
     "key": "opus",
     "model": "claude-opus-5-6",
-    "started": "2027-01-01T04:18:18Z",
-    "completed": "2027-01-01T04:28:38Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:15:34Z",
     "screens": [
       "kamisprice",
       "kamisitem"
@@ -285,14 +297,15 @@
     "facts": {
       "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
     },
-    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
-    "generated": "934eae5072943e4ea3f653781a17666ef8d7f06c0ec0e721496fdc3e9224789e"
+    "brief": "fb15ad6c57704ccb6a0f14ed7b1130e99e4d6437128a6d8b833da2821708efcd",
+    "generated": "d2d2b97782f494c935d67ea54ebc327d124d4b2f2d2798a3c3cd9625ba8be088"
   },
   {
     "key": "astra",
     "model": "gpt-6.3-astra",
-    "started": "2027-01-01T04:18:18Z",
-    "completed": "2027-01-01T04:29:34Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:16:47Z",
     "screens": [
       "kamisprice",
       "kamisitem"
@@ -305,14 +318,15 @@
     "facts": {
       "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
     },
-    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
-    "generated": "e2b842db22180922105de8941d9570239bbb0e277f38db498fb5622a0cd4c2de"
+    "brief": "fb15ad6c57704ccb6a0f14ed7b1130e99e4d6437128a6d8b833da2821708efcd",
+    "generated": "634314a41616fda40b6c832b31c146ed5714d7f1fdddd8d9b33eb8817e9433bb"
   },
   {
     "key": "sol",
     "model": "gpt-6.2-sol",
-    "started": "2027-01-01T04:18:18Z",
-    "completed": "2027-01-01T04:26:33Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:15:21Z",
     "screens": [
       "kamisprice",
       "kamisitem"
@@ -325,14 +339,15 @@
     "facts": {
       "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
     },
-    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
-    "generated": "1f30cc132c353bd2ca89b53a45255e321100cda1eb55685870973ebfe0e85d6e"
+    "brief": "fb15ad6c57704ccb6a0f14ed7b1130e99e4d6437128a6d8b833da2821708efcd",
+    "generated": "03f86816873bb757826ebd051bf871f76ff7057bf789b3f93d2157b716bef2a1"
   },
   {
     "key": "neon",
     "model": "gemini-4-neon-high",
-    "started": "2027-01-01T04:18:18Z",
-    "completed": "2027-01-01T04:27:08Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:15:31Z",
     "screens": [
       "kamisprice",
       "kamisitem"
@@ -345,14 +360,15 @@
     "facts": {
       "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
     },
-    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
-    "generated": "139901f9dc49fd8fc78bdb0f28516d2106e8ea7fc3252357e70dd1174262b83e"
+    "brief": "fb15ad6c57704ccb6a0f14ed7b1130e99e4d6437128a6d8b833da2821708efcd",
+    "generated": "860051947bc780b620e227b7a95d8afee137ffeb54d5402b8a46308502bed807"
   },
   {
     "key": "helium",
     "model": "gemini-helium-high",
-    "started": "2027-01-01T04:18:18Z",
-    "completed": "2027-01-01T04:22:00Z",
+    "pluginVersion": "2.23.1",
+    "started": "2027-01-01T05:07:30Z",
+    "completed": "2027-01-01T05:11:08Z",
     "screens": [
       "kamisprice",
       "kamisitem"
@@ -365,7 +381,7 @@
     "facts": {
       "kamis-data.json": "d56d2e6f34d1d83aae43d63adc15409f3abd4ee91dd2ee13744faac34177d5b2"
     },
-    "brief": "0d6e470891e38edd50d9ce72a145eab0d829fe180c82db58eca96cf36887bbfd",
-    "generated": "7b0b0e585bf6321a932ecfa0e6defe154ce2142375add5839007aab05ba05052"
+    "brief": "fb15ad6c57704ccb6a0f14ed7b1130e99e4d6437128a6d8b833da2821708efcd",
+    "generated": "959dab2099fe7606d18deb54dad77b14640708ae47e0e0620e219646b7e7e99e"
   }
 ]

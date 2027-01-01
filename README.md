@@ -1,4 +1,4 @@
-[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270101-fresh)](https://gyol.ethansup.net/)
+[![화면결 · 디자인 시스템 하네스 — 알라딘 전자책 상세와 서울자전거 따릉이 안전 수칙](https://gyol.ethansup.net/og/home.jpg?v=20270101-replay)](https://gyol.ethansup.net/)
 
 # 화면결 · Gyol
 
@@ -41,6 +41,10 @@ Fable 5.2, Opus 5.6, Astra 6.3, Sol 6.2, Neon, Helium이 서비스마다 같은 
 | [알라딘 · 도서 목록과 전자책 상세](https://gyol.ethansup.net/components/aladin#price) | 정가와 판매가를 대조하는 가격 표시 | 90일 대여료는 구매가의 할인이 아닙니다. 카드 혜택가도 주문 금액에서 빼지 않습니다. |
 | [따릉이 · 추가요금 결제와 안전 수칙](https://gyol.ethansup.net/components/bikeseoul#imageGallery) | 그림·설명·현재 순서를 함께 바꾸는 갤러리 | 안전 수칙은 마지막에서 처음으로 돌아가지만 결제 절차는 마지막에서 멈춥니다. |
 | [KAMIS · 주간 가격과 유통비용](https://gyol.ethansup.net/components/kamis#comparisonTable) | 행과 열의 기준을 유지하는 비교표 | 지역 변경은 즉시 적용합니다. 품목을 바꾸면 검색을 누르기 전까지 직전 조사 결과를 유지합니다. |
+
+**첫 시도와 공개본을 구분합니다.** [도서 네 권을 모두 고른 뒤 『싯다르타』만 해제](https://gyol.ethansup.net/?case=books&view=proof)하면 3권에 58,950원입니다. 같은 자리에서 Space를 다시 누르면 4권에 66,150원으로 돌아와야 합니다. 금액이 달랐던 경우와 조작을 끝내지 못한 경우를 구분하고, 같은 순서로 다시 검사합니다.
+
+**‘이전 시안’은 당시 설계를 그대로 둔 사례입니다.** 설계할 때 사용한 플러그인 버전과 나중에 동작을 재검사한 버전을 따로 표시합니다. 설계 버전은 기록이 있을 때만 표시합니다. [신청한 사이트의 최근 분석](https://gyol.ethansup.net/#reports)은 원본에서 관찰한 결과이며, 시안을 새로 만들었다는 뜻은 아닙니다.
 
 [모델별 시안](https://gyol.ethansup.net/#designs) · [조작과 검사 결과](https://gyol.ethansup.net/#rechecks) · [참고한 하네스와 감사의 말](docs/roadmap.md#참고한-하네스와-감사의-말)
 

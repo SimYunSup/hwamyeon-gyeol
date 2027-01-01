@@ -94,6 +94,9 @@ gyol-workflow:not(:defined):has(#harness-aladin:target) #harness-flow {display:n
 .model-jump {display:flex;flex-wrap:wrap;gap:12px 28px;margin:18px 0;font-weight:650}
 .model-jump a:hover,.recheck-studies a:hover {color:var(--gyol-page-accent);text-underline-offset:4px}
 #rechecks>p,.study-method {color:var(--gyol-muted);font-size:17px;line-height:1.65;margin-top:18px}
+.draft-summary {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 22px;padding:18px 0;margin-top:18px;border-block:1px solid var(--gyol-line);font-size:17px;line-height:1.5;font-variant-numeric:tabular-nums}
+.draft-summary a {color:var(--gyol-page-accent);font-weight:650}
+.draft-summary p {width:100%;font-size:15px;color:var(--gyol-muted)}
 .recheck-studies {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:36px;gap:clamp(18px,3vw,48px);line-height:1.6}
 .recheck-studies article {display:flex;flex-direction:column;gap:8px}
 .recheck-studies .checked-part {margin-top:auto;align-self:flex-start;font-size:15px;color:var(--gyol-page-accent)}

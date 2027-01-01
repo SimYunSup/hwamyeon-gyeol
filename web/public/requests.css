@@ -15,18 +15,19 @@
 #reports .request-empty { background: var(--gyol-wash); text-align: center; padding: 28px 12px; }
 .published-study { border-block-start: 1px solid var(--gyol-line); }
 .published-study:last-child { border-block-end: 1px solid var(--gyol-line); }
-a.published-study, .published-study > header {
+.published-study > header {
   display: grid;
   grid-template-columns: 1fr auto auto auto;
   align-items: center;
   gap: clamp(12px, 3vw, 40px);
   padding: 20px 8px;
 }
-.published-study > header {grid-template-columns:1fr auto auto}
 .published-study strong { font-size: 19px; }
-a.published-study {font-weight:600}
-a.published-study:hover {background:var(--gyol-wash);text-decoration:none}
-a.published-study:hover span:last-child {text-decoration:underline;text-underline-offset:4px}
+.published-study small {display:block;color:var(--gyol-muted);font-size:14px}
+.published-study details {padding:0 8px 16px}
+.published-study summary {cursor:pointer;width:fit-content}
+.published-study summary,.published-study header a {font-weight:650;color:var(--gyol-page-accent)}
+.published-study header a:hover {text-decoration:underline;text-underline-offset:4px}
 .published-study time, .study > p { color: var(--gyol-muted); font-size: 14px; }
 .study-palette, .study-color { display: flex; align-items: center; gap: 4px; }
 .study-palette svg, .study-color svg {
@@ -97,9 +98,9 @@ dialog#request { width: min(580px, 94vw); }
 .request-entry .request-actions:not(:empty) { margin-top: 14px; }
 #owner-pages { justify-content: center; padding-top: 20px; gap: 18px; }
 @media (max-width: 640px) {
-  a.published-study,.published-study > header { grid-template-columns:1fr auto; padding-inline:0 }
-  a.published-study {font-size:14px;grid-template-columns:1fr auto}
-  a.published-study time {grid-row:2}
+  .published-study > header {grid-template-columns:minmax(0,1fr) auto; padding-inline:0;gap:10px}
+  .published-study details {padding-inline:0}
+  .published-study header a {font-size:14px;grid-column:1/-1}
   .study-palette { display: none; }
   .published-study strong { font-size: 16px; }
   .study th, .study td { padding-inline: 2px; }

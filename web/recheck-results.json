@@ -1,5 +1,6 @@
 {
-  "checkedAt": "2027-01-01T04:57:29.491Z",
+  "pluginVersion": "2.23.1",
+  "checkedAt": "2027-01-01T05:50:22.030Z",
   "records": [
     {
       "id": "books",
@@ -38,6 +39,14 @@
           "result": "4권 · 66,150원 · 전체선택 모두"
         },
         {
+          "action": "전체선택에서 싯다르타만 해제",
+          "result": "3권 · 58,950원 · 전체선택 일부"
+        },
+        {
+          "action": "같은 자리에서 Space로 다시 선택",
+          "result": "4권 · 66,150원 · 전체선택 모두"
+        },
+        {
           "action": "전체 해제",
           "result": "0권 · 0원 · 전체선택 해제"
         }
@@ -57,7 +66,7 @@
         1680,
         390
       ],
-      "summary": "대여와 구매를 바꾸면 금액과 주문 문구가 함께 바뀝니다. 세트에서는 단권의 90일 대여 조건이 사라집니다.",
+      "summary": "세트 대여에서 단권 구매로 돌아오면 장바구니의 책과 금액도 바뀝니다. 안내를 닫으면 누른 버튼으로 돌아옵니다.",
       "steps": [
         {
           "action": "90일 대여 선택",
@@ -80,8 +89,16 @@
           "result": "상품금액 19,600원 · 바로대여"
         },
         {
+          "action": "세트 대여를 장바구니에서 확인",
+          "result": "버지니아 울프 산문선 · 대여 19,600원 · Esc로 버튼 복귀"
+        },
+        {
           "action": "단권으로 돌아와 구매 선택",
           "result": "상품금액 18,000원 · 바로구매"
+        },
+        {
+          "action": "단권 구매를 장바구니에서 다시 확인",
+          "result": "듄 · 구매 18,000원 · Esc로 버튼 복귀"
         }
       ]
     },
@@ -99,7 +116,7 @@
         1440,
         390
       ],
-      "summary": "요금표를 바꾸면 초점과 요금이 함께 이동합니다. 추가요금 납부 안내는 마지막 장에서 멈춥니다.",
+      "summary": "추가요금 안내는 끝에서 멈춥니다. 앱 안내를 따로 넘기거나 다른 주제를 보고 돌아와도 읽던 장을 유지합니다.",
       "steps": [
         {
           "action": "정기권 30일권 · 2시간권",
@@ -116,6 +133,18 @@
         {
           "action": "추가요금 안내의 마지막 장까지 이동",
           "result": "5/5 · 다음 이동 비활성화"
+        },
+        {
+          "action": "결제 안내 4장에 머물며 앱 안내 넘기기",
+          "result": "앱 안내 2/7 · 회원가입 후 로그인"
+        },
+        {
+          "action": "앱 안내 닫기",
+          "result": "결제 안내 4/5 유지 · 비회원 추가요금"
+        },
+        {
+          "action": "이용권을 보고 결제 안내로 복귀",
+          "result": "결제 안내 4/5 복귀 · 그림 일치"
         }
       ]
     },
@@ -150,6 +179,22 @@
         {
           "action": "마지막에서 다음 수칙으로 이동",
           "result": "1/10 · 출발 전 점검 · 그림 일치"
+        },
+        {
+          "action": "다시 Space로 계속 읽기",
+          "result": "2/10 · 자전거 이용시 안전모 착용 · 그림 일치"
+        },
+        {
+          "action": "첫 수칙으로 한 장 뒤로",
+          "result": "1/10 · 출발 전 점검 · 그림 일치"
+        },
+        {
+          "action": "같은 자리에서 Enter로 이전 수칙 열기",
+          "result": "10/10 · 반납 메시지 및 개인소지품 확인 · 그림 일치"
+        },
+        {
+          "action": "다음으로 출발 전 점검 복귀",
+          "result": "1/10 · 출발 전 점검 · 그림 일치"
         }
       ]
     },
@@ -167,7 +212,7 @@
         1440,
         390
       ],
-      "summary": "지역이나 발행호를 바꾸면 그 조건의 가격으로 바뀌고 처음 조건으로 돌아오면 원래 금액이 복구됩니다.",
+      "summary": "지역과 발행호를 어느 순서로 바꿔도 소매가격 30행이 해당 조건과 일치하고 이전 지역의 행은 남지 않습니다.",
       "steps": [
         {
           "action": "처음 열기",
@@ -188,6 +233,22 @@
         {
           "action": "이번 호로 복귀",
           "result": "772호 전국 · 딸기 설향 500g · 14,752원 → 11,929원"
+        },
+        {
+          "action": "발행호부터 변경",
+          "result": "771호 전국 · 딸기 설향 500g · 16,190원 → 14,752원"
+        },
+        {
+          "action": "호남 선택",
+          "result": "771호 호남 · 딸기 설향 500g · 16,069원 → 14,920원"
+        },
+        {
+          "action": "지역을 유지하고 이번 호 선택",
+          "result": "772호 호남 · 딸기 설향 500g · 14,920원 → 11,361원"
+        },
+        {
+          "action": "전국 가격으로 복귀",
+          "result": "772호 전국 · 딸기 설향 500g · 14,752원 → 11,929원"
         }
       ]
     },
@@ -205,7 +266,7 @@
         1440,
         390
       ],
-      "summary": "품목을 고른 것만으로는 표가 바뀌지 않습니다. 저장사과를 검색하면 사과의 2024년 행이 사라지고 2012년이 마지막입니다.",
+      "summary": "방울토마토를 골라도 검색 전에는 토마토 4개 연도가 저장됩니다. 검색하면 표와 저장 파일이 함께 방울토마토 27개 연도로 바뀝니다.",
       "steps": [
         {
           "action": "처음 열기",
@@ -226,6 +287,30 @@
         {
           "action": "저장사과 검색",
           "result": "저장사과 · 마지막 조사 2012년 · 비용별 계 56.5%, 단계별 계 56.5%"
+        },
+        {
+          "action": "토마토 선택, 검색 전",
+          "result": "저장사과 · 마지막 조사 2012년 · 비용별 계 56.5%, 단계별 계 56.5%"
+        },
+        {
+          "action": "토마토 검색",
+          "result": "토마토 · 마지막 조사 2001년 · 비용별 계 41.9%, 단계별 계 41.9%"
+        },
+        {
+          "action": "방울토마토 선택, 검색 전",
+          "result": "토마토 · 마지막 조사 2001년 · 비용별 계 41.9%, 단계별 계 41.9%"
+        },
+        {
+          "action": "검색 전에 파일 저장",
+          "result": "토마토 · CSV 4행 · 연도와 비용 8개 열 일치"
+        },
+        {
+          "action": "방울토마토 검색",
+          "result": "방울토마토 · 마지막 조사 2024년 · 비용별 계 59.6%, 단계별 계 59.6%"
+        },
+        {
+          "action": "검색을 마치고 파일 저장",
+          "result": "방울토마토 · CSV 27행 · 연도와 비용 8개 열 일치"
         },
         {
           "action": "쌀로 복귀",
@@ -286,6 +371,571 @@
           "result": "rgb(51, 102, 153) · 처음 색으로 복귀"
         }
       ]
+    },
+    {
+      "id": "naverwidgets",
+      "models": [
+        "astra"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "언론사 목록을 넘겨도 쇼핑라이브와 위젯 내용은 유지되고, 되돌리면 처음 목록이 복원됩니다.",
+      "steps": [
+        {
+          "action": "언론사 다음 페이지를 Enter로 넘김",
+          "result": "첫 언론사 원본 링크가 달라졌고 쇼핑라이브 대표 링크·선택 방송과 위젯 재생 목적지는 그대로입니다."
+        },
+        {
+          "action": "언론사 이전 페이지를 누름",
+          "result": "처음 언론사의 원본 링크가 복원됩니다."
+        },
+        {
+          "action": "리스트형을 고르고 썸네일형 복귀",
+          "result": "언론사 이름만 보였다가 로고가 복원되며 선택 버튼에 초점이 놓입니다."
+        },
+        {
+          "action": "위젯 두 번째 페이지를 열고 다시 돌아옴",
+          "result": "영어사전 원본 목적지를 읽고 캘린더 페이지가 복원됩니다."
+        }
+      ]
+    },
+    {
+      "id": "naverwidgets",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "언론사 목록을 넘겨도 쇼핑라이브와 위젯 내용은 유지되고, 되돌리면 처음 목록이 복원됩니다.",
+      "steps": [
+        {
+          "action": "언론사 다음 페이지를 Enter로 넘김",
+          "result": "첫 언론사 원본 링크가 달라졌고 쇼핑라이브 대표 링크·선택 방송과 위젯 재생 목적지는 그대로입니다."
+        },
+        {
+          "action": "언론사 이전 페이지를 누름",
+          "result": "처음 언론사의 원본 링크가 복원됩니다."
+        },
+        {
+          "action": "리스트형을 고르고 오른쪽 방향키로 썸네일형 복귀",
+          "result": "언론사 이름만 보였다가 로고가 복원되며 선택 방식에 키보드 초점이 놓입니다."
+        },
+        {
+          "action": "위젯 두 번째 페이지를 열고 다시 돌아옴",
+          "result": "영어사전 원본 목적지를 읽고 캘린더 페이지가 복원됩니다."
+        }
+      ]
+    },
+    {
+      "id": "naverservices",
+      "models": [
+        "astra"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "가나다순과 주제별의 사전은 같은 원본으로 향하며, 분류를 되돌리면 목록과 선택 상태가 복원됩니다.",
+      "steps": [
+        {
+          "action": "가나다순에서 주제별로 변경",
+          "result": "사전은 두 보기에서 같은 https://dict.naver.com/으로 연결되고, 국어사전은 별도 목적지입니다."
+        },
+        {
+          "action": "가나다순을 다시 선택",
+          "result": "ㅅ 묶음의 사전과 가나다순 선택 상태가 복원됩니다."
+        }
+      ]
+    },
+    {
+      "id": "naverservices",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "가나다순과 주제별의 사전은 같은 원본으로 향하며, 분류를 되돌리면 목록과 선택 상태가 복원됩니다.",
+      "steps": [
+        {
+          "action": "가나다순에서 주제별로 변경",
+          "result": "사전은 두 보기에서 같은 https://dict.naver.com/으로 연결되고, 국어사전은 별도 목적지입니다."
+        },
+        {
+          "action": "왼쪽 방향키로 가나다순 복귀",
+          "result": "ㅅ 묶음의 사전과 가나다순 선택 상태가 복원됩니다."
+        },
+        {
+          "action": "서비스 더보기에서 사진과 사전을 검색한 뒤 Escape",
+          "result": "사진은 결과가 없고 사전은 같은 원본 주소입니다. 방향키로 결과에 초점을 옮기고 닫으면 더보기 버튼에 초점이 복원됩니다."
+        }
+      ]
+    },
+    {
+      "id": "naverfonts",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "세 글꼴 계열의 서로 다른 ZIP 배포처와 사용 조건, 펼쳐지는 하위 목적지를 확인했습니다.",
+      "steps": [
+        {
+          "action": "글꼴 카드와 저작권 안내를 읽음",
+          "result": "서로 다른 세 ZIP 목적지, 여덟 안내 문단과 라이선스 원문 링크를 확인한 정적 관찰입니다. 파일은 받지 않았습니다."
+        },
+        {
+          "action": "상단 하위 메뉴를 열고 닫음",
+          "result": "하위 목적지가 나타났다가 접히며 외부 링크는 열지 않았습니다."
+        }
+      ]
+    },
+    {
+      "id": "naverhelp",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "도움말 주제·서비스 바로가기·검색·문의는 각각 구분되며 공개 답변은 펼쳤다가 복원됩니다.",
+      "steps": [
+        {
+          "action": "첫 공개 도움말을 펼쳐 읽고 접음",
+          "result": "질문에 붙은 답변과 별도의 원문 도움말 목적지가 나타났다가 닫힙니다."
+        },
+        {
+          "action": "다른 도움말 주제를 선택하고 복귀",
+          "result": "질문이 바뀌고 첫 주제를 다시 고르면 원래 질문이 복원됩니다."
+        },
+        {
+          "action": "서비스 바로가기를 펼쳤다가 접음",
+          "result": "서로 다른 서비스 목적지가 추가되고 처음 18개 링크로 복원됩니다. 검색 경로와 세 문의 수단은 별도로 표시됩니다."
+        }
+      ]
+    },
+    {
+      "id": "naveraccess",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "접근성 기능 설명과 두 배너의 수동 이동·복원, 지원 카드의 실제 이동 경로를 확인했습니다.",
+      "steps": [
+        {
+          "action": "소개 배너 다음과 이전을 누름",
+          "result": "제목과 페이지 번호가 바뀌고 처음 제목으로 복원됩니다."
+        },
+        {
+          "action": "검색 기능 설명을 접고 다시 엶",
+          "result": "같은 기능 설명이 복원됩니다."
+        },
+        {
+          "action": "맞춤 기능을 넘기고 돌아옴",
+          "result": "기능 제목이 바뀌었다가 복원됩니다."
+        },
+        {
+          "action": "지원 카드의 목적지를 확인함",
+          "result": "세 지원 카드 중 접근성 고객센터만 이동 링크인 정적 관찰입니다. 링크를 열지 않았습니다."
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyaklist",
+      "models": [
+        "astra"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "보관된 코트 목록의 두 이용 연도와 접수 기간을 구별하고, 검색·정렬·날짜·상태 필터 및 초기화의 화면 변화를 확인했습니다. 현행 예약 가능 여부는 확인하지 않았습니다.",
+      "steps": [
+        {
+          "action": "처음 표시된 목록 관찰",
+          "result": "12건 중 같은 평일 2번 코트의 2026·2027 이용 기간과 접수 기간, 각 상세 주소를 구별함"
+        },
+        {
+          "action": "방향키 아닌 Enter로 2쪽 선택",
+          "result": "주말·공휴일 1번 코트에 Reservation deadline 표시, 현재 쪽은 2쪽"
+        },
+        {
+          "action": "정렬과 목록 배치 전환",
+          "result": "장소명 정렬에 Jaunary weekdays 항목이 나타나고 접수 기간 정렬·List로 되돌려도 같은 코트가 남음"
+        },
+        {
+          "action": "키워드 입력 후 Enter",
+          "result": "Court2(weekdays) 두 해만 남고 기간·상세 주소도 유지됨"
+        },
+        {
+          "action": "이용일 경계 검색",
+          "result": "2027.01.04~06 기간과 겹치는 2027년 코트만 1건 표시"
+        },
+        {
+          "action": "접수 상태 필터 반전",
+          "result": "같은 날짜 경계에서 Open 1건 → Reservation Closed 0건; 상태를 이용 가능 날짜와 혼동하지 않음"
+        },
+        {
+          "action": "조건 초기화 후 복귀",
+          "result": "전체 12건과 같은 코트의 두 이용 연도·접수 기간을 다시 표시"
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyaklist",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "보관된 코트 목록의 두 이용 연도와 접수 기간을 구별하고, 검색·정렬·날짜·상태 필터 및 초기화의 화면 변화를 확인했습니다. 현행 예약 가능 여부는 확인하지 않았습니다.",
+      "steps": [
+        {
+          "action": "처음 표시된 목록 관찰",
+          "result": "12건 중 같은 평일 2번 코트의 2026·2027 이용 기간과 접수 기간, 각 상세 주소를 구별함"
+        },
+        {
+          "action": "방향키 아닌 Enter로 2쪽 선택",
+          "result": "주말·공휴일 1번 코트에 Reservation deadline 표시, 현재 쪽은 2쪽"
+        },
+        {
+          "action": "정렬과 목록 배치 전환",
+          "result": "장소명 정렬에 Jaunary weekdays 항목이 나타나고 접수 기간 정렬·List로 되돌려도 같은 코트가 남음"
+        },
+        {
+          "action": "키워드 입력 후 Enter",
+          "result": "Court2(weekdays) 두 해만 남고 기간·상세 주소도 유지됨"
+        },
+        {
+          "action": "이용일 경계와 역전 검사",
+          "result": "존재하지 않는 2월 30일과 끝일 역전을 막고 2027.01.04~06에는 2027년 코트 1건만 표시"
+        },
+        {
+          "action": "접수 상태 필터 반전",
+          "result": "같은 날짜 경계에서 Open 1건 → Reservation Closed 0건; 상태를 이용 가능 날짜와 혼동하지 않음"
+        },
+        {
+          "action": "조건 초기화 후 복귀",
+          "result": "전체 12건과 같은 코트의 두 이용 연도·접수 기간을 다시 표시"
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyakdetail",
+      "models": [
+        "astra"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "2026년 12월 관찰본의 2027년 1월 달력에서 4일과 6일의 표시 차이를 확인했습니다. 실시간 잔여석이나 예약 성공을 뜻하지 않습니다.",
+      "steps": [
+        {
+          "action": "보관된 상세 일정 관찰",
+          "result": "2027년 1월 4일은 7/9·예약 가능 표시, 6일은 9/9·가능 표시 없음; 가능 표시는 총 6일"
+        },
+        {
+          "action": "달력 링크 관찰(이동하지 않음)",
+          "result": "4일·6일과 다음 달 링크는 서울시 원본 앵커이며 미리보기에서 다음 달 자료를 생성하지 않음"
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyakdetail",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "2026년 12월 관찰본의 2027년 1월 달력에서 4일과 6일의 표시 차이를 확인했습니다. 실시간 잔여석이나 예약 성공을 뜻하지 않습니다.",
+      "steps": [
+        {
+          "action": "보관된 상세 일정 관찰",
+          "result": "2027년 1월 4일은 7/9·예약 가능 표시, 6일은 9/9·가능 표시 없음; 가능 표시는 총 6일"
+        },
+        {
+          "action": "Space로 4일 선택 후 6일 선택",
+          "result": "선택 강조와 7/9·9/9 안내 및 날짜별 원본 앵커가 함께 바뀜"
+        },
+        {
+          "action": "Enter로 2월 이동 후 1월 복귀",
+          "result": "2월은 자료 없음으로 표시되고 1월 표로 돌아오며 이전 날짜 선택은 해제됨"
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyakfaq",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "2026.12.17 공개 영문 FAQ 보관본의 제목·내용 검색과 서로 다른 결제·변경·취소 답변을 확인했습니다. 현행 규정은 아닙니다.",
+      "steps": [
+        {
+          "action": "FAQ 제목 검색 후 답변 펼침",
+          "result": "결제 버튼 문항 1건과 팝업 차단 점검 안내를 보관 답변에서 확인"
+        },
+        {
+          "action": "제목 범위에서 내용 범위로 변경",
+          "result": "free services는 제목 0건, 답변 내용 1건이며 무료 서비스 변경 조건을 표시; 답변을 다시 접음"
+        },
+        {
+          "action": "결제 대기와 취소 문항 검색",
+          "result": "창을 닫은 뒤 결제 대기 안내와 예약 취소 안내를 각각 펼침; 외부 도움 링크 주소만 확인"
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyakquick",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "2021년 설명서 5쪽의 분류·지역 우선 흐름을 전환하고 문서 예시 일정과 현재 목록 링크를 구별했습니다.",
+      "steps": [
+        {
+          "action": "빠른 예약 시작 방식 전환",
+          "result": "지역 우선은 성동구 선택 뒤 2021년 예시 세 항목을 보이고, 분류 우선으로 돌아가도 2021 예시임을 유지"
+        },
+        {
+          "action": "설명서 5쪽과 현재 목록 링크 관찰",
+          "result": "문서 6단계와 원본 목록 주소를 표시하지만 예약 단계나 실시간 일정은 진행하지 않음"
+        }
+      ]
+    },
+    {
+      "id": "seoulyeyakintegrated",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "2021년 설명서 6쪽의 서비스 3건·공지 0건과 보관 예시 검색만 확인했습니다. 실시간 검색 결과는 아닙니다.",
+      "steps": [
+        {
+          "action": "검색 결과 탭 키보드 전환",
+          "result": "설명서의 서비스 3건과 공지 0건을 End·Home으로 구별하고 서비스 결과 3건으로 복귀"
+        },
+        {
+          "action": "보관 예시 검색·복귀",
+          "result": "없는 키워드 0건 뒤 Volleyball court 3건으로 복귀; 결과는 2021년 예시이고 현재 목록은 링크만 확인"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "models": [
+        "astra"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "두 앱 화면이 독립적으로 전환·복귀하며, 다섯 프로젝트의 역할과 저장소 링크가 서로 맞습니다.",
+      "steps": [
+        {
+          "action": "Koreatech Board 다음 이미지 클릭",
+          "result": "홈 1 / 3 → 공지 목록 2 / 3; 표시 이미지도 변경"
+        },
+        {
+          "action": "Koreatech Board 다음 이미지 다시 클릭",
+          "result": "공지 상세 3 / 3; 세 이미지가 각각 다름"
+        },
+        {
+          "action": "Koreatech Board 이전 이미지 두 번 클릭",
+          "result": "홈 1 / 3 및 처음 이미지로 복귀"
+        },
+        {
+          "action": "KOIN 다음 이미지 클릭 후 Koreatech Board 확인",
+          "result": "KOIN은 전체 서비스 2 / 3, Koreatech Board는 홈 1 / 3 유지"
+        },
+        {
+          "action": "KOIN 다음 이미지 다시 클릭",
+          "result": "학교 게시판 3 / 3; Koreatech Board는 홈 유지"
+        },
+        {
+          "action": "KOIN 이전 이미지 두 번 클릭",
+          "result": "전체 서비스 경유 후 홈 1 / 3 및 처음 이미지로 복귀"
+        },
+        {
+          "action": "정적 관찰: 프로젝트 5건의 역할·저장소 연결",
+          "result": "KOIN, Koreatech Board, Local Balance Trip, LineageOS for EF65S, gobuild의 역할과 각 GitHub 주소 확인"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "두 앱 화면이 독립적으로 전환·복귀하며, 다섯 프로젝트의 역할과 저장소 링크가 서로 맞습니다.",
+      "steps": [
+        {
+          "action": "Koreatech Board 다음 이미지 클릭",
+          "result": "홈 1 / 3 → 공지 목록 2 / 3; 표시 이미지도 변경"
+        },
+        {
+          "action": "Koreatech Board 다음 이미지 다시 클릭",
+          "result": "공지 상세 3 / 3; 세 이미지가 각각 다름"
+        },
+        {
+          "action": "Koreatech Board 이전 이미지 두 번 클릭",
+          "result": "홈 1 / 3 및 처음 이미지로 복귀"
+        },
+        {
+          "action": "KOIN 다음 이미지 클릭 후 Koreatech Board 확인",
+          "result": "KOIN은 전체 서비스 2 / 3, Koreatech Board는 홈 1 / 3 유지"
+        },
+        {
+          "action": "KOIN 다음 이미지 다시 클릭",
+          "result": "학교 게시판 3 / 3; Koreatech Board는 홈 유지"
+        },
+        {
+          "action": "KOIN 이전 이미지 두 번 클릭",
+          "result": "전체 서비스 경유 후 홈 1 / 3 및 처음 이미지로 복귀"
+        },
+        {
+          "action": "정적 관찰: 프로젝트 5건의 역할·저장소 연결",
+          "result": "KOIN, Koreatech Board, Local Balance Trip, LineageOS for EF65S, gobuild의 역할과 각 GitHub 주소 확인"
+        }
+      ]
+    },
+    {
+      "id": "portfolio",
+      "models": [
+        "astra"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "활동 이력 여섯 건과 저장소별 기여 다섯 건의 화면 표시 및 실제 목적지 주소가 일치합니다.",
+      "steps": [
+        {
+          "action": "정적 관찰: 활동 이력",
+          "result": "여섯 역할·소속을 대조하고 BCSD Lab 활동 네 건의 소속 링크 확인"
+        },
+        {
+          "action": "정적 관찰: 오픈소스 기여",
+          "result": "Tailscale Android #719, Tempus #887·#817·#97, NEIS API #12의 설명·저장소·변경 요청 주소 확인"
+        }
+      ]
+    },
+    {
+      "id": "portfolio",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "활동 이력 여섯 건과 저장소별 기여 다섯 건의 화면 표시 및 실제 목적지 주소가 일치합니다.",
+      "steps": [
+        {
+          "action": "정적 관찰: 활동 이력",
+          "result": "여섯 역할·소속을 대조하고 BCSD Lab 활동 네 건의 소속 링크 확인"
+        },
+        {
+          "action": "정적 관찰: 오픈소스 기여",
+          "result": "Tailscale Android #719, Tempus #887·#817·#97, NEIS API #12의 설명·저장소·변경 요청 주소 확인"
+        }
+      ]
+    },
+    {
+      "id": "kongjakskills",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "기술 15개는 선택지가 아닌 읽기 전용이며 프로젝트·블로그로 이어지는 링크를 표시합니다.",
+      "steps": [
+        {
+          "action": "정적 관찰: 읽기 전용 기술과 작업 연결",
+          "result": "Kotlin부터 Git까지 기술 15개 원문 순서, 프로젝트와 블로그 목적지 확인"
+        }
+      ]
+    },
+    {
+      "id": "kongjakwriting",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "첫 페이지의 분류·글·페이지 목적지가 유지되고 검색창을 열었다 닫아도 글 주소가 유지됩니다.",
+      "steps": [
+        {
+          "action": "정적 관찰: 분류·글·페이지",
+          "result": "분류 7개, 글 8개 중 첫 두 제목·날짜·분류·원문 주소, 현재 1페이지와 다음 2페이지 링크 확인"
+        },
+        {
+          "action": "검색 열기 클릭",
+          "result": "검색 입력창 표시·초점 이동, 열림 상태 표시"
+        },
+        {
+          "action": "검색 닫기 클릭",
+          "result": "검색 입력창 숨김, 닫힘 상태로 복귀"
+        }
+      ]
+    },
+    {
+      "id": "kongjakarticle",
+      "models": [
+        "sol"
+      ],
+      "widths": [
+        1440,
+        390
+      ],
+      "summary": "R8 글의 코드·적용 전후 비교표와 관련 목적지를 읽고 검색창 전환 후에도 결과 수치가 유지됩니다.",
+      "steps": [
+        {
+          "action": "정적 관찰: R8 기술 글·결과 표",
+          "result": "원문 코드 5개와 COPY 조작, APK 164.55→113.20 MB·DEX 59.82→10.97 MB 등 비교 4행 및 관련 글·댓글 목적지 확인"
+        },
+        {
+          "action": "검색 열기 클릭",
+          "result": "검색 입력창 표시·초점 이동, 열림 상태 표시"
+        },
+        {
+          "action": "검색 닫기 클릭",
+          "result": "검색 입력창 숨김, 닫힘 상태로 복귀"
+        }
+      ]
     }
   ],
   "components": [
@@ -293,199 +943,529 @@
       "site": "aladin",
       "model": "fable",
       "tag": "gyol-aladin-fable-price",
-      "definition": "5745784452ed1f20171af180590fd57633ee211d1dec96c0c163debc43e7946b",
+      "definition": "b786de9e4c32d9c8b6162463387eb7d1994a35cde7560c9399fd89286b3d758c",
       "screens": [
         "books",
         "aladin"
       ],
-      "run": "2027-01-01T04:39:35Z"
+      "run": "2027-01-01T05:26:24Z",
+      "draft": {
+        "generated": "93aa7d8b3e883a8e5f42c11bfb01cbfd31d8e2711825f0476fde11f9fec83718",
+        "protocol": "bd6ffe61ec39d7156d2eb14fea2f0ba04553fd8695302c1e2dff176ef6cee2ec",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "books",
+            "status": "match"
+          },
+          {
+            "id": "aladin",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "aladin",
       "model": "opus",
       "tag": "gyol-aladin-opus-price",
-      "definition": "fd47aa1f265e6b8b9570662dab9d85ba75d8d0942d684b677950d9a94e378b04",
+      "definition": "a19ad237ffe491a8c35a81646a87e7c2b1df8687715f244f5e74d34583a53d0d",
       "screens": [
         "books",
         "aladin"
       ],
-      "run": "2027-01-01T04:22:52Z"
+      "run": "2027-01-01T05:14:22Z",
+      "draft": {
+        "generated": "cb4d1714b4572c5e3a88502b973f8b96065db579eb7185213c6509c5a13f7972",
+        "protocol": "bd6ffe61ec39d7156d2eb14fea2f0ba04553fd8695302c1e2dff176ef6cee2ec",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "books",
+            "status": "match"
+          },
+          {
+            "id": "aladin",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "aladin",
       "model": "astra",
       "tag": "gyol-aladin-astra-price",
-      "definition": "5fd737ecdd93df2652a2397a76b1b7dd38bb7c14a57fa6ca26f5359b92443fa5",
+      "definition": "174aa1257e3525ede1316f7cc4ac4601381d4eda82054668c23d968c5b675324",
       "screens": [
         "books",
         "aladin"
       ],
-      "run": "2027-01-01T04:22:35Z"
+      "run": "2027-01-01T05:14:15Z",
+      "draft": {
+        "generated": "2be0594a71fea9de04010b1ee92cc0dbc66d6c1f694f6525f8544b74e28bf287",
+        "protocol": "bd6ffe61ec39d7156d2eb14fea2f0ba04553fd8695302c1e2dff176ef6cee2ec",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "books",
+            "status": "match"
+          },
+          {
+            "id": "aladin",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "aladin",
       "model": "sol",
       "tag": "gyol-aladin-sol-price",
-      "definition": "33125506ffa4970feea65853c9db362165b1ded83211b9f8226df37b029845e1",
+      "definition": "80def29d28100f8afd3effd332a438b7ae48502ee9662faa60d1a3e31053a1f0",
       "screens": [
         "books",
         "aladin"
       ],
-      "run": "2027-01-01T04:20:15Z"
+      "run": "2027-01-01T05:14:40Z",
+      "draft": {
+        "generated": "ce8f599f0bd180c0d50c7f18b6756899a876e8be31ee9ba321d0e07104e36a55",
+        "protocol": "bd6ffe61ec39d7156d2eb14fea2f0ba04553fd8695302c1e2dff176ef6cee2ec",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "books",
+            "status": "match"
+          },
+          {
+            "id": "aladin",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "aladin",
       "model": "neon",
       "tag": "gyol-aladin-neon-price",
-      "definition": "08fcb68247d88ea102fb55f78067d0acc823986f7fec8bc1c04f2792f0826e42",
+      "definition": "d6042de153549441a4a23641d69944a7eff8bbe4dae530366e1450a03a674461",
       "screens": [
         "books",
         "aladin"
       ],
-      "run": "2027-01-01T04:22:48Z"
+      "run": "2027-01-01T05:14:40Z",
+      "draft": {
+        "generated": "2650f9f99cc9b91c00be58de4a57983970a8542c233730799704f23a9ea587ca",
+        "protocol": "bd6ffe61ec39d7156d2eb14fea2f0ba04553fd8695302c1e2dff176ef6cee2ec",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "books",
+            "status": "match"
+          },
+          {
+            "id": "aladin",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "aladin",
       "model": "helium",
       "tag": "gyol-aladin-helium-price",
-      "definition": "f8eb2461e2ad7a7f1efdba541d392cdfce281d7d98f43c0fc30e1b4a889385b6",
+      "definition": "3bbea9505070d8b7cac0f3d4d3523ac15f8a6d616354e723b841ecfd91b60279",
       "screens": [
         "books",
         "aladin"
       ],
-      "run": "2027-01-01T04:17:14Z"
+      "run": "2027-01-01T05:10:49Z",
+      "draft": {
+        "generated": "5704bf20d6b7fc0cfdda5faeef1d882e80bbbd32295530d7be7b1ba9078ac8f1",
+        "protocol": "bd6ffe61ec39d7156d2eb14fea2f0ba04553fd8695302c1e2dff176ef6cee2ec",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "books",
+            "status": "match"
+          },
+          {
+            "id": "aladin",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "bikeseoul",
       "model": "fable",
       "tag": "gyol-bikeseoul-fable-gallery",
-      "definition": "4eab332bbad680262a8fadb6dcb7b9b54433b7a78774f9ea38ba916d7fab7aef",
+      "definition": "82649f801f94cefb1b884a099d130bbf318eae5e19ae64424c0c708887ee0dc2",
       "screens": [
         "bikepass",
         "bikeguide"
       ],
-      "run": "2027-01-01T04:42:33Z"
+      "run": "2027-01-01T05:18:47Z",
+      "draft": {
+        "generated": "52cba96d8e5990e6ea5c014034a79e4b94e7b56deadb34b50173f6615740742d",
+        "protocol": "eba2071f525fc5a7a2fbd068a2b9bbed42392c2097f8bcfcd9a7355733dcdf69",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "bikepass",
+            "status": "match"
+          },
+          {
+            "id": "bikeguide",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "bikeseoul",
       "model": "opus",
       "tag": "gyol-bikeseoul-opus-gallery",
-      "definition": "1831718963783bee8425e9347028d799182c6b264a7b052290dd9cdc270a31bf",
+      "definition": "d2c41e9b43e50afd63911cc4fdcf5720d0f846a69ed3e6121182bbf36eaa2379",
       "screens": [
         "bikepass",
         "bikeguide"
       ],
-      "run": "2027-01-01T04:25:03Z"
+      "run": "2027-01-01T05:13:26Z",
+      "draft": {
+        "generated": "4e330b2a32f4a8348e82c13d829e0f45748e71ffb7cba81601000b9dd22e1d90",
+        "protocol": "eba2071f525fc5a7a2fbd068a2b9bbed42392c2097f8bcfcd9a7355733dcdf69",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "bikepass",
+            "status": "match"
+          },
+          {
+            "id": "bikeguide",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "bikeseoul",
       "model": "astra",
       "tag": "gyol-bikeseoul-astra-gallery",
-      "definition": "5be6010a8285c72b5f62662aae1fc961c126dba6f44c895b5e66163982562147",
+      "definition": "1fc682c69b0cf4d7f79a70ea39f3fe9ff0c4ecb83caf3a88f5f16cd20e280913",
       "screens": [
         "bikepass",
         "bikeguide"
       ],
-      "run": "2027-01-01T04:28:04Z"
+      "run": "2027-01-01T05:13:51Z",
+      "draft": {
+        "generated": "b4197ead86133cee5589359b9ec6de3edb75dc84e7236b15cf644bb675f0929b",
+        "protocol": "eba2071f525fc5a7a2fbd068a2b9bbed42392c2097f8bcfcd9a7355733dcdf69",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "bikepass",
+            "status": "match"
+          },
+          {
+            "id": "bikeguide",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "bikeseoul",
       "model": "sol",
       "tag": "gyol-bikeseoul-sol-gallery",
-      "definition": "cba2f44893cc5f0e0a3cc0dc756c1f93ba3656d372af596e247f1725ea7d93e5",
+      "definition": "af75eebb08756a166227c0e6e4e9da3a9fb19220b7d1987602e72f81b6bf0e59",
       "screens": [
         "bikepass",
         "bikeguide"
       ],
-      "run": "2027-01-01T04:24:42Z"
+      "run": "2027-01-01T05:14:58Z",
+      "draft": {
+        "generated": "a6230ff97b607a53e1c61072e69c7072e7b539459963a2eafd6dd1084b16f0ae",
+        "protocol": "eba2071f525fc5a7a2fbd068a2b9bbed42392c2097f8bcfcd9a7355733dcdf69",
+        "trials": [
+          {
+            "id": "sample",
+            "width": 320,
+            "status": "invalid",
+            "reason": "그림을 불러오지 못했습니다."
+          },
+          {
+            "id": "bikepass",
+            "width": 1440,
+            "status": "invalid",
+            "reason": "조작 대상이나 결과를 기다리다 검사가 멈췄습니다."
+          },
+          {
+            "id": "bikeguide",
+            "width": 1440,
+            "status": "invalid",
+            "reason": "그림을 불러오지 못했습니다."
+          }
+        ]
+      }
     },
     {
       "site": "bikeseoul",
       "model": "neon",
       "tag": "gyol-bikeseoul-neon-gallery",
-      "definition": "fe8992ce0c0bbef815db5b99202225abdc7f31eb5066305157e00f30b92eefb1",
+      "definition": "cbd2aab4021c3a0bffee0e53e2fc1195567c201181986af03695836f524891fb",
       "screens": [
         "bikepass",
         "bikeguide"
       ],
-      "run": "2027-01-01T04:25:17Z"
+      "run": "2027-01-01T05:14:30Z",
+      "draft": {
+        "generated": "f6a4cf01341c1c38c97c458765f944397f8dbdd005ddae0e754ecdac70f3ddf3",
+        "protocol": "eba2071f525fc5a7a2fbd068a2b9bbed42392c2097f8bcfcd9a7355733dcdf69",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "bikepass",
+            "status": "match"
+          },
+          {
+            "id": "bikeguide",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "bikeseoul",
       "model": "helium",
       "tag": "gyol-bikeseoul-helium-gallery",
-      "definition": "64628607aa51f89030e3987fcbf07478e73c893ce80d1237474b504eb69f0c89",
+      "definition": "4ddecb4f43732ffddd902bb9898cfa00b3ac1e8bfb2b4abff6321097abcf2062",
       "screens": [
         "bikepass",
         "bikeguide"
       ],
-      "run": "2027-01-01T04:20:44Z"
+      "run": "2027-01-01T05:10:25Z",
+      "draft": {
+        "generated": "e1ddd381042f71b8ffd278268c48cd16697f0e8f186790bcd2a556b5942510a6",
+        "protocol": "eba2071f525fc5a7a2fbd068a2b9bbed42392c2097f8bcfcd9a7355733dcdf69",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "bikepass",
+            "status": "match"
+          },
+          {
+            "id": "bikeguide",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "kamis",
       "model": "fable",
       "tag": "gyol-kamis-fable-comparison",
-      "definition": "cfff88a885ce8c15015c75ff6a0657057c52e4732c6b7a1abe87f751eeff8798",
+      "definition": "5690076bda3eaff05ff9e0d837f8191a6273498017060c97a9b383a9d25eec1c",
       "screens": [
         "kamisprice",
         "kamisitem"
       ],
-      "run": "2027-01-01T04:43:44Z"
+      "run": "2027-01-01T05:22:37Z",
+      "draft": {
+        "generated": "12a550998880f650b7794cfe93daf3551f4b4af7dd56ebb53b7ed09ec5d92ca6",
+        "protocol": "aca172411e3479ae76d3a5008b662ad1a060d9b16e13295d1a8be5ae409e827e",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "kamisprice",
+            "status": "match"
+          },
+          {
+            "id": "kamisitem",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "kamis",
       "model": "opus",
       "tag": "gyol-kamis-opus-comparison",
-      "definition": "613b97f14158141b2a8434e8fa9457adc67de643390d85100aca74c3b4a90c07",
+      "definition": "18607bde05c896692f63d2054af330e6ea839f25475d1e1787400e0122324072",
       "screens": [
         "kamisprice",
         "kamisitem"
       ],
-      "run": "2027-01-01T04:28:38Z"
+      "run": "2027-01-01T05:15:34Z",
+      "draft": {
+        "generated": "d2d2b97782f494c935d67ea54ebc327d124d4b2f2d2798a3c3cd9625ba8be088",
+        "protocol": "aca172411e3479ae76d3a5008b662ad1a060d9b16e13295d1a8be5ae409e827e",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "kamisprice",
+            "status": "match"
+          },
+          {
+            "id": "kamisitem",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "kamis",
       "model": "astra",
       "tag": "gyol-kamis-astra-comparison",
-      "definition": "3f05fac27c9621436ed817bb1c0b38d4a98c1a56fd1b03b39966429aeef9024c",
+      "definition": "6aa5e01aecbd23488141f236dc75207bb842db7906f7360fe0562d7b7413de2e",
       "screens": [
         "kamisprice",
         "kamisitem"
       ],
-      "run": "2027-01-01T04:29:34Z"
+      "run": "2027-01-01T05:16:47Z",
+      "draft": {
+        "generated": "634314a41616fda40b6c832b31c146ed5714d7f1fdddd8d9b33eb8817e9433bb",
+        "protocol": "aca172411e3479ae76d3a5008b662ad1a060d9b16e13295d1a8be5ae409e827e",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "kamisprice",
+            "status": "match"
+          },
+          {
+            "id": "kamisitem",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "kamis",
       "model": "sol",
       "tag": "gyol-kamis-sol-comparison",
-      "definition": "71bd6471a88d648f5cb6dd0cf0d61318a0f42b7b0c6ace6a85510e1e34275993",
+      "definition": "5d70c10166a7cc74acc983d377de8870df69e1692980f42c6eca5edf8f6033c0",
       "screens": [
         "kamisprice",
         "kamisitem"
       ],
-      "run": "2027-01-01T04:26:33Z"
+      "run": "2027-01-01T05:15:21Z",
+      "draft": {
+        "generated": "03f86816873bb757826ebd051bf871f76ff7057bf789b3f93d2157b716bef2a1",
+        "protocol": "aca172411e3479ae76d3a5008b662ad1a060d9b16e13295d1a8be5ae409e827e",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "kamisprice",
+            "status": "match"
+          },
+          {
+            "id": "kamisitem",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "kamis",
       "model": "neon",
       "tag": "gyol-kamis-neon-comparison",
-      "definition": "2d1fd3ebd738763cd316a7e75bf1794f62c7514e1352af75c6b470d74e2fa0cd",
+      "definition": "fd0dab247c17de964b9c7fb59bec3674a75fc1055bf6ea8d5b0366d4b9c8b385",
       "screens": [
         "kamisprice",
         "kamisitem"
       ],
-      "run": "2027-01-01T04:27:08Z"
+      "run": "2027-01-01T05:15:31Z",
+      "draft": {
+        "generated": "860051947bc780b620e227b7a95d8afee137ffeb54d5402b8a46308502bed807",
+        "protocol": "aca172411e3479ae76d3a5008b662ad1a060d9b16e13295d1a8be5ae409e827e",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "kamisprice",
+            "status": "match"
+          },
+          {
+            "id": "kamisitem",
+            "status": "match"
+          }
+        ]
+      }
     },
     {
       "site": "kamis",
       "model": "helium",
       "tag": "gyol-kamis-helium-comparison",
-      "definition": "39c18efae0ffec882a7466925d2dc7ed34999135066cb5996a2e831503eccee5",
+      "definition": "9d0793f22c2949ec21bb4fe782ab8054d0d78be05bce399682de50488a628659",
       "screens": [
         "kamisprice",
         "kamisitem"
       ],
-      "run": "2027-01-01T04:22:00Z"
+      "run": "2027-01-01T05:11:08Z",
+      "draft": {
+        "generated": "959dab2099fe7606d18deb54dad77b14640708ae47e0e0620e219646b7e7e99e",
+        "protocol": "aca172411e3479ae76d3a5008b662ad1a060d9b16e13295d1a8be5ae409e827e",
+        "trials": [
+          {
+            "id": "sample",
+            "status": "match"
+          },
+          {
+            "id": "kamisprice",
+            "status": "match"
+          },
+          {
+            "id": "kamisitem",
+            "status": "match"
+          }
+        ]
+      }
     }
   ]
 }

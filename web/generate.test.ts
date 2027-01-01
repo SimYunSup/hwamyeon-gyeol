@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { publicUrl, studyPage } from './generate.ts';
-import { reportView } from './requests.ts';
+import { publishedStudy, reportView } from './requests.ts';
+import plugin from '../plugin.json' with {type:'json'};
 
 test('신청 주소는 공개 HTTPS 절대 주소로 정규화한다', () => {
   assert.equal(publicUrl('HTTPS://SHOP.Example.org:443'), 'https://shop.example.org/');
@@ -37,6 +38,8 @@ test('실제 브라우저에서 관찰한 역할·색·척도·전환 대상만 
   <button hidden>별도기록</button>`);
   const study = await studyPage(page);
   assert.deepEqual(study.viewport, [800, 600]);
+  assert.equal(study.pluginVersion,plugin.version);
+  assert(study.measuredAt);
   assert.deepEqual(study.roles[0], { role: 'button', count: 3, styles: 2 });
   assert.ok(study.colors.some(({ value, count }) => value === 'rgb(171, 205, 239)' && count === 3));
   assert.ok(study.colors.some(({ value, count }) => value === 'rgba(20, 40, 60, 0.5)' && count === 1));
@@ -50,6 +53,20 @@ test('실제 브라우저에서 관찰한 역할·색·척도·전환 대상만 
   assert.equal(await page.locator('.study-step.observed[title="rgb(171, 205, 239)"]').count(),1);
   assert.deepEqual(study.targets, [{ kind: 'period', count: 2, minHeight: 44, fontSize: 17 }]);
   assert.doesNotMatch(JSON.stringify(study), /홍길동|개월|비공개|별도기록|민감한본문|example\.org|https:|data:|svg|\/private/);
+});
+
+test('이전 시안이 있는 신청도 최근 관찰값을 열어 볼 수 있고, 옛 기록에 현재 버전을 붙이지 않는다',()=>{
+  const original={viewport:[1365,900] as [number,number],roles:[{role:'button',count:6,styles:2}],
+    targets:[],colors:[{value:'rgb(15, 89, 115)',count:3}],scales:[]};
+  const first=publishedStudy('one','example.org',1704067200,original,'/components/naver');
+  assert.match(first,/이전 분석 · 버전 미기록/);
+  assert(!first.includes(plugin.version));
+  const measured=publishedStudy('one','example.org',1704067200,{...original,pluginVersion:'2.7.0',measuredAt:1735689600},'/components/naver');
+  assert.match(measured,/v2\.7\.0로 분석/);
+  assert.match(measured,/2025-01-01T00:00:00\.000Z/);
+  assert.match(measured,/href="\/components\/naver"/);
+  assert.match(measured,/원본 3회/);
+  assert.match(measured,/버튼<\/th><td>6<\/td>/);
 });
 
 test('공개 보고서는 단색 이력·측정·진행 막대를 따로 세고 날짜·이름·값은 내보내지 않는다', async t => {

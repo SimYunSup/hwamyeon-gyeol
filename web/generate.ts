@@ -4,8 +4,11 @@ import { isSurfaceLimit, observeScreen, type Snapshot, type SurfaceLimit } from 
 import { buildScales, type ObservedToken } from '../src/screen/screen-scales.ts';
 import { transitionTargets } from '../src/screen/transition-targets.ts';
 import { pieceLabel } from '../src/screen/screen-inventory.ts';
+import plugin from '../plugin.json' with {type:'json'};
 
 export interface Study {
+  pluginVersion?: string;
+  measuredAt?: number;
   limit?: SurfaceLimit;
   pieces?: {kind:string;variant:string;count:number}[];
   navigation?: {included:number;excluded:number};
@@ -195,6 +198,9 @@ export async function studyPage(page: { evaluate(expression: string): Promise<un
       measured.push({ kind, count, minHeight, fontSize: Math.round(fontSize * 100) / 100 });
   }
   return {
+    // Provenance belongs to the observer, never to the submitted page.
+    pluginVersion: plugin.version,
+    measuredAt: Math.floor(Date.now()/1000),
     // The role allowlist bounds this list. Rare indicators are still evidence.
     roles: [...counts.values()].sort((a, b) => b.count - a.count),
     colors: [...colors.values()].sort((a, b) => b.count - a.count).slice(0, 16),

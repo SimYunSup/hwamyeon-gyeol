@@ -86,6 +86,9 @@ body:has(gyol-desktop-catalog[active]) {overflow:hidden}
 .analysis-date {font:500 14px/1.5 var(--font-ui);color:var(--gyol-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile-heading small {display:grid;gap:2px;text-align:right;margin-left:auto;color:var(--gyol-muted);font:13px/1.35 var(--font-ui);letter-spacing:0;white-space:nowrap}
 .tile-heading time {font-size:inherit}
+.design-version {font:600 14px/1.5 var(--font-ui);color:var(--gyol-muted);letter-spacing:0}
+.tile-heading .design-version {font-size:inherit}
+.case-credit .design-version {flex-basis:100%}
 .list .tiles {display:block}
 .list .tile {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6vw;align-items:center}
 .list .preview {display:none}

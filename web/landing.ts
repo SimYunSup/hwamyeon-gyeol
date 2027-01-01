@@ -2,7 +2,7 @@ import {esc} from './escape.ts';
 import {harnessDiagram} from './harness-diagram.ts';
 import {frame,libraryPath,repository,services} from './library.ts';
 import {requestStarter} from './requests.ts';
-import {studyModels,modelLabel,modelQuery,latestRunAt,type ScreenModel as Model} from './cases/models.ts';
+import {designLabel,studyModels,modelLabel,modelQuery,modelFor,latestRunAt,type ScreenModel as Model} from './cases/models.ts';
 import {recheckOverview} from './recheck-view.ts';
 import {review} from './cases/model-reviews.ts';
 import {analysisStamp} from './cases/run-dates.ts';
@@ -85,7 +85,7 @@ export function landing(){
   </div>`).join('');
   return `<div class="landing">${introduction()}
     <section id="designs" aria-labelledby="designs-title">
-      <div class="study-head"><h2 id="designs-title">모델별 화면 비교</h2><span>알라딘 · 전자책 상세　${analysisStamp('aladin',latestRunAt('aladin'))}</span></div>
+      <div class="study-head"><h2 id="designs-title">모델별 화면 비교</h2><span>알라딘 · 전자책 상세 · ${esc(designLabel('aladin','astra',true))}　${analysisStamp('aladin',latestRunAt('aladin'))}</span></div>
       <p class="study-method">같은 원본과 상품 자료를 주고 각 모델이 처음부터 따로 설계했습니다. 이전 시안의 코드는 제공하지 않았습니다.</p>
       <nav class="study-cases" aria-label="다른 과업의 모델 비교">
         <a href="/?case=books&amp;view=compare">알라딘 도서 목록 ↗</a>
@@ -122,6 +122,7 @@ export function moreCases(){
     <h2 id="more-title"><a href="${libraryPath(1)}">다른 사례 살펴보기</a></h2><a href="${libraryPath(1)}">전체 ${services.length}개 서비스 ↗</a></div>
     <div class="other-grid">${pages.map(item=>`<article><a class="page-link" href="/?case=${item.id}&amp;view=live">
       <div class="canvas">${frame(item,true)}<div class="preview-cover" aria-hidden="true"></div></div>
-      <h3>${esc(item.category.startsWith(item.name)?item.category:`${item.name} · ${item.category}`)} ↗</h3></a></article>`).join('')}</div>
+      <h3>${esc(item.category.startsWith(item.name)?item.category:`${item.name} · ${item.category}`)} ↗</h3>
+      <span class="design-version">${esc(designLabel(item.id,modelFor(item.id,null),true))}</span></a></article>`).join('')}</div>
   </section>`;
 }

@@ -2,6 +2,7 @@ import {modelExamples,pairedStudies,type StudyId,type PairedId} from './model-st
 import {studies as registry,type Example} from './screens-registry.ts';
 import {revisionFor} from './revisions.ts';
 import runs from '../design-runs.json' with {type:'json'};
+import plugin from '../../plugin.json' with {type:'json'};
 
 export const models={
   astra:{family:'GPT',name:'Astra',version:'6.3'},
@@ -52,13 +53,21 @@ export function modelFor(id:string,value:string|null):ScreenModel{
 }
 
 // Distinguish a new design run from checks of an unchanged, historical design.
-const refreshed=new Map<string,string>();
+const refreshed=new Map<string,{completed:string;pluginVersion?:string}>();
 const latest=new Map<string,string>();
 for(const run of runs)for(const id of run.screens){
-  refreshed.set(`${id}/${run.key}`,run.completed);
+  refreshed.set(`${id}/${run.key}`,run);
   if((latest.get(id)??'')<run.completed)latest.set(id,run.completed);
 }
-export const modelRunAt=(id:string,key:ScreenModel)=>refreshed.get(`${id}/${key}`);
+export const modelRunAt=(id:string,key:ScreenModel)=>refreshed.get(`${id}/${key}`)?.completed;
+
+// A newly measured report or a newer model label never dates an earlier design.
+export function designLabel(id:string,key:ScreenModel,compact=false){
+  const version=refreshed.get(`${id}/${key}`)?.pluginVersion;
+  if(!version)return compact?'이전 시안':'이전 시안 · 설계 버전 미기록';
+  const previous=version!==plugin.version?'이전 시안 · ':'';
+  return `${previous}화면결 v${version}${compact?'':'로 설계'}`;
+}
 export const latestRunAt=(id:string)=>latest.get(id);
 export function screenVersion(id:string,key:ScreenModel){
   if(key==='sol'&&contributors.has(id))return '6';
