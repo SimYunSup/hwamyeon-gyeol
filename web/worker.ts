@@ -1,3 +1,4 @@
+import type * as Workers from '@cloudflare/workers-types';
 import {generate,publicUrl} from './generate.ts';
 import {deliver} from './notify.ts';
 import {page} from './page.ts';
@@ -5,11 +6,14 @@ import {cases,services,preview,catalogUrl,catalogForHost,screenName} from './lib
 import {feedbackKinds,feedbackViews,type Feedback} from './feedback-model.ts';
 import {comparisonFiles,modelFor} from './cases/models.ts';
 
+// Keep Worker globals local: the shared page observers also use DOM Element.
+declare const Response: typeof Workers.Response;
+
 interface Env {
- DB:D1Database;
- STUDIES:R2Bucket;
+ DB:Workers.D1Database;
+ STUDIES:Workers.R2Bucket;
  BROWSER:Parameters<typeof generate>[0];
- SUBMIT:RateLimit;
+ SUBMIT:Workers.RateLimit;
  DISCORD_WEBHOOK_URL?:string;
  DISCORD_BOT_TOKEN?:string;
  DISCORD_CHANNEL_ID?:string;
@@ -28,7 +32,7 @@ async function sendDue(env:Env){
 function json(data:unknown,status=200){
  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }
-async function owner(request:Request,db:D1Database){
+async function owner(request:Workers.Request,db:Workers.D1Database){
  const token=request.headers.get('Authorization')?.match(/^Bearer ([\da-f]{64})$/)?.[1];
  if(!token)return false;
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)));
@@ -41,7 +45,12 @@ const action=new RegExp(`^/api/admin/${idPattern}/(approve|reject|publish|withdr
 const missing=()=>json({error:'요청을 찾을 수 없습니다.'},404);
 const conflict=()=>json({error:'이미 처리 중이거나 상태가 바뀌었습니다. 다시 확인하세요.'},409);
 
-async function handle(request:Request,env:Env,ctx:ExecutionContext){
+// HEAD and a failed GET condition return metadata; only a matching GET has a stream.
+function readStudy(bucket:Workers.R2Bucket,key:string,request:Workers.Request):Promise<Workers.R2Object|Workers.R2ObjectBody|null>{
+ return request.method==='HEAD'?bucket.head(key):bucket.get(key,{onlyIf:request.headers});
+}
+
+async function handle(request:Workers.Request,env:Env,ctx:Workers.ExecutionContext){
  const url=new URL(request.url);
  const {pathname,origin}=url;
  const {method}=request;
@@ -51,11 +60,11 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
    // Only public, content-addressed study inputs live under this prefix.
    if(/^\/examples\/[a-f0-9]{64}\.(json|jpg)$/.test(pathname)){
      const key=pathname.slice(1);
-     const object=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
+     const object=await readStudy(env.STUDIES,key,request);
      if(!object)return missing();
      const headers={'Content-Type':key.endsWith('.json')?'application/json':'image/jpeg',
        'Cache-Control':'public, max-age=31536000, immutable',ETag:object.httpEtag,'X-Content-Type-Options':'nosniff'};
-     if('body' in object)return new Response(object.body as ReadableStream,{headers});
+     if('body' in object)return new Response(object.body,{headers});
      return new Response(null,{headers,status:method==='HEAD'?200:304});
    }
    if(pathname==='/components'){
@@ -76,12 +85,12 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
    const media=pathname.match(/^\/media\/([a-z]+)\/([a-z-]+\.webp)$/);
    if(media&&cases.some(c=>c.id===media[1])&&comparisonFiles(media[1]).includes(media[2])){
      const key=media[1]+'/'+media[2];
-     const file=method==='HEAD'?await env.STUDIES.head(key):await env.STUDIES.get(key,{onlyIf:request.headers});
+     const file=await readStudy(env.STUDIES,key,request);
      if(!file)return missing();
      const headers={'Content-Type':'image/webp',
        'Cache-Control':url.hostname==='127.0.0.1'||url.hostname==='localhost'?'no-store':'public, max-age=3600',
        ETag:file.httpEtag,'X-Content-Type-Options':'nosniff'};
-     if('body' in file)return new Response(file.body as ReadableStream,{headers});
+     if('body' in file)return new Response(file.body,{headers});
      return new Response(null,{headers,status:method==='HEAD'?200:304});
    }
  }
@@ -169,10 +178,10 @@ async function handle(request:Request,env:Env,ctx:ExecutionContext){
  return result?json(result):conflict();
 }
 export default {
- async fetch(request:Request,env:Env,ctx:ExecutionContext){
+ async fetch(request,env,ctx){
    try{return await handle(request,env,ctx)}catch{return json({error:'요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.'},500)}
  },
- async scheduled(event:ScheduledEvent,env:Env){
+ async scheduled(event,env){
    if(event.cron==='*/2 * * * *'){
      await sendDue(env);
      return;
@@ -184,4 +193,4 @@ export default {
      env.DB.prepare("UPDATE requests SET note='',url='' WHERE state='published' AND updated<unixepoch()-2592000"),
    ]);
  }
-};
+} satisfies Workers.ExportedHandler<Env>;

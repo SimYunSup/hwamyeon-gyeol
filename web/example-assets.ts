@@ -32,6 +32,8 @@ async function localFiles(){
   const {cases,services,siteNames}=await import('./library.ts');
   const {comparisonFiles}=await import('./cases/models.ts');
   const registered=new Set<string>(services.map(({slug})=>siteNames[slug]));
+  // WebAIM is a standalone study. Preserve its sources without adding a public route.
+  registered.add('webaim');
   const files:Record<Group,Members>={sources:{},data:{},images:{}};
   for(const entry of readdirSync('cases',{recursive:true,encoding:'utf8'}).sort()){
     const path='cases/'+entry.replaceAll('\\','/');

@@ -1,5 +1,7 @@
+import type {D1Database,Response as WorkerResponse} from '@cloudflare/workers-types';
+
 type Destination = string | {token:string;channelId:string;ownerId?:string};
-type Send = (url:string, init:RequestInit)=>Promise<Response>;
+type Send = (url:string, init:RequestInit)=>Promise<Pick<WorkerResponse,'ok'|'status'|'json'>>;
 
 // Discord failures must never undo an accepted request or expose the secret URL in logs.
 export async function notifyRequest(target:Destination, host:string, id:string, send:Send=fetch):Promise<string> {

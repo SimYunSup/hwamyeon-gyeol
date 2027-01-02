@@ -24,6 +24,7 @@ import { choiceCode, choiceContract, choiceExamples, contractHTML } from '../src
 import { mountChoicePreview } from '../src/screen/choice-preview.ts';
 import { numberContracts } from '../src/screen/number-contracts.ts';
 import { chipExample } from '../src/review/chip-example.ts';
+import { inputCompositionExample, unitInputsExample } from '../src/review/input-examples.ts';
 
 const root = document.body;
 const styles = getComputedStyle(root);
@@ -139,6 +140,8 @@ for (const kind of ['dimensionInput','sliderInput'] as const) {
     stage.append(tile,position.element,opacity.element);
   }
 }
+document.getElementById('inputComposition')!.append(inputCompositionExample());
+document.getElementById('unitInputs')!.append(unitInputsExample());
 for (const kind of ['cardCheckbox', 'cardRadio'] as const) {
   const panel = document.getElementById(kind)!;
   const example = choiceExamples[kind];

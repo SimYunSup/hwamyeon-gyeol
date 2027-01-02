@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import assets from './cases/assets.json' with {type:'json'};
 import { execFileSync } from 'node:child_process';
 import { getPlatformProxy } from 'wrangler';
+import type { R2Bucket } from '@cloudflare/workers-types';
 import {cases} from './library.ts';
 import {comparisonFiles} from './cases/models.ts';
 
